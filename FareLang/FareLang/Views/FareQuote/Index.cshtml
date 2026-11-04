@@ -1,0 +1,48 @@
+﻿@model FareLang.Models.FareQuotePageModel
+@using FareLang.Services
+
+<h2>FareLang - Feature 5 Testing</h2>
+
+<form asp-controller="FareQuote"
+      asp-action="Calculate"
+      method="post">
+
+    @Html.AntiForgeryToken()
+
+    <div asp-validation-summary="All"></div>
+
+    <label>Jeepney Type</label>
+    <select asp-for="Type"
+            asp-items="Html.GetEnumSelectList<JeepneyType>()">
+    </select>
+
+    <label>Distance (km)</label>
+    <input asp-for="DistanceKm"
+           type="number"
+           min="1"
+           max="50" />
+
+    <button type="submit">
+        Calculate Fare
+    </button>
+</form>
+
+@if (Model.Quote != null)
+{
+    <h3>Calculation Result</h3>
+
+    <p>
+        Regular Fare:
+        ₱@(Model.Quote.RegularFare.ToString("0.00"))
+    </p>
+
+    <p>
+        Matrix Version:
+        @Model.Quote.FareMatrixVersion
+    </p>
+
+    <p>
+        Effective Date:
+        @Model.Quote.FareMatrixEffectiveDate
+    </p>
+}
