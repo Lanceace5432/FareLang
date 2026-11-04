@@ -9,7 +9,8 @@ namespace FareLang.Tests
         [Fact]
         public void Traditional_First4Km_ReturnsBaseFare()
         {
-            var service = new FareCalculationService();
+            var repository = new InMemoryFareMatrixRepository();
+            var service = new FareCalculationService(repository);
 
             decimal result = service.CalculateRegularFare(
                 JeepneyType.Traditional, 4);
@@ -20,7 +21,8 @@ namespace FareLang.Tests
         [Fact]
         public void Traditional_8Km_ReturnsCorrectFare()
         {
-            var service = new FareCalculationService();
+            var repository = new InMemoryFareMatrixRepository();
+            var service = new FareCalculationService(repository);
 
             decimal result = service.CalculateRegularFare(
                 JeepneyType.Traditional, 8);
@@ -31,7 +33,8 @@ namespace FareLang.Tests
         [Fact]
         public void Modern_6Km_ReturnsRoundedFare()
         {
-            var service = new FareCalculationService();
+            var repository = new InMemoryFareMatrixRepository();
+            var service = new FareCalculationService(repository);
 
             decimal result = service.CalculateRegularFare(
                 JeepneyType.Modern, 6);
@@ -42,7 +45,8 @@ namespace FareLang.Tests
         [Fact]
         public void Modern_5Km_ReturnsRoundedFare()
         {
-            var service = new FareCalculationService();
+            var repository = new InMemoryFareMatrixRepository();
+            var service = new FareCalculationService(repository);
 
             decimal result = service.CalculateRegularFare(
                 JeepneyType.Modern, 5);
@@ -55,12 +59,59 @@ namespace FareLang.Tests
         [InlineData(51)]
         public void InvalidDistance_ThrowsException(int distanceKm)
         {
-            var service = new FareCalculationService();
+            var repository = new InMemoryFareMatrixRepository();
+            var service = new FareCalculationService(repository);
 
             Assert.Throws<ArgumentOutOfRangeException>(() =>
                 service.CalculateRegularFare(
                     JeepneyType.Traditional, distanceKm));
         }
+
+
+        [Fact]
+        public void UpdatedFareRule_ChangesCalculatedFare()
+        {
+            var originalRepository =
+                new InMemoryFareMatrixRepository();
+
+            var updatedRepository =
+                new FakeFareMatrixRepository(
+                    new FareRule(20.00m, 3.00m));
+
+            var originalService =
+                new FareCalculationService(originalRepository);
+
+            var updatedService =
+                new FareCalculationService(updatedRepository);
+
+            decimal originalFare =
+                originalService.CalculateRegularFare(
+                    JeepneyType.Modern, 6);
+
+            decimal updatedFare =
+                updatedService.CalculateRegularFare(
+                    JeepneyType.Modern, 6);
+
+            Assert.Equal(21.75m, originalFare);
+            Assert.Equal(26.00m, updatedFare);
+        }
+
+        private class FakeFareMatrixRepository
+            : IFareMatrixRepository
+        {
+            private readonly FareRule _rule;
+
+            public FakeFareMatrixRepository(FareRule rule)
+            {
+                _rule = rule;
+            }
+
+            public FareRule? GetRule(JeepneyType type)
+            {
+                return _rule;
+            }
+        }
+
 
     }
 }

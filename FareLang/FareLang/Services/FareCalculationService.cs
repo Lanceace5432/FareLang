@@ -7,6 +7,15 @@
     }
     public class FareCalculationService
     {
+        private readonly IFareMatrixRepository _repository;
+
+        public FareCalculationService(
+            IFareMatrixRepository repository)
+
+        {
+            _repository = repository
+                ?? throw new ArgumentNullException(nameof(repository));
+        }
         public decimal CalculateRegularFare(
             JeepneyType type,
             int distanceKm)
@@ -18,29 +27,14 @@
                     "Distance must be between 1 and 50 km.");
             }
 
-            decimal baseFare;
-            decimal ratePerKm;
-
-            if (type == JeepneyType.Traditional)
-            {
-                baseFare = 14.00m;
-                ratePerKm = 2.00m;
-            }
-            else if (type == JeepneyType.Modern)
-            {
-                baseFare = 17.00m;
-                ratePerKm = 2.40m;
-            }
-            else 
-            {
-                throw new ArithmeticException(
-                    "Invalid jeepney type.");
-            }
+            FareRule rule = _repository.GetRule(type)
+                ?? throw new InvalidOperationException(
+                    "No fare rule available for the selected jeepney type.");
 
             decimal extraKm = Math.Max(0, distanceKm - 4);
 
             decimal totalFare =
-                baseFare + (extraKm * ratePerKm);
+                rule.BaseFare + (extraKm * rule.RatePerKm);
 
             decimal roundedFare =
                 Math.Round(
