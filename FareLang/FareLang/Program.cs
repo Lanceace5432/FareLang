@@ -1,15 +1,39 @@
+using FareLang.Data;
+using Microsoft.EntityFrameworkCore;
+using FareLang.Services;
+
 namespace FareLang
 {
     public class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
 
+            builder.Services.AddDbContext<FareLangDbContext>(options =>
+                options.UseSqlite(
+                    builder.Configuration.GetConnectionString("FareLangDb")
+                )
+            );
+
+            builder.Services.AddScoped<IFareMatrixRepository,
+                SqliteFareMatrixRepository>();
+
+            builder.Services.AddScoped<FareCalculationService>();
+
             var app = builder.Build();
+
+
+            using (var scope = app.Services.CreateScope())
+            {
+                var db = scope.ServiceProvider
+                    .GetRequiredService<FareLangDbContext>();
+
+                await FareMatrixSeeder.SeedAsync(db);
+            }
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
