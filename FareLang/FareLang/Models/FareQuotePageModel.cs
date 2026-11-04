@@ -9,8 +9,8 @@ namespace FareLang.Models
         [EnumDataType(typeof(JeepneyType))]
         public JeepneyType Type { get; set; }
 
-        [Range(1, 50)]
-        public int DistanceKm { get; set; } = 4;
+        [Range(typeof(decimal), "1", "50")]
+        public decimal DistanceKm { get; set; } = 4m;
 
         public FareQuote? Quote { get; set; }
     }

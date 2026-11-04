@@ -46,7 +46,12 @@ namespace FareLang.Controllers
                     "",
                     "No applicable fare matrix is available.");
             }
-
+            catch (ArgumentException ex)
+            {
+                ModelState.AddModelError(
+                    nameof(model.DistanceKm),
+                    ex.Message);
+            }
             return View("Index", model);
         }
     }

@@ -19,8 +19,14 @@
     <label>Distance (km)</label>
     <input asp-for="DistanceKm"
            type="number"
+           step="any"
            min="1"
            max="50" />
+
+    <small>
+        Whole kilometers only until the
+        fractional-distance rule is confirmed.
+    </small>
 
     <button type="submit">
         Calculate Fare
