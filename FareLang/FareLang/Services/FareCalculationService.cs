@@ -70,6 +70,13 @@
             FareRule rule,
             int distanceKm)
         {
+
+            if (rule.BaseFare <= 0m || rule.RatePerKm <= 0m)
+            {
+                throw new InvalidOperationException(
+                    "Fare matrix contains invalid rates.");
+            }
+
             decimal extraKm = Math.Max(0, distanceKm - 4);
 
             decimal totalFare =

@@ -138,5 +138,60 @@ namespace FareLang.Tests
                 result.FareMatrixEffectiveDate
             );
         }
+
+
+        [Fact]
+        public void MissingFareMatrix_ThrowsException()
+        {
+            var repository = new InMemoryFareMatrixRepository(
+                Array.Empty<FareMatrixVersion>());
+
+            var service = new FareCalculationService(repository);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                service.CalculateFareQuote(
+                    JeepneyType.Traditional,
+                    6,
+                    new DateOnly(2026, 11, 5)));
+        }
+
+
+        [Theory]
+        [InlineData(0, 2)]
+        [InlineData(14, 0)]
+        public void InvalidFareRate_ThrowsException(
+            int baseFare,
+            int ratePerKm)
+        {
+            var rules = new Dictionary<JeepneyType, FareRule>
+            {
+                [JeepneyType.Traditional] =
+                    new FareRule(baseFare, ratePerKm),
+
+                [JeepneyType.Modern] =
+                    new FareRule(17.00m, 2.40m)
+            };
+
+            var version = new FareMatrixVersion(
+                1,
+                new DateOnly(2026, 9, 28),
+                FareMatrixStatus.Published,
+                "LTFRB Test",
+                "Validation test",
+                rules
+            );
+
+            var repository = new InMemoryFareMatrixRepository(
+                new[] { version });
+
+            var service = new FareCalculationService(repository);
+
+            Assert.Throws<InvalidOperationException>(() =>
+                service.CalculateFareQuote(
+                    JeepneyType.Traditional,
+                    6,
+                    new DateOnly(2026, 11, 5)));
+        }
+
     }
 }
