@@ -5,45 +5,82 @@
         Traditional,
         Modern
     }
+
     public class FareCalculationService
     {
         private readonly IFareMatrixRepository _repository;
 
         public FareCalculationService(
             IFareMatrixRepository repository)
-
         {
             _repository = repository
                 ?? throw new ArgumentNullException(nameof(repository));
         }
+
         public decimal CalculateRegularFare(
             JeepneyType type,
             int distanceKm)
         {
-            if (distanceKm < 1 || distanceKm > 50)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(distanceKm),
-                    "Distance must be between 1 and 50 km.");
-            }
+            ValidateDistance(distanceKm);
 
             FareRule rule = _repository.GetRule(type)
                 ?? throw new InvalidOperationException(
-                    "No fare rule available for the selected jeepney type.");
+                    "No applicable fare rule found.");
 
+            return ComputeFare(rule, distanceKm);
+        }
+
+        public FareQuote CalculateFareQuote(
+            JeepneyType type,
+            int distanceKm,
+            DateOnly date)
+        {
+            ValidateDistance(distanceKm);
+
+            FareMatrixVersion version =
+                _repository.GetVersionInEffect(date)
+                ?? throw new InvalidOperationException(
+                    "No published fare matrix in effect.");
+
+            if (!version.Rules.TryGetValue(type, out var rule))
+            {
+                throw new InvalidOperationException(
+                    "No fare rule for this jeepney type.");
+            }
+
+            decimal fare = ComputeFare(rule, distanceKm);
+
+            return new FareQuote(
+                fare,
+                version.VersionNumber,
+                version.EffectiveDate
+            );
+        }
+
+        private static void ValidateDistance(int distanceKm)
+        {
+            if (distanceKm < 1 || distanceKm > 50)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(distanceKm));
+            }
+        }
+
+        private static decimal ComputeFare(
+            FareRule rule,
+            int distanceKm)
+        {
             decimal extraKm = Math.Max(0, distanceKm - 4);
 
             decimal totalFare =
                 rule.BaseFare + (extraKm * rule.RatePerKm);
 
-            decimal roundedFare =
-                Math.Round(
-                    totalFare / 0.25m,
-                    0,
-                    MidpointRounding.AwayFromZero
-                ) * 0.25m;
-
-            return roundedFare;
+            return Math.Round(
+                totalFare / 0.25m,
+                0,
+                MidpointRounding.AwayFromZero
+            ) * 0.25m;
         }
     }
+
 }

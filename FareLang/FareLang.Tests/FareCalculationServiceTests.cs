@@ -110,8 +110,33 @@ namespace FareLang.Tests
             {
                 return _rule;
             }
+
+            public FareMatrixVersion? GetVersionInEffect(
+                DateOnly date)
+            {
+                return null;
+            }
+
         }
 
+        [Fact]
+        public void FareQuote_RecordsCorrectMatrixVersion()
+        {
+            var repository = new InMemoryFareMatrixRepository();
+            var service = new FareCalculationService(repository);
 
+            var result = service.CalculateFareQuote(
+                JeepneyType.Modern,
+                6,
+                new DateOnly(2026, 11, 5)
+            );
+
+            Assert.Equal(21.75m, result.RegularFare);
+            Assert.Equal(1, result.FareMatrixVersion);
+            Assert.Equal(
+                new DateOnly(2026, 9, 28),
+                result.FareMatrixEffectiveDate
+            );
+        }
     }
 }
