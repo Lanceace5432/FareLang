@@ -3,6 +3,7 @@
     --color-cream: #fff6e2;
     --color-white: #ffffff;
     --color-orange: #ed4700;
+    --color-accent-blue: #062a81; /* color of the word "Transportation" */
     --color-navy: #000236;
     --color-footer: #000a21;
     --color-grey-text: #5d5c5c;
@@ -13,8 +14,8 @@
     --font-body: 'Chiron GoRound TC', 'Inter', sans-serif;
     --font-number: 'Acme', sans-serif;
     --font-logo: 'Jockey One', sans-serif;
-    --page-padding: clamp(1.25rem, 4vw, 3.5rem);
-    --content-max-width: 1320px;
+    --page-padding: clamp(1rem, 2.5vw, 2.5rem);
+    --content-max-width: 1680px;
 }
 
 *, *::before, *::after {
@@ -107,12 +108,12 @@ a {
     box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
 }
 
-/* ---------- Hero ---------- */
+/* ---------- Hero (yellow part, fills the first screen) ---------- */
 .hero-section {
     background-color: var(--color-cream);
     overflow-x: clip;
     min-height: 100vh; /* fallback */
-    min-height: 100svh; /* the yellow part is exactly one screen tall */
+    min-height: 100svh;
     display: flex;
     flex-direction: column;
 }
@@ -124,7 +125,7 @@ a {
     }
 
 .hero {
-    flex: 1; /* takes the space under the header and centers the content in it */
+    flex: 1;
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     align-items: center;
@@ -143,6 +144,11 @@ a {
 .hero-title-line {
     display: block;
 }
+
+    /* last line = "Transportation" */
+    .hero-title-line:last-child {
+        color: var(--color-accent-blue);
+    }
 
 .hero-subtitle {
     margin-top: clamp(0.9rem, 1.7vw, 1.5rem);
@@ -186,7 +192,7 @@ a {
 /* cards, coins, jeepney */
 .hero-art {
     position: relative;
-    justify-self: center;
+    justify-self: end; /* picture lines up with the right edge */
     width: min(100%, 540px, 62svh);
     aspect-ratio: 1 / 1;
 }
@@ -232,7 +238,7 @@ a {
     height: auto;
 }
 
-/* ---------- Three steps ---------- */
+/* ---------- Three steps (white part, seen after scrolling) ---------- */
 .steps-section {
     background-color: var(--color-white);
     padding-block: clamp(1.75rem, 3.5vw, 2.75rem);
@@ -307,4 +313,50 @@ a {
     align-items: center;
     justify-content: space-between;
     gap: 1rem 2rem;
+}
+
+/* ---------- Stacked layout (portrait screens: tablets and phones) ---------- */
+@media (max-width: 900px) {
+    .hero {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-art {
+        width: min(100%, 460px);
+        justify-self: center;
+    }
+
+    /* buttons: stacked, half width */
+    .hero-buttons {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .button {
+        width: max(50%, 14rem);
+        justify-content: space-between;
+    }
+
+    .steps-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .steps-title {
+        padding-left: 0;
+    }
+
+    /* steps stack; the divider images are replaced by a top border */
+    .steps-card {
+        grid-template-columns: 1fr;
+    }
+
+    .step-divider {
+        display: none;
+    }
+
+        .step-divider + .step,
+        .step + .step {
+            padding-top: 1.1rem;
+            border-top: 1px solid var(--color-card-border);
+        }
 }
