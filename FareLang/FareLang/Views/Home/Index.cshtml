@@ -1,8 +1,110 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    Layout = null;
+    ViewData["Title"] = "FareLang | Find the Right Fare";
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"]</title>
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Acme&family=Chiron+GoRound+TC:wght@400&family=Dela+Gothic+One&family=Inter:wght@400;700;800;900&family=Jockey+One&display=swap" />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+    <script src="~/js/landing.js" asp-append-version="true" defer></script>
+</head>
+<body class="landing-page">
+
+    <section class="hero-section">
+        <div class="container">
+
+            <header class="site-header">
+                <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
+                    <img class="brand-logo" src="~/images/logo.png" alt="" />
+                    <span class="brand-name">
+                        <span class="brand-name-fare">Fare</span><span class="brand-name-lang">Lang</span>
+                    </span>
+                </a>
+
+                <a class="sign-in-button" href="#">Sign in</a>
+            </header>
+
+            <div class="hero">
+                <div class="hero-text">
+                    <h1 class="hero-title">
+                        <span class="hero-title-line">Find the</span>
+                        <span class="hero-title-line">Right Fare</span>
+                        <span class="hero-title-line">for Every</span>
+                        <span class="hero-title-line">Transportation</span>
+                    </h1>
+
+                    <p class="hero-subtitle">
+                        Instantly calculate exact, LTFRB-approved jeepney fares across Metro Manila.
+                    </p>
+
+                    <div class="hero-buttons">
+                        <a class="button" asp-controller="Calculator" asp-action="Index">
+                            Calculate my fare
+                            <img src="~/images/arrow.svg" alt="" />
+                        </a>
+                        <a class="button" asp-controller="FareMatrix" asp-action="Index">
+                            Fare Matrix
+                            <img src="~/images/arrow.svg" alt="" />
+                        </a>
+                    </div>
+                </div>
+
+                <div class="hero-art" aria-hidden="true">
+                    <div class="art-card art-card-blue"></div>
+                    <div class="art-card art-card-yellow"></div>
+                    <img class="art-jeepney" src="~/images/jeepney.svg" alt="" />
+                    <img class="art-coins" src="~/images/coins.svg" alt="" />
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <section class="steps-section">
+        <div class="container steps-layout">
+
+            <h2 class="steps-title">Three Steps to have a fair fare</h2>
+
+            <div class="steps-card">
+                <article class="step">
+                    <span class="step-number">01</span>
+                    <h3 class="step-title">Enter Location</h3>
+                    <p class="step-text">Pinpoint your starting point on the interactive NCR map.</p>
+                </article>
+
+                <img class="step-divider" src="~/images/divider.svg" alt="" />
+
+                <article class="step">
+                    <span class="step-number">02</span>
+                    <h3 class="step-title">Choose Destination</h3>
+                    <p class="step-text">Select your final stop along the pre-loaded jeepney route.</p>
+                </article>
+
+                <img class="step-divider" src="~/images/divider.svg" alt="" />
+
+                <article class="step">
+                    <span class="step-number">03</span>
+                    <h3 class="step-title">Check your fare</h3>
+                    <p class="step-text">Instantly view the exact LTFRB-approved computation for your trip.</p>
+                </article>
+            </div>
+
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="container footer-layout">
+            <p class="footer-tagline">Your next ride starts with the right fare.</p>
+            <p class="footer-credit">Made by: Team Ryzza</p>
+        </div>
+    </footer>
+
+</body>
+</html>
