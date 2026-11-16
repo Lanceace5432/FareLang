@@ -7,6 +7,10 @@ namespace FareLang.Controllers;
 [AllowAnonymous]
 public class AccountController : Controller
 {
+    [HttpGet("/Admin/Account/RequestFailed")]
+    [HttpGet("/Account/RequestFailed")]
+    public IActionResult RequestFailed() => View();
+
     [HttpGet("/Admin/Account/RequestSubmitted")]
     [HttpGet("/Account/RequestSubmitted")]
     public IActionResult RequestSubmitted() => View();
