@@ -105,5 +105,37 @@ namespace FareLang.Tests
             Assert.Equal(2, newResult.FareMatrixVersion);
         }
 
+
+        [Fact]
+        public async Task SqliteRepository_CalculatesFractionalDistance()
+        {
+            using var connection =
+                new SqliteConnection("Data Source=:memory:");
+
+            await connection.OpenAsync();
+
+            var options =
+                new DbContextOptionsBuilder<FareLangDbContext>()
+                    .UseSqlite(connection)
+                    .Options;
+
+            await using var db = new FareLangDbContext(options);
+
+            await db.Database.EnsureCreatedAsync();
+            await FareMatrixSeeder.SeedAsync(db);
+
+            var repository = new SqliteFareMatrixRepository(db);
+            var service = new FareCalculationService(repository);
+
+            var result = service.CalculateFareQuote(
+                JeepneyType.Traditional,
+                5.5m,
+                new DateOnly(2026, 11, 5));
+
+            Assert.Equal(17.00m, result.RegularFare);
+            Assert.Equal(1, result.FareMatrixVersion);
+        }
+
+
     }
 }

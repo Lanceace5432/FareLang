@@ -32,6 +32,10 @@ namespace FareLang
                 var db = scope.ServiceProvider
                     .GetRequiredService<FareLangDbContext>();
 
+                // Apply pending database migrations
+                await db.Database.MigrateAsync();
+
+                // Seed initial fare matrix data
                 await FareMatrixSeeder.SeedAsync(db);
             }
 
