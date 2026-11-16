@@ -146,14 +146,41 @@ namespace FareLang.Tests
             Assert.Equal(21.75m, result.RegularFare);
         }
 
+
         [Fact]
-        public void FractionalDistance_IsRejected()
+        public void Traditional_RegularFare_5Point5Km_CalculatesCorrectly()
         {
             var service = CreateDefaultService();
-            Assert.Throws<ArgumentException>(() =>
-                service.CalculateFareQuote(
-                    JeepneyType.Modern, 5.5m, new DateOnly(2026, 11, 5)));
+
+            var result = service.CalculateRegularFare(
+                JeepneyType.Traditional, 5.5m);
+
+            Assert.Equal(17.00m, result);
         }
+
+        [Fact]
+        public void Modern_FareQuote_5Point5Km_CalculatesCorrectly()
+        {
+            var service = CreateDefaultService();
+
+            var result = service.CalculateFareQuote(
+                JeepneyType.Modern, 5.5m, new DateOnly(2026, 11, 5));
+
+            Assert.Equal(20.50m, result.RegularFare);
+        }
+
+        [Fact]
+        public void Traditional_FareQuote_7Point25Km_CalculatesCorrectly()
+        {
+            var service = CreateDefaultService();
+
+            var result = service.CalculateFareQuote(
+                JeepneyType.Traditional, 7.25m, new DateOnly(2026, 11, 5));
+
+
+            Assert.Equal(20.50m, result.RegularFare);
+        }
+
 
         [Fact]
         public void DecimalDistanceOverLimit_IsRejected()
