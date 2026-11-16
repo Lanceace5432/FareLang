@@ -1,0 +1,28 @@
+﻿
+using FareLang.Services;
+
+namespace FareLang.Data
+{
+    public class FareMatrixVersionEntity
+    {
+        public int Id { get; set; }
+        public int VersionNumber { get; set; }
+        public DateOnly EffectiveDate { get; set; }
+        public FareMatrixStatus Status { get; set; }
+
+        public string Source { get; set; } = "";
+        public string ChangeNote { get; set; } = "";
+
+        public List<FareRuleEntity> Rules { get; set; } = new();
+    }
+
+    public class FareRuleEntity
+    {
+        public int Id { get; set; }
+        public int FareMatrixVersionEntityId { get; set; }
+
+        public JeepneyType JeepneyType { get; set; }
+        public decimal BaseFare { get; set; }
+        public decimal RatePerKm { get; set; }
+    }
+}
