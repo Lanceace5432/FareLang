@@ -1,0 +1,95 @@
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FareLang</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Dela+Gothic+One&family=Chiron+GoRound+TC:wght@400;700&family=Jockey+One&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <link rel="stylesheet" href="~/css/calculator.css" />
+</head>
+<body>
+    <div class="page">
+
+        <header class="topbar">
+            <a class="brand" href="/">
+                <img src="~/img/farelang-icon.png" alt="" />
+                <span class="fare">Fare</span><span class="lang">Lang</span>
+            </a>
+            <nav class="nav">
+                <a class="pill" href="/">Home</a>
+                <a class="pill pill-wide pill-push" href="#">Fare Matrix</a>
+                <a class="pill" href="#">Sign in</a>
+            </nav>
+        </header>
+
+        <div class="layout">
+
+            <div class="left-col">
+                <aside class="panel">
+                    <button type="button" class="tab" id="sheetToggle">Details <span class="chev">▲</span></button>
+
+                    <label class="field-label">Location</label>
+                    <input id="locationInput" class="field" type="text"
+                           list="stopList" autocomplete="off"
+                           placeholder="Pick a stop or click the map" />
+
+                    <label class="field-label">Destination</label>
+                    <input id="destinationInput" class="field" type="text"
+                           list="stopList" autocomplete="off"
+                           placeholder="Pick a stop or click the map" />
+
+                    <datalist id="stopList"></datalist>
+
+                    <label class="field-label">Passenger Type</label>
+                    <div class="toggle">
+                        <button type="button" class="toggle-btn active" data-type="regular">Regular</button>
+                        <button type="button" class="toggle-btn" data-type="discounted">Discounted</button>
+                    </div>
+                    <small class="hint">For students, senior citizens, and person with disabilities</small>
+
+                    <div class="fare-card">
+                        <span class="badge" id="fareBadge">Regular</span>
+                        <div class="fare-label">FARE PRICE</div>
+                        <div class="fare-amount" id="fareAmount">₱0.00</div>
+                        <hr />
+                        <small>Based on the Updated LTFRB Fare Matrix on 2026</small>
+                    </div>
+                </aside>
+
+                <p class="complaint">
+                    Have any complaints?<br />
+                    <a href="/Report/Create">Report a Problem</a>
+                </p>
+            </div>
+
+            <section class="map-wrap">
+                <div class="map-card map-banner">
+                    <small>Selected Route</small>
+                    <strong id="routeText">—</strong>
+                </div>
+
+                <div id="map"></div>
+
+                <div id="mapMessage" class="map-toast" hidden></div>
+                <button id="locateBtn" type="button" class="locate-btn">📍 Use my location</button>
+
+                <div class="map-bottom">
+                    <div class="map-card"><small>Origin</small><strong id="originText">—</strong></div>
+                    <div class="map-card"><small>Distance</small><strong id="distText">—</strong></div>
+                    <div class="map-card"><small>Destination</small><strong id="destText">—</strong></div>
+                </div>
+            </section>
+
+        </div>
+
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script src="~/js/calculator-map.js"></script>
+</body>
+</html>
