@@ -1,0 +1,25 @@
+@{
+    Layout = "_AdminAccountLayout";
+    ViewData["Title"] = "Request Account";
+}
+<main class="login-card" aria-labelledby="request-title">
+    <h1 id="request-title">Request Account</h1>
+    <p class="login-subtitle">Enter your details to get an account</p>
+
+    <div class="login-form" role="group" aria-label="Account request details">
+        <div class="login-field">
+            <label for="FullName">Full Name</label>
+            <input id="FullName" type="text" autocomplete="name" placeholder="Enter your name" />
+        </div>
+        <div class="login-field">
+            <label for="Email">Email address</label>
+            <input id="Email" type="email" autocomplete="email" inputmode="email"
+                   autocapitalize="none" spellcheck="false" placeholder="Enter your email address" />
+        </div>
+        <div class="login-field">
+            <label for="Password">Password</label>
+            <input id="Password" type="password" autocomplete="new-password" placeholder="Enter your password" />
+        </div>
+        <a class="login-submit request-preview-submit" href="@Url.Content("~/Admin/Account/RequestSubmitted")">Submit</a>
+    </div>
+</main>

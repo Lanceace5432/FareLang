@@ -1,0 +1,699 @@
+﻿:root {
+    --cream: #fff6e2;
+    --navy: #001574;
+    --orange: #f66c31;
+    --blue: #617aec;
+    --field: #fdf9f7;
+    --field-border: #cdc7c7;
+    --muted: #7b7b7b;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    background: var(--cream);
+}
+
+body {
+    margin: 0;
+    font-family: 'Inter',sans-serif;
+    color: #000;
+}
+
+/* ---------- Page ---------- */
+.page {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 31px 28px 40px 37px;
+}
+
+/* ---------- Header ---------- */
+.topbar {
+    display: grid;
+    grid-template-columns: 371px 1fr;
+    column-gap: 24px;
+    align-items: center;
+    margin-bottom: 22px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    text-decoration: none;
+    font-family: 'Jockey One',sans-serif;
+    font-size: 64px;
+    line-height: 1;
+    letter-spacing: -0.04em;
+}
+
+    .brand img {
+        height: 101px;
+    }
+
+.fare, .lang {
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.fare {
+    background-image: linear-gradient(180deg,#932c00 24%,#ed4700 73%);
+}
+
+.lang {
+    background-image: linear-gradient(180deg,#06287b 13%,#062a81 66%,#6c87c9 90%);
+    font-size: 66px;
+}
+
+.nav {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+}
+
+.pill {
+    width: 168px;
+    height: 61px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--field);
+    border: 3px solid #e9e3e3;
+    border-radius: 35px;
+    box-shadow: 0 4px 4px rgba(0,0,0,.25);
+    font-family: 'Dela Gothic One',sans-serif;
+    font-size: 20px;
+    color: #1f1c1c;
+    text-decoration: none;
+}
+
+.pill-wide {
+    width: 211px;
+}
+
+.pill-push {
+    margin-left: auto;
+}
+
+/* ---------- Layout ---------- */
+.layout {
+    display: grid;
+    grid-template-columns: 371px 1fr;
+    column-gap: 24px;
+    align-items: start;
+}
+
+.left-col {
+    min-width: 0;
+}
+
+/* ---------- Left panel ---------- */
+.panel {
+    height: 738px;
+    padding: 40px 30px 28px;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    border: 1px solid #dbdbdb;
+    border-radius: 20px;
+    box-shadow: 0 4px 4px rgba(0,0,0,.5);
+}
+
+.tab {
+    font: 700 20px 'Chiron GoRound TC',sans-serif;
+    color: var(--blue);
+    margin-bottom: 18px;
+    background: none;
+    border: 0;
+    padding: 0;
+    text-align: left;
+    cursor: default;
+}
+
+.chev {
+    display: none; 
+}
+
+.field-label {
+    font-size: 24px;
+    font-weight: 900;
+    margin: 0 0 10px;
+}
+
+.field {
+    width: 100%;
+    height: 59px;
+    padding: 0 18px;
+    margin-bottom: 28px;
+    background: var(--field);
+    border: 1px solid var(--field-border);
+    border-radius: 15px;
+    box-shadow: 0 4px 4px rgba(0,0,0,.07);
+    font: 500 16px 'Inter',sans-serif;
+}
+
+.toggle {
+    height: 68px;
+    padding: 11px 20px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--navy);
+    border: 1px solid var(--field-border);
+    border-radius: 15px;
+    box-shadow: 0 4px 4px rgba(0,0,0,.1);
+}
+
+.toggle-btn {
+    border: 0;
+    background: transparent;
+    color: #fff;
+    border-radius: 8px;
+    font: 800 20px 'Inter',sans-serif;
+    cursor: pointer;
+}
+
+    .toggle-btn.active {
+        background: #fff;
+        color: var(--navy);
+        box-shadow: 0 4px 4px rgba(0,0,0,.13);
+    }
+
+.hint {
+    font: 400 11px 'Chiron GoRound TC',sans-serif;
+    color: #5d5d5d;
+    margin: 8px 0 0;
+}
+
+.fare-card {
+    position: relative;
+    margin-top: auto;
+    height: 210px;
+    padding: 29px 22px;
+    background: var(--navy);
+    color: #fff;
+    border-radius: 19px;
+}
+
+.fare-label {
+    font: 700 16px 'Chiron GoRound TC',sans-serif;
+    color: #a39f9f;
+}
+
+.fare-amount {
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.badge {
+    position: absolute;
+    top: 23px;
+    right: 21px;
+    width: 74px;
+    height: 25px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(255,255,255,.44);
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.fare-card hr {
+    border: 0;
+    border-top: 1px solid rgba(255,255,255,.5);
+    margin: 6px -6px 10px;
+}
+
+.fare-card small {
+    font: 400 11px 'Chiron GoRound TC',sans-serif;
+    color: #c4c3c3;
+}
+
+.complaint {
+    text-align: center;
+    margin: 14px 0 0;
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    color: var(--muted);
+}
+
+    .complaint a {
+        color: var(--orange);
+        text-decoration: underline;
+    }
+
+/* ---------- Map card ---------- */
+.map-wrap {
+    position: relative;
+    height: 738px;
+    min-width: 0;
+    overflow: hidden;
+    background: #e9e3d6;
+    filter: drop-shadow(0 4px 4px rgba(0,0,0,.45));
+    border-radius: 20px;
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+}
+
+.map-card {
+    min-width: 0;
+    background: #fff;
+    border-radius: 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    font: 400 16px 'Chiron GoRound TC',sans-serif;
+}
+
+    .map-card strong {
+        font-family: 'Dela Gothic One',sans-serif;
+        font-weight: 400;
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow-x: auto;
+        overflow-y: hidden;
+        scrollbar-width: none;
+        cursor: grab;
+        user-select: none;
+    }
+
+        .map-card strong::-webkit-scrollbar {
+            display: none;
+        }
+
+        .map-card strong.dragging {
+            cursor: grabbing;
+        }
+
+.map-banner {
+    position: absolute;
+    top: 30px;
+    left: 77px;
+    right: 74px;
+    height: 73px;
+    padding: 0 24px;
+    z-index: 1000;
+}
+
+    .map-banner small {
+        font-size: 20px;
+        color: #000;
+    }
+
+.map-bottom {
+    position: absolute;
+    bottom: 28px;
+    left: 76px;
+    right: 68px;
+    z-index: 1000;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 28px;
+}
+
+    .map-bottom .map-card {
+        height: 57px;
+        padding: 0 28px;
+    }
+
+    .map-bottom small {
+        font-size: 16px;
+        color: #000;
+    }
+
+.leaflet-top.leaflet-right {
+    margin-top: 120px;
+}
+
+/* ---------- Map pins ---------- */
+.pin-dot {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 4px solid #fff;
+    box-shadow: 0 2px 6px rgba(0,0,0,.45);
+}
+
+.pin-origin .pin-dot {
+    background: var(--navy);
+}
+
+.pin-destination .pin-dot {
+    background: var(--orange);
+}
+
+/* ---------- Message box ---------- */
+.map-toast {
+    position: absolute;
+    top: 118px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1000;
+    max-width: 80%;
+    padding: 10px 16px;
+    background: rgba(15,15,20,.88);
+    color: #fff;
+    border-radius: 8px;
+    font: 500 13px 'Inter', sans-serif;
+    text-align: center;
+}
+
+    .map-toast[hidden] {
+        display: none;
+    }
+
+/* ---------- "Use my location" button ---------- */
+.locate-btn {
+    position: absolute;
+    right: 24px;
+    bottom: 105px;
+    z-index: 1000;
+    padding: 12px 18px;
+    background: var(--field);
+    border: 3px solid #e9e3e3;
+    border-radius: 35px;
+    box-shadow: 0 4px 4px rgba(0,0,0,.25);
+    font: 700 14px 'Inter', sans-serif;
+    color: #1f1c1c;
+    cursor: pointer;
+}
+
+    .locate-btn:hover {
+        background: #fff;
+    }
+
+@media (max-height: 850px) {
+    .page {
+        padding-top: 16px;
+    }
+
+    .topbar {
+        margin-bottom: 14px;
+    }
+
+    .brand {
+        font-size: 52px;
+    }
+
+        .brand img {
+            height: 80px;
+        }
+
+    .lang {
+        font-size: 54px;
+    }
+
+    .pill {
+        height: 52px;
+        font-size: 18px;
+    }
+
+    .panel {
+        height: 620px;
+        padding: 24px 24px 20px;
+    }
+
+    .map-wrap {
+        height: 620px;
+    }
+
+    .field-label {
+        font-size: 20px;
+        margin-bottom: 8px;
+    }
+
+    .field {
+        height: 50px;
+        margin-bottom: 16px;
+    }
+
+    .toggle {
+        height: 60px;
+    }
+
+    .fare-card {
+        height: 170px;
+        padding: 20px 22px;
+    }
+
+    .fare-amount {
+        font-size: 40px;
+    }
+}
+
+@media (max-width: 900px) {
+    html, body {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    .page {
+        max-width: none;
+        height: 100vh;
+        height: 100dvh;
+        padding: 8px;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .topbar {
+        flex: none;
+        display: flex;
+        flex-wrap: nowrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 8px;
+    }
+
+    .brand {
+        flex: none;
+        font-size: 20px;
+        gap: 2px;
+    }
+
+        .brand img {
+            height: 28px;
+        }
+
+    .lang {
+        font-size: 22px;
+    }
+
+    .nav {
+        flex-wrap: nowrap;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .pill,
+    .pill-push {
+        flex: none;
+        width: auto;
+        height: 28px;
+        padding: 0 8px;
+        margin-left: 0;
+        border-width: 2px;
+        font-size: 8px;
+        white-space: nowrap;
+        box-shadow: 0 2px 2px rgba(0,0,0,.2);
+    }
+
+    .layout {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) auto;
+        row-gap: 6px;
+        align-items: stretch;
+    }
+
+    .map-wrap {
+        grid-row: 1;
+        height: auto;
+        min-height: 120px;
+        border-radius: 16px;
+    }
+
+    .left-col {
+        grid-row: 2;
+        position: relative;
+        z-index: 2000; 
+    }
+
+    .map-banner {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        height: 42px;
+        padding: 0 12px;
+        border-radius: 14px;
+    }
+
+        .map-banner small {
+            font-size: 9px;
+        }
+
+    .map-card strong {
+        font-size: 10px;
+    }
+
+    .map-bottom {
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
+        column-gap: 6px;
+    }
+
+        .map-bottom .map-card {
+            height: 38px;
+            padding: 0 10px;
+            border-radius: 14px;
+        }
+
+        .map-bottom small,
+        .map-bottom strong {
+            font-size: 9px;
+        }
+
+    .leaflet-top.leaflet-right {
+        margin-top: 56px;
+    }
+
+    .locate-btn {
+        right: 8px;
+        bottom: 54px;
+        padding: 5px 9px;
+        border-width: 2px;
+        font-size: 9px;
+    }
+
+    .map-toast {
+        top: 56px;
+        font-size: 10px;
+        padding: 5px 10px;
+    }
+
+    .panel {
+        height: auto;
+        overflow: hidden;
+        padding: 8px 12px 6px;
+        border-radius: 16px;
+        box-shadow: 0 2px 6px rgba(0,0,0,.3);
+    }
+
+    .tab {
+        order: -2;
+        margin-bottom: 4px;
+        font-size: 12px;
+        cursor: pointer;
+    }
+
+    .chev {
+        display: inline-block;
+        transition: transform .3s;
+    }
+
+    .left-col.open .chev {
+        transform: rotate(180deg);
+    }
+
+    .field-label,
+    .field,
+    .toggle,
+    .hint {
+        display: none;
+    }
+
+    .left-col.open .panel {
+        max-height: 50vh;
+        max-height: 50dvh; 
+        overflow-y: auto;
+    }
+
+    .left-col.open .field-label {
+        display: block;
+        font-size: 14px;
+        margin-bottom: 4px;
+    }
+
+    .left-col.open .field {
+        display: block;
+        height: 38px;
+        margin-bottom: 8px;
+        font-size: 13px;
+    }
+
+    .left-col.open .toggle {
+        display: grid;
+        height: 42px;
+        padding: 5px 8px;
+    }
+
+    .left-col.open .toggle-btn {
+        font-size: 12px;
+    }
+
+    .left-col.open .hint {
+        display: block;
+        font-size: 9px;
+    }
+
+    .fare-card {
+        order: -1;
+        height: auto;
+        margin: 0 0 6px;
+        padding: 8px 12px;
+        border-radius: 12px;
+    }
+
+    .left-col.open .fare-card {
+        margin-bottom: 12px;
+    }
+
+    .fare-label {
+        font-size: 9px;
+    }
+
+    .fare-amount {
+        font-size: 22px;
+        line-height: 1.1;
+    }
+
+    .badge {
+        top: 8px;
+        right: 10px;
+        width: 52px;
+        height: 18px;
+        font-size: 9px;
+    }
+
+    .fare-card hr {
+        margin: 2px -4px 4px;
+    }
+
+    .fare-card small {
+        font-size: 7px;
+    }
+
+    .complaint {
+        margin: 4px 0 0;
+        font-size: 10px;
+        letter-spacing: 0;
+    }
+
+        .complaint br {
+            display: none;
+        }
+}
