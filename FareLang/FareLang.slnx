@@ -1,3 +1,4 @@
 <Solution>
+  <Project Path="FareLang.Tests/FareLang.Tests.csproj" Id="f141b5cd-0ebe-4417-a89c-83361610e752" />
   <Project Path="FareLang/FareLang.csproj" />
 </Solution>
