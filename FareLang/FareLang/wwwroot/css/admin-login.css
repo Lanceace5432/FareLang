@@ -84,6 +84,11 @@
 .login-submit { width: 100%; height: 52px; margin-top: 24px; border: 2px solid var(--login-border); border-radius: 20px; background: var(--login-orange); box-shadow: 0 2px 3px #00000026; color: #fff; cursor: pointer; font: 800 20px "Inter", sans-serif; letter-spacing: -.4px; }
 .login-request { margin: 18px 0 0; color: var(--login-muted); font-size: 14px; font-weight: 500; line-height: 22px; letter-spacing: -.2px; text-align: center; }
 .login-request a { color: var(--login-orange); text-underline-offset: 3px; }
+.request-preview-submit { display: grid; place-items: center; text-decoration: none; }
+.request-result-card { width: min(380px, calc(100% - 32px)); padding: 44px 32px 36px; text-align: center; }
+.request-result-icon { display: block; width: 128px; height: 128px; object-fit: contain; margin: 0 auto 28px; transform: rotate(.49deg); }
+.request-result-card h1 { font-size: 22px; line-height: 1.35; letter-spacing: -.5px; }
+.request-result-card .login-submit { width: min(100%, 260px); margin: 30px auto 0; font-size: 16px; }
 .login-errors.validation-summary-valid, .login-field-error:empty { display: none; }
 .login-errors, .login-field-error { color: #b42318; font-size: 14px; }
 .login-errors.validation-summary-errors { margin-bottom: 18px; padding: 12px 14px; border: 1px solid #f2b8b2; border-radius: 12px; background: #fff0ee; line-height: 1.5; }
