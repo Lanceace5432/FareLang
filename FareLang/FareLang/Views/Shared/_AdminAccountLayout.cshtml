@@ -25,14 +25,17 @@
         </div>
 
         <header class="login-header">
-            <a class="login-brand" href="@Url.Content("~/")" aria-label="FareLang home">
+            <a class="login-brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
                 <span class="login-brand-icon"><img src="~/images/admin-login/logo-mark.png" alt="" /></span>
                 <span class="login-wordmark"><span class="brand-fare">Fare</span><span class="brand-lang">Lang</span></span>
             </a>
+            @if (ViewData["HideAccountNavigation"] is not true)
+            {
             <nav class="login-navigation" aria-label="Main navigation">
-                <a class="login-nav-link" href="@Url.Content("~/")">Home</a>
+                <a class="login-nav-link" asp-controller="Home" asp-action="Index">Home</a>
                 <a class="login-nav-link login-matrix-link" href="@Url.Content("~/FareMatrix")">Fare Matrix</a>
             </nav>
+            }
         </header>
 
         <div class="login-content">
