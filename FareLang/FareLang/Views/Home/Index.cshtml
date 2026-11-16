@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = null;
     ViewData["Title"] = "FareLang | Find the Right Fare";
 }
@@ -11,26 +11,25 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Acme&family=Chiron+GoRound+TC:wght@400&family=Dela+Gothic+One&family=Inter:wght@400;700;800;900&family=Jockey+One&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Acme&family=Chiron+GoRound+TC:wght@400&family=Dela+Gothic+One&family=Inter:wght@400;500;700;800;900&family=Jockey+One&display=swap" />
     <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <script src="~/js/landing.js" asp-append-version="true" defer></script>
 </head>
 <body class="landing-page">
 
     <section class="hero-section">
-        <div class="container">
-
             <header class="site-header">
                 <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
-                    <img class="brand-logo" src="~/images/logo.png" alt="" />
+                    <span class="brand-logo-frame"><img class="brand-logo" src="~/images/admin-login/logo-mark.png" alt="" /></span>
                     <span class="brand-name">
                         <span class="brand-name-fare">Fare</span><span class="brand-name-lang">Lang</span>
                     </span>
                 </a>
 
-                <a class="sign-in-button" href="#">Sign in</a>
+                <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
             </header>
 
+        <div class="container">
             <div class="hero">
                 <div class="hero-text">
                     <h1 class="hero-title">
