@@ -1,23 +1,29 @@
 (() => {
-    const steps = document.querySelector('.steps-section');
-    if (!steps || !('IntersectionObserver' in window)) return;
+    const sections = document.querySelectorAll('.hero-skyline, .steps-section');
+    if (!sections.length || !('IntersectionObserver' in window)) return;
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     if (reducedMotion.matches) return;
 
     const observer = new IntersectionObserver(entries => {
-        if (!entries.some(entry => entry.isIntersecting)) return;
-        steps.classList.remove('is-reveal-pending');
-        steps.classList.add('is-visible');
-        observer.disconnect();
+        for (const { target, isIntersecting } of entries) {
+            if (!isIntersecting) continue;
+            target.classList.remove('is-reveal-pending');
+            target.classList.add('is-visible');
+            observer.unobserve(target);
+        }
     }, { threshold: 0, rootMargin: '0px 0px -24px 0px' });
 
-    steps.classList.add('is-reveal-pending');
-    observer.observe(steps);
+    for (const section of sections) {
+        section.classList.add('is-reveal-pending');
+        observer.observe(section);
+    }
 
     reducedMotion.addEventListener('change', event => {
         if (!event.matches) return;
-        steps.classList.remove('is-reveal-pending', 'is-visible');
+        for (const section of sections) {
+            section.classList.remove('is-reveal-pending', 'is-visible');
+        }
         observer.disconnect();
     });
 })();
