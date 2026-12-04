@@ -12,7 +12,7 @@
             const height = window.visualViewport?.height ?? window.innerHeight;
             stage.style.setProperty('--login-viewport-height', `${height}px`);
             stage.style.setProperty('--login-art-scale', String(stage.clientWidth / 1440));
-            const headerHeight = header.offsetHeight;
+            const headerHeight = header.offsetTop + header.offsetHeight;
             stage.style.setProperty('--login-header-height', `${headerHeight}px`);
 
             // Layout dimensions are unscaled, so fitting never compounds on resize.

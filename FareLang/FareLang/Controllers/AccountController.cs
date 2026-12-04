@@ -17,7 +17,22 @@ public class AccountController : Controller
 
     [HttpGet("/Admin/Account/Request")]
     [HttpGet("/Account/Request")]
-    public IActionResult RequestAccount() => View("Request");
+    public IActionResult RequestAccount() => View("Request", new AdminRequestViewModel());
+
+    [HttpPost("/Admin/Account/Request")]
+    [HttpPost("/Account/Request")]
+    [ValidateAntiForgeryToken]
+    public IActionResult RequestAccount(AdminRequestViewModel model)
+    {
+        if (ModelState.IsValid)
+        {
+            return RedirectToAction(nameof(RequestSubmitted));
+        }
+
+        model.Password = string.Empty;
+        ModelState.SetModelValue(nameof(model.Password), string.Empty, string.Empty);
+        return View("Request", model);
+    }
 
     [HttpGet("/Admin/Account/Login")]
     [HttpGet("/Account/Login")]
