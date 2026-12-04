@@ -67,7 +67,8 @@
                 </details>
                 @if (Model.IsAdminPreview)
                 {
-                    <button class="matrix-edit" type="button" disabled title="Editing is unavailable in this preview.">Edit matrices</button>
+                    <a class="matrix-edit" asp-controller="AdminFareMatrix" asp-action="Edit"
+                       asp-route-category="@(Model.IsModern ? "EJeep" : "Traditional")">Edit matrices</a>
                 }
             </div>
             <div class="matrix-grid">

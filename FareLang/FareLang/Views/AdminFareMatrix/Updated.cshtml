@@ -1,0 +1,13 @@
+@{
+    Layout = "_EditorLayout";
+    ViewData["Title"] = "Fare matrix update preview";
+}
+
+<main class="matrix-update" aria-labelledby="update-title">
+    <section class="matrix-editor-card matrix-update-card">
+        <img src="~/images/admin-login/request-success.png" width="128" height="128" alt="" />
+        <h1 id="update-title">Fare Matrix Updated!</h1>
+        <p>Preview complete. Live fare calculations are unaffected.</p>
+        <a class="matrix-editor-primary" asp-controller="Home" asp-action="Index">Return to Home</a>
+    </section>
+</main>

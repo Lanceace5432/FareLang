@@ -1,0 +1,67 @@
+@model FareLang.Models.FareMatrixEditModel
+@{
+    Layout = "_EditorLayout";
+    ViewData["Title"] = "Edit Fare Matrix";
+}
+
+<main class="matrix-editor" aria-labelledby="editor-title">
+    <h1 id="editor-title">Edit Fare Matrix</h1>
+    <form asp-action="Edit" method="post" class="matrix-editor-form">
+        <section class="matrix-editor-card" aria-labelledby="matrix-information">
+            <header class="matrix-editor-section">
+                <h2 id="matrix-information"><span>01</span> Matrix Information</h2>
+                <small>Step 1 Of 2</small>
+            </header>
+            <div class="matrix-editor-fields">
+                <div>
+                    <label asp-for="Category"></label>
+                    <select asp-for="Category" required>
+                        <option value="Traditional">Traditional Jeepney</option>
+                        <option value="EJeep">Modern Jeepney</option>
+                    </select>
+                    <span asp-validation-for="Category"></span>
+                </div>
+                <div>
+                    <label asp-for="Reference"></label>
+                    <input asp-for="Reference" placeholder="Add Reference" maxlength="250" />
+                    <span asp-validation-for="Reference"></span>
+                </div>
+                <div>
+                    <label asp-for="EffectiveDate"></label>
+                    <input asp-for="EffectiveDate" type="date" required />
+                    <span asp-validation-for="EffectiveDate"></span>
+                </div>
+            </div>
+        </section>
+        <section class="matrix-editor-card" aria-labelledby="computation-rules">
+            <header class="matrix-editor-section">
+                <h2 id="computation-rules"><span>02</span> Fare Computation Rules</h2>
+                <small>Step 2 Of 2</small>
+            </header>
+            <div class="matrix-editor-fields matrix-editor-rules">
+                <div>
+                    <label asp-for="MinimumFare"></label>
+                    <div class="matrix-editor-measure"><span aria-hidden="true">₱</span><input asp-for="MinimumFare" type="number" min="0.01" max="100000" step="0.01" required /></div>
+                    <span asp-validation-for="MinimumFare"></span>
+                </div>
+                <div>
+                    <label asp-for="BaseDistance"></label>
+                    <input asp-for="BaseDistance" type="number" min="0.01" max="1000" step="0.01" required />
+                    <span asp-validation-for="BaseDistance"></span>
+                </div>
+                <div>
+                    <label asp-for="ExtraPerKilometer"></label>
+                    <div class="matrix-editor-measure"><span aria-hidden="true">₱</span><input asp-for="ExtraPerKilometer" type="number" min="0" max="100000" step="0.01" required /></div>
+                    <span asp-validation-for="ExtraPerKilometer"></span>
+                </div>
+            </div>
+        </section>
+        <footer class="matrix-editor-card matrix-editor-footer">
+            <p>Preview Only. Live Fare Calculations Are Unaffected.</p>
+            <div class="matrix-editor-actions">
+                <a class="matrix-editor-cancel" asp-action="@(Model.Category == "EJeep" ? "EJeep" : "Traditional")">Cancel</a>
+                <button class="matrix-editor-primary" type="submit">Save Changes</button>
+            </div>
+        </footer>
+    </form>
+</main>

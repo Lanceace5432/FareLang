@@ -1,0 +1,29 @@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] | FareLang</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Jockey+One&display=swap" />
+    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/fare-matrix-editor.css" asp-append-version="true" />
+</head>
+<body class="landing-page">
+    <div class="hero-section">
+        <header class="site-header matrix-editor-header">
+            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
+                <span class="brand-logo-frame"><img class="brand-logo" src="~/images/admin-login/logo-mark.png" alt="" /></span>
+                <span class="brand-name"><span class="brand-name-fare">Fare</span><span class="brand-name-lang">Lang</span></span>
+            </a>
+            <nav class="header-actions" aria-label="Main navigation">
+                <a class="header-section-link" asp-controller="Home" asp-action="Index">Home</a>
+                <span class="sign-in-button matrix-editor-preview">Admin Preview</span>
+            </nav>
+        </header>
+        @RenderBody()
+    </div>
+</body>
+</html>

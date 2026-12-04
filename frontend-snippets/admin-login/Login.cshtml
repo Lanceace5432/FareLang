@@ -1,0 +1,65 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Administrator Login";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] - FareLang</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@500;800;900&family=Jockey+One&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="~/css/admin-login.css" asp-append-version="true" />
+</head>
+<body class="admin-login-page">
+    <div class="login-stage">
+        <div class="login-art" aria-hidden="true">
+            <img class="login-cloud cloud-one" src="~/images/admin-login/cloud-one.svg" alt="" />
+            <img class="login-cloud cloud-two" src="~/images/admin-login/cloud-two.svg" alt="" />
+            <img class="login-cloud cloud-three" src="~/images/admin-login/cloud-three.svg" alt="" />
+            <img class="login-cloud cloud-four" src="~/images/admin-login/cloud-four.svg" alt="" />
+            <img class="login-cloud cloud-five" src="~/images/admin-login/cloud-five.svg" alt="" />
+        </div>
+
+        <header class="login-header">
+            <a class="login-brand" href="@Url.Content("~/")" aria-label="FareLang home">
+                <span class="login-brand-icon"><img src="~/images/admin-login/logo-mark.png" alt="" /></span>
+                <span class="login-wordmark"><span class="brand-fare">Fare</span><span class="brand-lang">Lang</span></span>
+            </a>
+            <nav class="login-navigation" aria-label="Main navigation">
+                <a class="login-nav-link" href="@Url.Content("~/")">Home</a>
+                <a class="login-nav-link login-matrix-link" href="@Url.Content("~/FareMatrix")">Fare Matrix</a>
+            </nav>
+        </header>
+
+        <main class="login-card" aria-labelledby="login-title">
+            <h1 id="login-title">Administrator Login</h1>
+            <p class="login-subtitle">Enter your details to access your account</p>
+
+            <form class="login-form" action="@Url.Content("~/Admin/Account/Login")" method="post">
+                @Html.AntiForgeryToken()
+                @Html.ValidationSummary(true, "", new { @class = "login-errors", role = "alert" })
+                <div class="login-field">
+                    <label for="Email">Email address</label>
+                    <input id="Email" name="Email" type="email" autocomplete="username"
+                           placeholder="Enter email address" required />
+                    @Html.ValidationMessage("Email", new { @class = "login-field-error" })
+                </div>
+                <div class="login-field">
+                    <label for="Password">Password</label>
+                    <input id="Password" name="Password" type="password" autocomplete="current-password"
+                           placeholder="Enter your password" required />
+                    @Html.ValidationMessage("Password", new { @class = "login-field-error" })
+                </div>
+                <button class="login-submit" type="submit">Login</button>
+            </form>
+
+            <p class="login-request">Don’t have an account yet?<br />
+                <a href="@Url.Content("~/Admin/Account/Request")">Request now</a>
+            </p>
+        </main>
+    </div>
+</body>
+</html>
