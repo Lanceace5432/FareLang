@@ -10,20 +10,24 @@
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&family=Dela+Gothic+One&family=Chiron+GoRound+TC:wght@400;700&family=Jockey+One&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
-    <link rel="stylesheet" href="~/css/calculator.css" />
+    <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
 </head>
 <body>
     <div class="page">
 
         <header class="topbar">
-            <a class="brand" href="/">
-                <img src="~/img/farelang-icon.png" alt="" />
+            <a class="brand" href="@Url.Content("~/")">
+                <span class="brand-logo-frame">
+                    <img src="~/img/farelang-icon.png" asp-append-version="true" width="48" height="56" alt="" />
+                </span>
                 <span class="fare">Fare</span><span class="lang">Lang</span>
             </a>
-            <nav class="nav">
-                <a class="pill" href="/">Home</a>
-                <a class="pill pill-wide pill-push" href="#">Fare Matrix</a>
-                <a class="pill" href="#">Sign in</a>
+            <nav class="nav" aria-label="Main navigation">
+                <a class="pill" href="@Url.Content("~/")">Home</a>
+                <a class="pill" href="@Url.Content("~/FareMatrix")">Fare Matrix</a>
+                <a class="pill sign-in-button" href="@Url.Content("~/Admin/Account/Login")">
+                    Sign in <span aria-hidden="true">&#8599;</span>
+                </a>
             </nav>
         </header>
 
@@ -31,26 +35,29 @@
 
             <div class="left-col">
                 <aside class="panel">
-                    <button type="button" class="tab" id="sheetToggle">Details <span class="chev">▲</span></button>
+                    <button type="button" class="tab" id="sheetToggle" aria-expanded="false">Details <span class="chev" aria-hidden="true">▲</span></button>
 
-                    <label class="field-label">Location</label>
+                    <label class="field-label" for="locationInput">Location</label>
                     <input id="locationInput" class="field" type="text"
                            list="stopList" autocomplete="off"
                            placeholder="Pick a stop or click the map" />
 
-                    <label class="field-label">Destination</label>
+                    <label class="field-label" for="destinationInput">Destination</label>
                     <input id="destinationInput" class="field" type="text"
                            list="stopList" autocomplete="off"
                            placeholder="Pick a stop or click the map" />
 
                     <datalist id="stopList"></datalist>
 
-                    <label class="field-label">Passenger Type</label>
-                    <div class="toggle">
-                        <button type="button" class="toggle-btn active" data-type="regular">Regular</button>
-                        <button type="button" class="toggle-btn" data-type="discounted">Discounted</button>
+                    <div id="passengerTypeLabel" class="field-label">Passenger Type</div>
+                    <div class="toggle" role="group" aria-labelledby="passengerTypeLabel" aria-describedby="passengerTypeHint">
+                        <input class="toggle-input" type="radio" id="passengerRegular" name="passengerType" value="regular" checked />
+                        <label class="toggle-btn" for="passengerRegular">Regular</label>
+                        <input class="toggle-input" type="radio" id="passengerDiscounted" name="passengerType" value="discounted" />
+                        <label class="toggle-btn" for="passengerDiscounted">Discounted</label>
+                        <span class="toggle-highlight" aria-hidden="true"></span>
                     </div>
-                    <small class="hint">For students, senior citizens, and person with disabilities</small>
+                    <small id="passengerTypeHint" class="hint">For students, senior citizens, and person with disabilities</small>
 
                     <div class="fare-card">
                         <span class="badge" id="fareBadge">Regular</span>
@@ -59,12 +66,12 @@
                         <hr />
                         <small>Based on the Updated LTFRB Fare Matrix on 2026</small>
                     </div>
-                </aside>
 
-                <p class="complaint">
-                    Have any complaints?<br />
-                    <a href="/Report/Create">Report a Problem</a>
-                </p>
+                    <p class="complaint">
+                        Have any complaints?<br />
+                        <a href="https://ltfrb.gov.ph/complaints/">Report a Problem</a>
+                    </p>
+                </aside>
             </div>
 
             <section class="map-wrap">
@@ -89,7 +96,15 @@
 
     </div>
 
+    <script>
+        const fareBadge = document.getElementById('fareBadge');
+        document.querySelectorAll('input[name="passengerType"]').forEach(option => {
+            option.addEventListener('change', () => {
+                fareBadge.textContent = option.labels[0].textContent;
+            });
+        });
+    </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-    <script src="~/js/calculator-map.js"></script>
+    <script src="~/js/calculator-map.js" asp-append-version="true"></script>
 </body>
 </html>

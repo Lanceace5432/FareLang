@@ -75,7 +75,9 @@
         fill: false, interactive: false
     }).addTo(map);
 
-    window.addEventListener('resize', function () { map.invalidateSize(); });
+    new ResizeObserver(function () {
+        map.invalidateSize({ debounceMoveend: true });
+    }).observe(map.getContainer());
 
     /* ============ FUNCTIONS ============ */
     function insideNcr(latlng) {
@@ -318,9 +320,25 @@
     makeInputDragScroll(destinationInput);
 
     const sheet = document.querySelector('.left-col');
+    const mobileLayout = window.matchMedia('(max-width: 900px)');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let sheetAnimation;
+
     sheetToggle.addEventListener('click', function () {
-        sheet.classList.toggle('open');
-        setTimeout(function () { map.invalidateSize(); }, 300);  
+        if (!mobileLayout.matches) return;
+
+        const startHeight = sheet.getBoundingClientRect().height;
+        sheetAnimation?.cancel();
+        const expanded = sheet.classList.toggle('open');
+        sheetToggle.setAttribute('aria-expanded', String(expanded));
+
+        if (reducedMotion.matches) return;
+
+        const endHeight = sheet.getBoundingClientRect().height;
+        sheetAnimation = sheet.animate(
+            [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
+            { duration: 260, easing: 'ease-in-out' }
+        );
     });
 
     /* ============ GEOLOCATION ============ */
