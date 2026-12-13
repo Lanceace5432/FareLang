@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
+using FareLang.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -8,6 +9,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FareLang.Tests;
 
@@ -26,6 +29,12 @@ public sealed class AdminAccessTests : IAsyncLifetime
             EnvironmentName = "Testing"
         });
         builder.WebHost.UseTestServer();
+        var matrix = new FareMatrixVersion(
+            1, new DateOnly(2020, 1, 1), FareMatrixStatus.Published, "HTTP test", "Test rates",
+            new Dictionary<JeepneyType, FareRule> { [JeepneyType.Modern] = new(17m, 2.40m) });
+        builder.Host.ConfigureContainer<IServiceCollection>((_, services) =>
+            services.Replace(ServiceDescriptor.Singleton<IFareMatrixRepository>(
+                new InMemoryFareMatrixRepository([matrix]))));
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=unused",
@@ -59,17 +68,77 @@ public sealed class AdminAccessTests : IAsyncLifetime
         return match.Groups[1].Value;
     }
 
-    private async Task<HttpResponseMessage> Login(string email, string password, string path = "/Admin/Account/Login")
+    private async Task<string> GetFormToken(string path)
     {
         _client.DefaultRequestHeaders.Remove("Cookie");
         using var page = await _client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(page, ".AspNetCore.Antiforgery"));
+        return await Token(page);
+    }
+
+    private async Task<HttpResponseMessage> Login(string email, string password, string path = "/Admin/Account/Login")
+    {
         return await _client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["Email"] = email,
             ["Password"] = password,
-            ["__RequestVerificationToken"] = await Token(page)
+            ["__RequestVerificationToken"] = await GetFormToken(path)
         }));
+    }
+
+    [Theory]
+    [InlineData("/Admin/Account/Login", "Email", "Enter your email address.")]
+    [InlineData("/Account/Login", "Password", "Enter your password.")]
+    public async Task QueryCannotSupplyMissingLoginField(string path, string missingField, string error)
+    {
+        var form = new Dictionary<string, string>
+        {
+            ["Email"] = Email,
+            ["Password"] = _password,
+            ["__RequestVerificationToken"] = await GetFormToken(path)
+        };
+        var queryValue = Uri.EscapeDataString(form[missingField]);
+        form.Remove(missingField);
+        using var response = await _client.PostAsync(
+            $"{path}?{missingField}={queryValue}", new FormUrlEncodedContent(form));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains(error, html);
+        Assert.DoesNotContain(_password, html);
+        Assert.DoesNotContain(response.Headers, header =>
+            header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith("FareLang.Admin=")));
+    }
+
+    [Fact]
+    public async Task AnonymousUsersCanOpenCalculator()
+    {
+        using var response = await _client.GetAsync("/Calculator");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("id=\"locationInput\"", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task AnonymousFareSubmissionRequiresAntiforgeryButNoLogin()
+    {
+        var token = await GetFormToken("/FareQuote");
+        var form = new Dictionary<string, string>
+        {
+            ["Type"] = "Modern",
+            ["PassengerType"] = "Student",
+            ["DistanceKm"] = "7"
+        };
+        const string path = "/FareQuote/Calculate";
+        using var missingToken = await _client.PostAsync(path, new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+
+        form["__RequestVerificationToken"] = token;
+        using var result = await _client.PostAsync(path, new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        var html = await result.Content.ReadAsStringAsync();
+        Assert.Contains("Fare breakdown", html);
+        Assert.Contains("₱" + 19.25m.ToString("0.00"), html);
     }
 
     [Fact]

@@ -31,7 +31,7 @@ public class AccountController(AdminCredentials credentials, ILogger<AccountCont
     [EnableRateLimiting("AdminLogin")]
     [HttpPost("/Admin/Account/Login")]
     [HttpPost("/Account/Login")]
-    public async Task<IActionResult> Login(AdminLoginViewModel model)
+    public async Task<IActionResult> Login([FromForm] AdminLoginViewModel model)
     {
         if (ModelState.IsValid)
         {
