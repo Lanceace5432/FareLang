@@ -1,5 +1,66 @@
-﻿(function () {
+(function () {
     'use strict';
+
+    const $ = (id) => document.getElementById(id);
+    const sheet = document.querySelector('.left-col');
+    const compact = matchMedia('(max-width: 900px)');
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const sheetToggle = $('sheetToggle');
+    let sheetAnimation;
+
+    function setExpanded(expanded) {
+        sheet.classList.toggle('open', expanded);
+        sheetToggle.setAttribute('aria-expanded', String(expanded));
+        sheetToggle.disabled = !compact.matches;
+        $('mobileTabs').inert = compact.matches && expanded;
+    }
+
+    setExpanded(!compact.matches);
+    compact.addEventListener('change', () => {
+        sheetAnimation?.cancel();
+        setExpanded(!compact.matches);
+    });
+    reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
+    sheetToggle.addEventListener('click', () => {
+        const startHeight = sheet.getBoundingClientRect().height;
+        sheetAnimation?.cancel();
+        setExpanded(!sheet.classList.contains('open'));
+        if (reducedMotion.matches) return;
+
+        const endHeight = sheet.getBoundingClientRect().height;
+        const styles = getComputedStyle(document.body);
+        sheetAnimation = sheet.animate(
+            [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
+            {
+                duration: parseFloat(styles.getPropertyValue('--sheet-duration')),
+                easing: styles.getPropertyValue('--sheet-easing').trim()
+            }
+        );
+    });
+
+    const buttons = document.querySelectorAll('.toggle-btn');
+    buttons.forEach(button => button.addEventListener('click', () => {
+        const discounted = button.dataset.type === 'discounted';
+        buttons.forEach(option => {
+            option.classList.toggle('active', option === button);
+            option.setAttribute('aria-pressed', String(option === button));
+        });
+        $('fareBadge').textContent = button.textContent;
+        $('regularPassenger').disabled = discounted;
+        $('discountPassenger').hidden = $('discountPassenger').disabled = !discounted;
+    }));
+
+    $('distance').addEventListener('input', event => {
+        const input = event.target;
+        $('distText').textContent = input.value && input.validity.valid ? input.value + ' km' : '—';
+    });
+
+    if (!window.L) {
+        $('mapMessage').hidden = false;
+        $('mapMessage').textContent = 'Map unavailable. Enter a distance to calculate your fare.';
+        ['locateBtn', 'locationInput', 'destinationInput'].forEach(id => $(id).disabled = true);
+        return;
+    }
 
     /* ============ SETTINGS ============ */
 
@@ -40,7 +101,6 @@
 
     /* ============ HTML ELEMENTS ============ */
 
-    const $ = (id) => document.getElementById(id);
     const locationInput = $('locationInput');
     const destinationInput = $('destinationInput');
     const originText = $('originText');
@@ -74,9 +134,7 @@
         fill: false, interactive: false
     }).addTo(map);
 
-    new ResizeObserver(function () {
-        map.invalidateSize({ debounceMoveend: true });
-    }).observe(map.getContainer());
+    new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe($('map'));
 
     /* ============ FUNCTIONS ============ */
     function insideNcr(latlng) {
@@ -238,7 +296,7 @@
         if (markers[kind]) {
             markers[kind].setLatLng(latlng);
         } else {
-            markers[kind] = L.marker(latlng, { icon: makeIcon(kind) }).addTo(map);
+            markers[kind] = L.marker(latlng, { icon: makeIcon(kind), keyboard: false, interactive: false }).addTo(map);
         }
         refreshUI();
         return true;
@@ -301,6 +359,7 @@
 
             const stop = STOPS.find(function (s) { return s.name.toLowerCase() === text; });
             if (!stop) {
+                clearPoint(kind);
                 showMessage("We couldn't find that stop. Pick one from the list or click the map.");
                 return;
             }

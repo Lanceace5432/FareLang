@@ -20,10 +20,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@(Model.IsAdminPreview ? "Admin | " : "")@vehicle Fare Matrix | FareLang</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jockey+One&display=swap" />
-    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
+    <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/fare-matrix.css" asp-append-version="true" />
 </head>
 <body>
@@ -34,7 +31,7 @@
                 <div class="matrix-banner-copy">
                     <span class="matrix-badge">LTFRB</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p>Official fare rates for public utility jeepneys<span class="matrix-wide-copy"> (PUJs) based on LTFRB guidelines</span>.</p>
+                    <p>FareLang preview of public utility jeepney fares<span class="matrix-wide-copy"> based on LTFRB guidelines</span>.</p>
                 </div>
                 <div class="matrix-art" aria-hidden="true">
                     <picture>
@@ -53,7 +50,8 @@
                 </details>
                 @if (Model.IsAdminPreview)
                 {
-                    <button class="matrix-edit" type="button" disabled title="Editing is unavailable in this preview.">Edit matrices</button>
+                    <a class="matrix-edit" asp-controller="AdminFareMatrix" asp-action="Edit"
+                       asp-route-category="@(Model.IsModern ? "EJeep" : "Traditional")">Edit matrices</a>
                 }
             </div>
             <div class="matrix-grid">
@@ -64,6 +62,7 @@
                     </header>
                     <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>
+                            <caption>FareLang · @vehicle fare matrix<br />Unofficial preview</caption>
                             <thead><tr><th scope="col">Distance (km)</th><th scope="col">Regular fare</th><th scope="col">Student / Senior / PWD</th></tr></thead>
                             <tbody>
                                 @for (var i = 0; i < fares.Length; i++)
@@ -82,9 +81,10 @@
                         <p class="matrix-wide-copy"><strong>Note:</strong> Operators are required to follow the approved rates and display the fare matrix in their units.</p>
                         <p class="matrix-compact-copy">Operators must display the fare matrix and follow approved rates.</p>
                     </div>
-                    <a class="matrix-pdf" href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf">
-                        <span>View LTFRB Fare Matrix PDF</span>
-                    </a>
+                    <div class="matrix-actions">
+                        <button type="button" onclick="window.print()">Print FareLang matrix</button>
+                        <a href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf">Historical LTFRB guide (2023 PDF)</a>
+                    </div>
                 </aside>
             </div>
         </main>

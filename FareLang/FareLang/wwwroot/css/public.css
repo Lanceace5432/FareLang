@@ -36,10 +36,6 @@
     text-decoration: none;
 }
 
-.header-actions {
-    font-weight: 700;
-}
-
 /* ---------- Shared navigation surface ---------- */
 .site-header,
 .mobile-tabs {
@@ -122,9 +118,9 @@
     align-items: center;
     gap: clamp(12px, 2.5vw, 36px);
     font-size: var(--text-label);
+    font-weight: 700;
+    min-width: 0;
 }
-
-.mobile-tabs { display: none; }
 
 @media (min-width: 761px) {
     .header-actions .mobile-link { display: none; }
@@ -160,29 +156,18 @@
     transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
-.account-name {
+.account-name, .sign-in-button {
     min-width: 0;
     max-width: 16rem;
 }
 
-.account-name bdi {
+.account-name bdi, .sign-in-button bdi {
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.mobile-tabs svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 @media (hover: hover) {
-    .sign-in-button:hover {
+    :is(.account-name, .sign-in-button):hover {
         background-color: var(--color-accent-blue);
         transform: translateY(-2px);
         box-shadow: 0 6px 12px #00000020;
@@ -205,7 +190,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .site-header { animation: none; }
-    .account-name, .sign-in-button, .mobile-tabs a { transition: none; }
+    .account-name, .sign-in-button { transition: none; }
 }
 
 @media (max-width: 760px) {
@@ -225,40 +210,8 @@
     .brand-name-lang { font-size: clamp(25px, 6.2vw, 34px); }
     .sign-in-button,
     .header-actions .desktop-link { display: none; }
-    .header-actions { min-width: 0; }
-    .account-name { font-size: var(--text-small); min-height: 34px; padding-inline: 12px; }
+    .account-name { font-size: var(--text-small); min-height: 44px; padding-inline: 12px; }
     .header-section-link { font-size: var(--text-label); }
-
-    .mobile-tabs {
-        position: fixed;
-        z-index: 10;
-        inset-inline: 0;
-        bottom: var(--tab-bottom);
-        min-height: var(--tab-height);
-        width: min(94%, 440px);
-        display: grid;
-        grid-template-columns: repeat(4, 1fr);
-        column-gap: 2px;
-        padding: 6px clamp(6px, 2vw, 10px);
-        color: var(--color-grey-text);
-    }
-
-    .mobile-tabs a {
-        display: grid;
-        place-items: center;
-        min-height: 44px;
-        padding: 4px 0;
-        border-radius: 999px;
-        transition: background-color .2s ease, color .2s ease, transform .18s ease;
-    }
-
-    @media (hover: hover) {
-        .mobile-tabs a:not([aria-current], :active):hover { background: var(--color-cream); }
-    }
-    .mobile-tabs a:is([aria-current="page"], :active) svg { fill: currentColor; }
-    .mobile-tabs a:is([aria-current="page"], :active) .icon-detail { stroke: var(--color-navy); }
-    .mobile-tabs a:active { transform: scale(.96); }
-    .mobile-tabs a:focus-visible { outline-offset: 1px; }
 
     @media (max-width: 379px) {
         .site-header { padding-inline: 10px; }

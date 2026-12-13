@@ -1,9 +1,11 @@
 @{
     var section = ViewContext.RouteData.Values["controller"]?.ToString();
-    var isHome = section == "Home";
+    var isHome = section == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
     var isMatrix = section is "FareMatrix" or "AdminFareMatrix";
     var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
     var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
+    var displayName = User.FindFirst("name")?.Value ?? User.Identity?.Name;
+    var label = string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName.Split('@')[0].Trim();
 }
 <header class="site-header">
     <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
@@ -17,7 +19,7 @@
         @if (!isHome)
         {
             <a class="header-section-link desktop-link" asp-controller="Home" asp-action="Index">Home</a>
-            @if (section == "Account" || isMatrix)
+            @if (section != "Calculator")
             {
                 <a class="header-section-link desktop-link" asp-controller="Calculator" asp-action="Index">Calculate fare</a>
             }
@@ -28,8 +30,6 @@
         }
         @if (section == "AdminFareMatrix")
         {
-            var displayName = User.FindFirst("name")?.Value ?? User.Identity?.Name;
-            var label = string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName.Split('@')[0].Trim();
             <a class="account-name" href="@accountUrl" title="@label"><bdi>@label</bdi></a>
         }
         else
@@ -37,7 +37,7 @@
             <a class="header-section-link @(isHome ? null : "mobile-link")" href="@(isHome ? "#how-it-works" : Url.Action("Index", "Home") + "#how-it-works")">How it works</a>
             @if (section != "Account")
             {
-                <a class="sign-in-button" href="@accountUrl">@(isAdmin ? "Administrator" : "Sign in")</a>
+                <a class="sign-in-button" href="@accountUrl"><bdi>@(isAdmin ? label : "Sign in")</bdi></a>
             }
         }
     </nav>

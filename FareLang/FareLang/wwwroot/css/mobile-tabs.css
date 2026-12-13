@@ -1,0 +1,50 @@
+.mobile-tabs { display: none; }
+
+@media (max-width: 760px) {
+    .mobile-tabs {
+        position: fixed;
+        z-index: 3000;
+        inset-inline: 0;
+        bottom: var(--tab-bottom);
+        min-height: var(--tab-height);
+        width: min(94%, 440px);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        column-gap: 2px;
+        padding: 6px clamp(6px, 2vw, 10px);
+        color: var(--color-grey-text);
+    }
+
+    .mobile-tabs a {
+        display: grid;
+        color: inherit;
+        place-items: center;
+        min-height: 44px;
+        padding: 4px 0;
+        border-radius: 999px;
+        transition: background-color .2s ease, color .2s ease, transform .18s ease;
+    }
+
+    .mobile-tabs svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    @media (hover: hover) {
+        .mobile-tabs a:not([aria-current], :active):hover { background: var(--color-cream); }
+    }
+    .mobile-tabs a:is([aria-current="page"], :active) svg { fill: currentColor; }
+    .mobile-tabs a:is([aria-current="page"], :active) .icon-detail { stroke: var(--color-navy); }
+    .mobile-tabs a:active { transform: scale(.96); }
+    .mobile-tabs a:focus-visible { outline-offset: 1px; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mobile-tabs a { transition: none; }
+    }
+}

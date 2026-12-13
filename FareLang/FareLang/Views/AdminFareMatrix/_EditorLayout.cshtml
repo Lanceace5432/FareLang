@@ -1,0 +1,17 @@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <title>@ViewData["Title"] | FareLang</title>
+    <partial name="_PublicStyles" />
+    <link rel="stylesheet" href="~/css/fare-matrix-editor.css" asp-append-version="true" />
+</head>
+<body class="matrix-editor-page">
+    <partial name="_PublicNavigation" />
+    @RenderBody()
+</body>
+</html>
