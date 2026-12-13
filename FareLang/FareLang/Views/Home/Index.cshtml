@@ -108,8 +108,8 @@
                 <aside class="ride-ticket">
                     <h3>Regular fare for the first 4 km</h3>
                     <dl class="fare-comparison">
-                        <div><dt>Traditional</dt><dd>₱14</dd></div>
-                        <div><dt>Modern</dt><dd>₱17</dd></div>
+                        <div><dt><a asp-controller="FareMatrix" asp-action="Index">Traditional</a></dt><dd>₱14</dd></div>
+                        <div><dt><a asp-controller="FareMatrix" asp-action="EJeep">Modern</a></dt><dd>₱17</dd></div>
                     </dl>
                     <p>Each extra kilometer costs more.</p>
                     <a class="ride-source" href="@fareUpdate">LTFRB rates effective September 28, 2026</a>

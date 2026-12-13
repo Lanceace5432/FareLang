@@ -112,6 +112,25 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnonymousUsersCanNavigateBetweenFareMatrices()
+    {
+        var home = await _client.GetStringAsync("/");
+        Assert.Contains("href=\"/FareMatrix/EJeep\">Modern</a>", home);
+
+        var calculator = await _client.GetStringAsync("/Calculator");
+        var matrixLink = Regex.Match(calculator, "href=\"(/FareMatrix(?:/Traditional)?)\">Fare Matrix</a>");
+        Assert.True(matrixLink.Success);
+
+        var traditional = await _client.GetStringAsync(matrixLink.Groups[1].Value);
+        Assert.Contains("href=\"/FareMatrix/EJeep\">Modern Jeepney</a>", traditional);
+
+        var modern = await _client.GetStringAsync("/FareMatrix/EJeep");
+        Assert.Contains("aria-label=\"Modern Jeepney fare table\"", modern);
+        Assert.Contains("href=\"/FareMatrix/Traditional\">Traditional Jeepney</a>", modern);
+        Assert.Contains("href=\"/Calculator\">Calculate fare</a>", modern);
+    }
+
+    [Fact]
     public async Task AnonymousUsersCanOpenCalculator()
     {
         using var response = await _client.GetAsync("/Calculator");

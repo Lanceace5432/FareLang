@@ -24,13 +24,13 @@
 .matrix-art img { position: absolute; max-width: none; }
 .matrix-jeepney { width: 90%; right: 0; top: -30%; }
 
-.matrix-picker { position: relative; z-index: 1; width: max-content; max-width: 100%; margin: 14px 0; }
+.matrix-picker { position: relative; z-index: 2; width: max-content; max-width: 100%; margin: 14px 0; }
 .matrix-picker summary,
 .matrix-picker nav { border: 1px solid #bdb7b1; border-radius: 10px; background: #fffefe; }
 .matrix-picker summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-width: 195px; padding: 10px 14px; cursor: pointer; list-style: none; }
 .matrix-picker summary::-webkit-details-marker { display: none; }
 .matrix-picker nav { position: absolute; top: calc(100% + 6px); min-width: 100%; padding: 4px; box-shadow: 0 4px 12px #0002; }
-.matrix-picker a { display: block; padding: 8px 10px; white-space: nowrap; border-radius: 6px; }
+.matrix-picker a { display: block; padding: 12px 10px; white-space: nowrap; border-radius: 6px; }
 .matrix-picker a[aria-current="page"], .matrix-picker a:hover { background: #ffe1d4; }
 .matrix-picker-wrapper { display: contents; }
 .matrix-toolbar { display: grid; grid-template-columns: minmax(0, 2.14fr) minmax(0, 1fr); align-items: center; gap: clamp(16px, 2vw, 27px); flex-shrink: 0; }
@@ -119,6 +119,7 @@
 }
 
 @media (max-width: 760px) {
+    .header-actions .matrix-calculator { display: none; }
     .matrix-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 10px; margin-block: 14px; }
     .matrix-toolbar .matrix-picker { margin-block: 0; }
     .hero-section > .site-header { flex-wrap: wrap; }

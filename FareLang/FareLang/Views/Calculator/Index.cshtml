@@ -23,8 +23,8 @@
             </a>
             <nav class="nav">
                 <a class="pill" href="/">Home</a>
-                <a class="pill pill-wide pill-push" href="#">Fare Matrix</a>
-                <a class="pill" href="#">Sign in</a>
+                <a class="pill pill-wide pill-push" asp-controller="FareMatrix" asp-action="Index">Fare Matrix</a>
+                <a class="pill" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
             </nav>
         </header>
 

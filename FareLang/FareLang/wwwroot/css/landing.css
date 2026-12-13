@@ -785,6 +785,10 @@ a {
     padding-block: 1.125rem;
     border-block: 1px solid var(--color-card-border);
 }
+.fare-comparison div { position: relative; }
+.fare-comparison a { text-decoration: underline; text-underline-offset: .2em; }
+.fare-comparison a::after { content: ""; position: absolute; inset: 0; }
+.fare-comparison a:hover { color: var(--color-accent-blue); }
 .fare-comparison div + div {
     padding-inline-start: 15%;
     border-left: 1px solid var(--color-card-border);
