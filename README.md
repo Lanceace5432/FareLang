@@ -3,7 +3,7 @@ An application that helps Filipino commuters check the correct fare based on off
 
 **Public Transportation Fare Verification System — NCR Edition**
 
-FareLang is an academic web application concept that helps commuters in the **National Capital Region (NCR), Philippines** check jeepney fares. The prototype estimates fares using the project's versioned fare matrix. Version 1 follows the [September 28, 2026 LTFRB fare guides](#be-02-fare-guides-and-verification). The planned map, passenger discounts, and administrator updates will build on the same calculation.
+FareLang is an academic web application concept that helps commuters in the **National Capital Region (NCR), Philippines** check jeepney fares. The prototype estimates regular and discounted fares using the project's versioned fare matrix. Version 1 follows the [September 28, 2026 LTFRB fare guides](#be-02-fare-guides-and-verification).
 
 > **Project status:** Academic MVP / in development
 > **Scope:** Traditional PUJs and Aircon Modern and Electric PUJs within NCR. FareLang currently uses **Modern** for the latter category.
@@ -37,7 +37,7 @@ FareLang is an academic web application concept that helps commuters in the **Na
 
 ## What FareLang does
 
-The list below describes the MVP scope. Today, the working fare form at `/FareQuote` accepts a jeepney type and a distance in kilometers. Connecting the map to the existing Supabase transit tables and applying passenger discounts are planned steps.
+The list below describes the MVP scope. Today, the form at `/FareQuote` accepts a jeepney type, passenger type, and distance in kilometers. It shows the regular fare, discount percentage and amount, final fare, and applicable matrix version and effective date. Connecting the map to the existing Supabase transit tables is a planned step.
 
 - **Interactive NCR map** — commuters select trip locations manually or use browser geolocation to set their origin.
 - **Jeepney route matching** — selected locations are matched against the project's supplied NCR jeepney routes, stops, and distance data.
@@ -229,7 +229,7 @@ FareLang/
 │   │   │   └── GeoPoint.cs
 │   │   └── Enums/
 │   │       ├── JeepneyType.cs               # Traditional, Modern
-│   │       ├── DiscountType.cs              # None, Student, SeniorCitizen, Pwd
+│   │       ├── PassengerType.cs             # Regular, Student, SeniorCitizen, Pwd
 │   │       ├── FareMatrixStatus.cs          # Draft, Published
 │   │       ├── ReportType.cs                # Overcharging, RefusedDiscount, MissingFareMatrix, Other
 │   │       └── EmailStatus.cs               # Sent, Failed
@@ -319,18 +319,17 @@ classDiagram
         +IReadOnlyList~FareRule~ Rules
     }
     class FareRule {
-        +JeepneyType Type
-        +decimal BaseDistanceKm
         +decimal BaseFare
-        +decimal PerSucceedingKm
-        +decimal DiscountRate
+        +decimal RatePerKm
     }
     class FareQuote {
         +int FareMatrixVersion
         +DateOnly FareMatrixEffectiveDate
+        +JeepneyType JeepneyType
+        +PassengerType PassengerType
         +decimal DistanceKm
         +decimal RegularFare
-        +DiscountType Discount
+        +decimal DiscountPercentage
         +decimal DiscountAmount
         +decimal FinalFare
     }
@@ -347,9 +346,9 @@ classDiagram
         Traditional
         Modern
     }
-    class DiscountType {
+    class PassengerType {
         <<enumeration>>
-        None
+        Regular
         Student
         SeniorCitizen
         Pwd
@@ -367,9 +366,9 @@ classDiagram
     JeepneyRoute "1" o-- "many" RouteStop
     FareMatrixVersion "1" o-- "many" FareRule
     FareMatrixVersion --> FareMatrixStatus
-    FareRule --> JeepneyType
+    FareQuote --> JeepneyType
     FareQuote ..> FareMatrixVersion : priced with
-    FareQuote --> DiscountType
+    FareQuote --> PassengerType
     ReportTicket --> EmailStatus
 ```
 
@@ -718,11 +717,11 @@ Final setting names depend on the authentication approach the team chooses.
 
 ### How the current quote is calculated
 
-1. On `/FareQuote`, select Traditional or Modern and enter a distance from **1 to 50 km** inclusive. Both fields are required. Fractional kilometers are supported.
+1. On `/FareQuote`, select Traditional or Modern, choose a passenger type, and enter a distance from **1 to 50 km** inclusive. All three fields are required. Fractional kilometers are supported.
 2. The server uses today's Philippine date to select the latest published row in `farelang."FareMatrixVersions"` whose effective date has arrived. If two versions share that date, the higher version number wins. It reads the selected jeepney type's base fare and rate per km from the matching row in `farelang."FareRules"`.
-3. The first **4 km** cost the base fare. The service computes `base fare + max(0, distance in km − 4) × rate per km` and rounds the total to the nearest **₱0.25**. The page shows the regular fare, matrix version and effective date.
+3. The first **4 km** cost the base fare. The service computes `base fare + max(0, distance in km − 4) × rate per km`. It uses the same rule for both the regular fare and the [passenger fare](#be-03-passenger-discounts-and-fare-breakdown), rounding each to the nearest **₱0.25**.
 
-With version 1 in effect, a 6 km Modern ride costs ₱17.00 for the first 4 km plus 2 × ₱2.40. The subtotal is ₱21.80, so the displayed regular fare is **₱21.75**. The current quote form calculates the regular fare only.
+With version 1 in effect, a 6 km Modern ride costs ₱17.00 for the first 4 km plus 2 × ₱2.40. The subtotal is ₱21.80, so the displayed regular fare is **₱21.75**.
 
 ### BE-02 fare guides and verification
 
@@ -757,11 +756,13 @@ For previews, supply a non-null rule and a distance from 1 through 50 km. Both r
 
 For regular quotes, a missing or invalid rule in a published matrix raises `InvalidFareRuleException`. If no published matrix is in effect, the service raises `FareMatrixUnavailableException`. Both derive from `InvalidOperationException`.
 
-### BE-03 discount rounding
+### BE-03 passenger discounts and fare breakdown
 
-For an eligible passenger, apply the discount to the **unrounded** subtotal. Pass the rate as a fraction (`discountRate: 0.20m` for 20%). Round the discounted amount once to the nearest ₱0.25 with `MidpointRounding.AwayFromZero`. Keep the rounded regular fare separate for display.
+The server assigns **0%** to Regular and **20%** to Student, Senior Citizen, and PWD. The form accepts one passenger type. The server ignores submitted fares and discount rates. Existing service calls that omit the passenger type continue to return Regular quotes.
 
-For a 7 km Modern trip under v1, the subtotal is ₱24.20. Multiplying by 0.80 gives ₱19.36, which rounds to **₱19.25**. Starting from the displayed ₱24.25 would give ₱19.50 after rounding. Passenger eligibility and selection are still pending.
+The service applies the discount to the **unrounded subtotal** and rounds the final fare once to the nearest ₱0.25 with `MidpointRounding.AwayFromZero`. The displayed discount amount equals the rounded regular fare minus the rounded final fare.
+
+For a 7 km Modern trip under v1, the subtotal is ₱24.20. A Student pays ₱24.20 × 0.80 = ₱19.36 before rounding. The breakdown shows **₱24.25 regular fare**, **₱5.00 discount (20%)**, and **₱19.25 final fare**.
 
 ### How map selections will produce the distance
 

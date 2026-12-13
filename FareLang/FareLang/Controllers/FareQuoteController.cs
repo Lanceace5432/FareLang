@@ -24,7 +24,7 @@ namespace FareLang.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         public IActionResult Calculate(
-            [FromForm, Bind("Type,DistanceKm")] FareQuotePageModel model)
+            [FromForm, Bind("Type,PassengerType,DistanceKm")] FareQuotePageModel model)
         {
             model.Quote = null;
             if (!ModelState.IsValid)
@@ -36,6 +36,12 @@ namespace FareLang.Controllers
                 return View("Index", model);
             }
 
+            if (model.PassengerType is not PassengerType passengerType || !Enum.IsDefined(passengerType))
+            {
+                ModelState.AddModelError(nameof(model.PassengerType), FareQuotePageModel.PassengerTypeError);
+                return View("Index", model);
+            }
+
             if (model.DistanceKm is not decimal distanceKm)
             {
                 ModelState.AddModelError(nameof(model.DistanceKm), FareQuotePageModel.DistanceError);
@@ -44,7 +50,7 @@ namespace FareLang.Controllers
 
             try
             {
-                model.Quote = _service.CalculateFareQuote(type, distanceKm);
+                model.Quote = _service.CalculateFareQuote(type, distanceKm, passengerType);
             }
             catch (InvalidOperationException ex) when (
                 ex is FareMatrixUnavailableException or InvalidFareRuleException)

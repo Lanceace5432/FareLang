@@ -19,6 +19,14 @@
     </select>
     <span asp-validation-for="Type" class="text-danger"></span>
 
+    <label asp-for="PassengerType">Passenger type</label>
+    <select asp-for="PassengerType"
+            asp-items="Html.GetEnumSelectList<PassengerType>()"
+            required>
+        <option value="">Select a passenger type</option>
+    </select>
+    <span asp-validation-for="PassengerType" class="text-danger"></span>
+
     <label asp-for="DistanceKm">Distance (km)</label>
     <input asp-for="DistanceKm"
            type="number"
@@ -38,22 +46,32 @@
     </button>
 </form>
 
-@if (Model.Quote != null)
+@if (Model.Quote is { } quote)
 {
-    <h3>Calculation Result</h3>
+    <h3>Fare breakdown</h3>
 
     <p>
-        Regular Fare:
-        ₱@(Model.Quote.RegularFare.ToString("0.00"))
+        @quote.JeepneyType jeepney · @Html.DisplayFor(m => m.Quote!.PassengerType) · @quote.DistanceKm km
     </p>
 
-    <p>
-        Matrix Version:
-        @Model.Quote.FareMatrixVersion
-    </p>
+    <table class="table table-sm w-auto" aria-label="Fare breakdown">
+        <tbody>
+            <tr>
+                <th scope="row">Regular fare</th>
+                <td class="text-end">₱@quote.RegularFare.ToString("0.00")</td>
+            </tr>
+            <tr>
+                <th scope="row">Discount (@quote.DiscountPercentage.ToString("0")%)</th>
+                <td class="text-end">₱@quote.DiscountAmount.ToString("0.00")</td>
+            </tr>
+            <tr>
+                <th scope="row">Final fare</th>
+                <td class="text-end"><strong>₱@quote.FinalFare.ToString("0.00")</strong></td>
+            </tr>
+        </tbody>
+    </table>
 
     <p>
-        Effective Date:
-        @Model.Quote.FareMatrixEffectiveDate
+        Matrix version @quote.FareMatrixVersion · Effective @quote.FareMatrixEffectiveDate.ToString("MMMM d, yyyy")
     </p>
 }
