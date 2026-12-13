@@ -13,6 +13,11 @@ namespace FareLang.Data
         public string Source { get; set; } = "";
         public string ChangeNote { get; set; } = "";
 
+        public string? CreatedBy { get; set; }
+        public DateTime? CreatedAtUtc { get; set; }
+        public DateTime? UpdatedAtUtc { get; set; }
+        public Guid? Revision { get; set; }
+
         public List<FareRuleEntity> Rules { get; set; } = new();
     }
 

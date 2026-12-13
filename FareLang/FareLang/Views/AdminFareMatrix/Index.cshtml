@@ -1,0 +1,193 @@
+@using FareLang.Services
+@model FareMatrixDraftModel
+@{
+    Layout = null;
+    var title = Model.Revision.HasValue ? "Edit fare matrix draft" : "New fare matrix draft";
+    var earliestDate = Model.LatestPublishedDate is { } latest && latest < DateOnly.MaxValue
+        ? latest.AddDays(1).ToString("yyyy-MM-dd") : null;
+    string Peso(decimal? amount) => amount.HasValue ? $"₱{amount.Value:N2}" : "—";
+    var traditional = Model.Current?.Rules.GetValueOrDefault(JeepneyType.Traditional);
+    var modern = Model.Current?.Rules.GetValueOrDefault(JeepneyType.Modern);
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@title - FareLang</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Jockey+One&display=swap" />
+    <link rel="stylesheet" href="~/css/admin-login.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin-fare-matrix.css" asp-append-version="true" />
+</head>
+<body>
+    <header class="masthead">
+        <a class="login-brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
+            <span class="login-brand-icon"><img src="~/images/admin-login/logo-mark.png" alt="" /></span>
+            <span class="login-wordmark"><span class="brand-fare">Fare</span><span class="brand-lang">Lang</span></span>
+        </a>
+        <a class="account-link" href="@Url.Content("~/Admin")">Back to account</a>
+    </header>
+
+    <main>
+        <h1>@title</h1>
+        <p class="context">
+            @if (Model.Current is { } current)
+            {
+                <strong>Version @current.VersionNumber is in effect.</strong>
+            }
+            else
+            {
+                <strong>No published matrix is in effect.</strong>
+            }
+            Saving a draft keeps current commuter fares in place.
+        </p>
+        @if (TempData["Notice"] is string notice)
+        {
+            <p class="notice" role="status">@notice</p>
+        }
+        <div asp-validation-summary="All" role="alert"></div>
+        @if (Model.Conflict)
+        {
+            <p><a asp-action="Index">Reload the latest draft</a></p>
+        }
+
+        @if (Model.Preview.Count > 0)
+        {
+            <section class="panel preview" aria-labelledby="preview-title">
+                <h2 id="preview-title">Fare comparison</h2>
+                <p>These amounts reflect the last preview. Preview again after editing the rates.</p>
+                <div class="table-wrap" tabindex="0" role="region" aria-labelledby="preview-title">
+                    <table aria-labelledby="preview-title">
+                        <colgroup span="2"></colgroup>
+                        <colgroup span="2"></colgroup>
+                        <colgroup span="2" class="proposed"></colgroup>
+                        <thead>
+                            <tr>
+                                <th rowspan="2" scope="col">Jeepney</th>
+                                <th rowspan="2" scope="col">Distance</th>
+                                <th colspan="2" scope="colgroup">Current fares</th>
+                                <th colspan="2" scope="colgroup">Proposed fares</th>
+                            </tr>
+                            <tr>
+                                <th scope="col">Regular</th>
+                                <th scope="col">Discounted</th>
+                                <th scope="col">Regular</th>
+                                <th scope="col">Discounted</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Preview)
+                            {
+                                <tr>
+                                    <th scope="row">@row.Type</th>
+                                    <td>@row.DistanceKm km</td>
+                                    <td>@Peso(row.CurrentRegular)</td>
+                                    <td>@Peso(row.CurrentDiscounted)</td>
+                                    <td>@Peso(row.ProposedRegular)</td>
+                                    <td>@Peso(row.ProposedDiscounted)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                @if (Model.Current is null)
+                {
+                    <p>Current fares are unavailable because no published matrix is in effect.</p>
+                }
+            </section>
+        }
+
+        <form asp-action="Save" method="post" class="panel">
+            <input asp-for="Revision" type="hidden" />
+            <fieldset disabled="@Model.Conflict" class="editor">
+                <legend class="visually-hidden">Draft fare matrix</legend>
+                <section aria-labelledby="rates-heading">
+                    <h2 id="rates-heading">Proposed rates</h2>
+                    <p>The base fare covers @FareCalculationService.BaseDistanceKm km. Eligible passengers receive a @((FareCalculationService.PassengerDiscountRate * 100).ToString("0"))% discount.</p>
+                    <fieldset class="rates">
+                        <legend>Traditional jeepney</legend>
+                        <div>
+                            <label asp-for="TraditionalBaseFare">Base fare (₱)</label>
+                            <input asp-for="TraditionalBaseFare" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+                            <small>Current @Peso(traditional?.BaseFare)</small>
+                            <span asp-validation-for="TraditionalBaseFare"></span>
+                        </div>
+                        <div>
+                            <label asp-for="TraditionalRatePerKm">Extra km (₱/km)</label>
+                            <input asp-for="TraditionalRatePerKm" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+                            <small>Current @Peso(traditional?.RatePerKm)</small>
+                            <span asp-validation-for="TraditionalRatePerKm"></span>
+                        </div>
+                    </fieldset>
+                    <fieldset class="rates">
+                        <legend>Modern jeepney</legend>
+                        <div>
+                            <label asp-for="ModernBaseFare">Base fare (₱)</label>
+                            <input asp-for="ModernBaseFare" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+                            <small>Current @Peso(modern?.BaseFare)</small>
+                            <span asp-validation-for="ModernBaseFare"></span>
+                        </div>
+                        <div>
+                            <label asp-for="ModernRatePerKm">Extra km (₱/km)</label>
+                            <input asp-for="ModernRatePerKm" type="number" min="0.01" step="0.01" inputmode="decimal" required />
+                            <small>Current @Peso(modern?.RatePerKm)</small>
+                            <span asp-validation-for="ModernRatePerKm"></span>
+                        </div>
+                    </fieldset>
+                </section>
+                <section class="details" aria-labelledby="details-heading">
+                    <h2 id="details-heading">Change details</h2>
+                    <label asp-for="EffectiveDate">Effective date</label>
+                    <input asp-for="EffectiveDate" type="date" asp-format="{0:yyyy-MM-dd}" min="@earliestDate" required />
+                    <span asp-validation-for="EffectiveDate"></span>
+                    @if (Model.LatestPublishedDate.HasValue)
+                    {
+                        <small>Choose a date after @Model.LatestPublishedDate.Value.ToString("MMMM d, yyyy").</small>
+                    }
+                    <label asp-for="Source">Source</label>
+                    <input asp-for="Source" maxlength="500" placeholder="Issuance number or source link" required />
+                    <span asp-validation-for="Source"></span>
+                    <label asp-for="ChangeNote">Change note</label>
+                    <textarea asp-for="ChangeNote" rows="3" maxlength="1000" placeholder="What changed and why?" required></textarea>
+                    <span asp-validation-for="ChangeNote"></span>
+                </section>
+            </fieldset>
+            @if (!Model.Conflict)
+            {
+                <div class="actions">
+                    <button type="submit" asp-action="Preview">Preview fares</button>
+                    <button type="submit" class="save">Save draft</button>
+                </div>
+            }
+        </form>
+
+        @if (Model.Revision.HasValue && !Model.Conflict)
+        {
+            <footer>
+                <div class="audit">
+                    @if (Model.CreatedBy != null)
+                    {
+                        <span>Created by @Model.CreatedBy</span>
+                    }
+                    @if (Model.CreatedAtUtc.HasValue)
+                    {
+                        <span>Created @Model.CreatedAtUtc.Value.AddHours(8).ToString("MMM d, yyyy h:mm tt") PHT</span>
+                    }
+                    @if (Model.UpdatedAtUtc.HasValue)
+                    {
+                        <span>Updated @Model.UpdatedAtUtc.Value.AddHours(8).ToString("MMM d, yyyy h:mm tt") PHT</span>
+                    }
+                </div>
+                <details>
+                    <summary>Discard draft</summary>
+                    <form asp-action="Discard" method="post">
+                        <input name="Revision" type="hidden" value="@Model.Revision" />
+                        <p>This permanently deletes the saved draft.</p>
+                        <button type="submit" class="discard">Confirm discard</button>
+                    </form>
+                </details>
+            </footer>
+        }
+    </main>
+</body>
+</html>

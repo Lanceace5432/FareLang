@@ -11,9 +11,9 @@ namespace FareLang.Services
 
     public class FareCalculationService
     {
-        private const decimal BaseDistanceKm = 4m;
+        public const decimal BaseDistanceKm = 4m;
         private const decimal RoundingIncrement = 0.25m;
-        private const decimal PassengerDiscountRate = 0.20m;
+        public const decimal PassengerDiscountRate = 0.20m;
 
         private readonly IFareMatrixRepository _repository;
 
