@@ -151,6 +151,24 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task LandingPageExposesNamedMobileLinksToPublicToolsAndAdminLogin()
+    {
+        var html = await _client.GetStringAsync("/");
+        var nav = Regex.Match(html, @"<nav class=""mobile-tabs""[^>]*>(.*?)</nav>", RegexOptions.Singleline);
+        Assert.True(nav.Success);
+        var links = Regex.Matches(nav.Groups[1].Value, @"<a\s[^>]+>");
+        Assert.Equal(4, links.Count);
+        foreach (var (label, href) in new[] {
+            ("Home", "#home"), ("Calculate fare", "/Calculator"),
+            ("LTFRB matrix", "/FareMatrix"), ("Admin login", "/Admin/Account/Login")
+        })
+        {
+            Assert.Contains(links, link => link.Value.Contains($@"aria-label=""{label}""")
+                && link.Value.Contains($@"href=""{href}"""));
+        }
+    }
+
+    [Fact]
     public async Task AuthenticatedCommuterIsForbidden()
     {
         var session = await _client.PostAsync("/test/commuter", null);

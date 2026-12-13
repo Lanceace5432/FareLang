@@ -127,70 +127,52 @@ a {
     border: 2px solid currentColor;
 }
 
-/* cards, coins, jeepney */
+/* Keep the route, vehicles and coins on one proportional canvas. */
 .hero-art {
     position: relative;
     justify-self: center;
-    width: min(89%, 464px, 55svh);
-    aspect-ratio: 1 / 1;
+    width: min(94%, 500px, 59svh);
+    aspect-ratio: 1;
+    animation: landing-art-enter .6s ease-out both;
 }
 
-.art-card {
-    position: absolute;
-    border-radius: clamp(1.5rem, 3vw, 2.5rem);
+.hero-art > * { position: absolute; }
+
+.art-card-yellow {
+    inset: 6% 7% 8% 7%;
+    border-radius: 50%;
+    background: linear-gradient(155deg, #ffe59c, #ffcb58);
 }
 
 .art-card-blue {
-    left: -3%;
-    top: 13%;
-    width: 83%;
-    height: 86%;
-    background-color: #a5b6f2;
-    box-shadow: 0 15px 4px #637ce0;
-    transform: rotate(-6.7deg);
-    animation: popInBlue 0.8s ease-out 0.3s both;
+    inset: 0;
+    z-index: 1;
+    background: center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500' fill='%23fff9ea' stroke='%235171ca' stroke-width='4'%3E%3Cpath d='M40 229 C22 126 91 67 167 88 S278 110 355 42' fill='none' stroke-dasharray='5 10' stroke-linecap='round' stroke-width='3'/%3E%3Ccircle cx='40' cy='229' r='9'/%3E%3Ccircle cx='167' cy='88' r='8'/%3E%3Ccircle cx='355' cy='42' r='10'/%3E%3C/svg%3E");
 }
 
-.art-card-yellow {
-    left: 18%;
-    top: 0;
-    width: 82%;
-    height: 92%;
-    background-color: #ffd779;
-    box-shadow: 0 18px 5px #e8ab1e;
-    transform: rotate(2.9deg);
-    animation: popInYellow 0.8s ease-out 0.5s both;
+.hero-art img {
+    z-index: 2;
+    height: auto;
 }
 
 .art-modern {
-    position: absolute;
-    right: -9%;
+    right: -6%;
     top: 18%;
-    width: 64%;
+    width: 59%;
     scale: -1 1;
-    height: auto;
-    filter: drop-shadow(5px 9px 6px #43290938);
-    animation: slideInRight .75s ease-out .55s both;
+    filter: drop-shadow(0 8px 5px #59381530);
 }
 
 .art-jeepney {
-    position: absolute;
-    left: -6%;
-    top: 25%;
-    width: 75%;
-    height: auto;
-    opacity: 0;
-    animation: slideInRight 0.8s ease-out 0.7s forwards;
+    left: -5%;
+    top: 31%;
+    width: 82%;
 }
 
 .art-coins {
-    position: absolute;
-    right: -2%;
-    bottom: -9%;
-    width: 44%;
-    height: auto;
-    opacity: 0;
-    animation: slideInRight 0.8s ease-out 0.9s forwards, float 1.5s ease-in-out 1.7s 2 alternate;
+    right: -3%;
+    bottom: -4%;
+    width: 43%;
 }
 
 /* ---------- Three steps (white part, seen after scrolling) ---------- */
@@ -312,52 +294,6 @@ a {
     to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes slideInRight {
-    0% {
-        opacity: 0;
-        transform: translateX(50px);
-    }
-
-    100% {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-@keyframes float {
-    0% {
-        transform: translateY(0px);
-    }
-
-    100% {
-        transform: translateY(-15px);
-    }
-}
-
-@keyframes popInBlue {
-    0% {
-        opacity: 0;
-        transform: scale(0.8) rotate(0deg);
-    }
-
-    100% {
-        opacity: 1;
-        transform: scale(1) rotate(-6.7deg);
-    }
-}
-
-@keyframes popInYellow {
-    0% {
-        opacity: 0;
-        transform: scale(0.8) rotate(0deg);
-    }
-
-    100% {
-        opacity: 1;
-        transform: scale(1) rotate(2.9deg);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
     .landing-page *, .landing-page *::before, .landing-page *::after {
         animation: none !important;
@@ -394,6 +330,16 @@ a {
 /* Phone layout */
 @media (max-width: 760px) {
     html:has(.landing-home) { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+    .landing-home .mobile-tabs {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: 0;
+        box-shadow:
+            0 -2px 16px 2px #69402830,
+            0 4px 8px #69402833;
+    }
+
+    .landing-home .mobile-tabs a span { display: none; }
+
     .landing-home .site-footer { padding-bottom: calc(var(--tab-space) + 24px); }
 
     .landing-home .hero-section {
@@ -405,8 +351,8 @@ a {
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: clamp(20px, 4svh, 40px);
-        padding-block: 20px 36px;
+        gap: clamp(20px, 4.5svh, 48px);
+        padding-block: 12px 44px;
     }
 
     .landing-home .hero-text {
@@ -425,7 +371,7 @@ a {
 
     .landing-home .hero-subtitle {
         max-width: 34ch;
-        margin: 16px auto 0;
+        margin: 14px auto 0;
         font-size: var(--text-body);
         line-height: 1.5;
         text-wrap: balance;
@@ -458,11 +404,9 @@ a {
     .landing-home .hero-art {
         flex: 1 0 8rem;
         width: auto;
-        max-height: min(76vw, 23rem);
+        max-height: min(81vw, 23rem);
         animation: landing-art-enter .48s cubic-bezier(.2, .65, .35, 1) both;
     }
-
-    .landing-home .hero-art > * { opacity: 1; animation: none; }
 
     @media (max-height: 600px) {
         .landing-home .hero { gap: 18px; padding-block: 8px 36px; }
