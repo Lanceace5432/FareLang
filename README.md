@@ -640,6 +640,10 @@ Install the .NET 10 SDK and run the commands below in PowerShell from the reposi
 
 ### Inspect the transit tables
 
+**BE-01 verification (commit `61217d5`).** A read-only check of the configured Supabase database found migration `20261213025100_InitialPostgresFareMatrix`, both fare tables, their primary keys and both expected unique-index names. The stored version 1 rates matched the local SQLite matrix, including both jeepney types. All four public transit tables were present.
+
+On a fresh, disposable PostgreSQL database, two consecutive app startups each left one migration record, one matrix and two rules. Submitting the Modern 6 km form after each startup returned **₱21.75** from version 1. All four public test tables retained their sample rows. The solution test run passed **24 of 24** tests. The hosted check establishes the current schema and fare data. Historical transit row counts would require a pre-migration baseline.
+
 Run this read-only query in the same project's **SQL Editor** before implementing route matching. The Table Editor shows the four table names. The query gives the actual column names and types the route reader will need.
 
 ```sql
