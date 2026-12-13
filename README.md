@@ -3,10 +3,10 @@ An application that helps Filipino commuters check the correct fare based on off
 
 **Public Transportation Fare Verification System — NCR Edition**
 
-FareLang is an academic web application concept that helps commuters in the **National Capital Region (NCR), Philippines** verify jeepney fares. A commuter selects an origin and destination, chooses a jeepney type, and indicates any eligible passenger discount to see an estimated fare based on the project's verified LTFRB fare rules and the supplied NCR jeepney route data. Authorized administrators can keep those fare rules current by updating the fare matrix.
+FareLang is an academic web application concept that helps commuters in the **National Capital Region (NCR), Philippines** check jeepney fares. The prototype estimates fares using the project's versioned fare matrix. Version 1 follows the [September 28, 2026 LTFRB fare guides](#be-02-fare-guides-and-verification). The planned map, passenger discounts, and administrator updates will build on the same calculation.
 
 > **Project status:** Academic MVP / in development
-> **Scope:** Traditional and Modern Jeepneys within NCR only
+> **Scope:** Traditional PUJs and Aircon Modern and Electric PUJs within NCR. FareLang currently uses **Modern** for the latter category.
 > **Important:** FareLang is an academic prototype. It is not an official LTFRB system or complaint channel. A report's **Sent** status means the configured email service accepted the message for delivery. It does not confirm that LTFRB received or acted on it.
 
 ---
@@ -397,7 +397,7 @@ Fares change when new rates are issued, so the fare matrix is treated as data th
 | Effective date | When the version starts being used. A future date is allowed so a fare change can be prepared ahead of time. |
 | Source | Required. Where the rates come from, such as the LTFRB issuance being applied. |
 | Change note | Required. A short reason for the change. |
-| Rounding and partial-kilometer treatment | Stored with the version once the team confirms them (see [Fare calculation notes](#fare-calculation-notes)). |
+| Rounding and partial-kilometer treatment | The calculator currently applies the [project's calculation choices](#be-02-fare-guides-and-verification) across versions. |
 
 The **4 km base distance** and the **20% discount rate** come from the FSD and are shown read-only. Changing them is a deliberate code or configuration change, not an everyday admin edit.
 
@@ -710,7 +710,7 @@ Final setting names depend on the authentication approach the team chooses.
 
 ### Initial fare matrix
 
-`FareLang/FareLang/Data/FareMatrixSeeder.cs` creates version 1 with Traditional and Modern rules effective September 28, 2026. Treat these as prototype values until the team confirms the official source and rates.
+`FareLang/FareLang/Data/FareMatrixSeeder.cs` creates version 1 when the versions table is empty. Its Traditional and Modern rules take effect on September 28, 2026. See the [BE-02 guide comparison](#be-02-fare-guides-and-verification) for the rates and scope of the check.
 
 ---
 
@@ -718,11 +718,50 @@ Final setting names depend on the authentication approach the team chooses.
 
 ### How the current quote is calculated
 
-1. On `/FareQuote`, select Traditional or Modern and enter a distance from **1 to 50 km**. Fractional kilometers are supported.
+1. On `/FareQuote`, select Traditional or Modern and enter a distance from **1 to 50 km** inclusive. Both fields are required. Fractional kilometers are supported.
 2. The server uses today's Philippine date to select the latest published row in `farelang."FareMatrixVersions"` whose effective date has arrived. If two versions share that date, the higher version number wins. It reads the selected jeepney type's base fare and rate per km from the matching row in `farelang."FareRules"`.
-3. The first **4 km** cost the base fare. For the remaining distance, the service computes `base fare + max(0, distance in km − 4) × rate per km`. It rounds the total to the nearest **₱0.25**, with midpoint ties rounded up. The page shows the regular fare, matrix version and effective date.
+3. The first **4 km** cost the base fare. The service computes `base fare + max(0, distance in km − 4) × rate per km` and rounds the total to the nearest **₱0.25**. The page shows the regular fare, matrix version and effective date.
 
-**Worked example.** With prototype matrix version 1 in effect, a 6 km Modern ride costs ₱17.00 for the first 4 km plus 2 × ₱2.40. The subtotal is ₱21.80, so the displayed regular fare is **₱21.75**. The planned Student, Senior Citizen and PWD discount is 20%. The current quote form calculates the regular fare only.
+With version 1 in effect, a 6 km Modern ride costs ₱17.00 for the first 4 km plus 2 × ₱2.40. The subtotal is ₱21.80, so the displayed regular fare is **₱21.75**. The current quote form calculates the regular fare only.
+
+### BE-02 fare guides and verification
+
+Version 1 uses the following LTFRB guides effective **September 28, 2026**. The project's `JeepneyType.Modern` currently represents **Aircon Modern and Electric PUJs**. Non-aircon Modern PUJs are outside this category.
+
+| FareLang category | LTFRB fare guide | First 4 km | Each succeeding km |
+|---|---|---:|---:|
+| Traditional | [Traditional PUJ](https://drive.google.com/file/d/15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF/view) | ₱14.00 | ₱2.00 |
+| Modern | [Aircon Modern and Electric PUJ](https://drive.google.com/file/d/1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO/view) | ₱17.00 | ₱2.40 |
+
+An independent check found that the project formula matched **all 200 published amounts**. It covered 50 whole-kilometer distances (1–50 km) × 2 vehicle categories × 2 fares (regular and 20% discounted). This comparison is separate from the automated test suite.
+
+The whole-kilometer tables leave two cases open. FareLang makes the following implementation choices.
+
+- **Fractional kilometers.** FareLang charges the exact fraction beyond 4 km. At 4.5 km, the charge above the base is half the succeeding-kilometer rate.
+- **Exact midpoints.** FareLang uses decimal arithmetic and `MidpointRounding.AwayFromZero` for ties between quarter-peso amounts. For example, ₱14.125 rounds to ₱14.25.
+
+**Historical references only.** The `origin/F-11` view links to the October 8, 2023 [Traditional PUJ](https://ltfrb.gov.ph/wp-content/uploads/2024/11/Fare-Guide_Traditional-PUJ-Provisional-Fare-Increase_08Oct2023.pdf) and [non-aircon Modern PUJ](https://ltfrb.gov.ph/wp-content/uploads/2024/11/Fare-Guide_Modernized-Non-Aircon-Provisional-Fare-Increase_08Oct2023.pdf) guides. They describe earlier rates and do not supply the v1 values.
+
+### BE-09 fare previews
+
+Use `FareCalculationService.CalculateFare` directly with the proposed rule for each jeepney type. The static method shares the quote formula and needs no repository, clock, or published matrix.
+
+```csharp
+using FareLang.Services;
+
+var proposal = new FareRule(BaseFare: 20m, RatePerKm: 3m);
+decimal preview = FareCalculationService.CalculateFare(proposal, 6.5m); // ₱27.50
+```
+
+For previews, supply a non-null rule and a distance from 1 through 50 km. Both rates must be positive, even within the first 4 km. The method rejects missing rules with `ArgumentNullException`, invalid distances or discount fractions with `ArgumentOutOfRangeException`, and invalid rates with `InvalidFareRuleException`.
+
+For regular quotes, a missing or invalid rule in a published matrix raises `InvalidFareRuleException`. If no published matrix is in effect, the service raises `FareMatrixUnavailableException`. Both derive from `InvalidOperationException`.
+
+### BE-03 discount rounding
+
+For an eligible passenger, apply the discount to the **unrounded** subtotal. Pass the rate as a fraction (`discountRate: 0.20m` for 20%). Round the discounted amount once to the nearest ₱0.25 with `MidpointRounding.AwayFromZero`. Keep the rounded regular fare separate for display.
+
+For a 7 km Modern trip under v1, the subtotal is ₱24.20. Multiplying by 0.80 gives ₱19.36, which rounds to **₱19.25**. Starting from the displayed ₱24.25 would give ₱19.50 after rounding. Passenger eligibility and selection are still pending.
 
 ### How map selections will produce the distance
 
@@ -736,7 +775,7 @@ If the dataset supplies cumulative distances, subtract the boarding value from t
 
 | Area | What to verify |
 |---|---|
-| Fare calculation | Distance at or under 4 km; distance beyond 4 km; each jeepney type; each discount type; partial-kilometer and rounding behavior once confirmed; the quote records the matrix version used; a clear error when no version is in effect. |
+| Fare calculation | Check both jeepney types at and beyond 4 km, the 1–50 km limits, fractional distances, midpoint rounding, and discounts before rounding. Verify the quote records its matrix version and distinguishes an unavailable matrix from an invalid rule. |
 | Route matching | A valid origin/destination pair; no matching route (clear error, no invented distance); points outside NCR. |
 | Fare matrix management | Draft, preview, and publish flow; restore creates a new draft; validation rejects empty, zero, negative, and non-numeric rates, a missing source or change note, and an effective date that is not later than the latest published version; published versions cannot be edited or deleted; only one open draft; version in effect is chosen correctly before, on, and after an effective date (including the Philippine time boundary); stale form cannot overwrite newer changes. |
 | Admin access | Anonymous users and signed-in users without the administrator role are blocked from every Admin area action; anti-forgery is enforced on save, publish, and restore; the public fare matrix view stays read-only. |
@@ -786,11 +825,12 @@ If the dataset supplies cumulative distances, subtract the boarding value from t
 - [ ] Administrator authentication approach, and who creates and manages administrator accounts
 - [ ] Whether publishing a fare matrix needs a second approver
 - [ ] Whether the 4 km base distance and 20% discount should ever be editable in the admin screens
-- [ ] Currency precision and rounding rules for rates and computed fares
+- [ ] Currency precision for administrator-entered rates
+- [x] Document fractional distances and quarter-peso rounding for computed fares.
 
 ### Checklist
 
-- [ ] Confirm the official fare values, their source, and effective date.
+- [x] Check the v1 regular and discounted fares against both September 28, 2026 LTFRB guides.
 - [ ] Verify the transit table keys, stop order, distance coverage and units against a known trip in Supabase.
 - [ ] Select the map library and tile provider.
 - [ ] Implement MVC pages and calculator request handling.

@@ -11,6 +11,9 @@ namespace FareLang.Services
 
     public class FareCalculationService
     {
+        private const decimal BaseDistanceKm = 4m;
+        private const decimal RoundingIncrement = 0.25m;
+
         private readonly IFareMatrixRepository _repository;
 
         public FareCalculationService(IFareMatrixRepository repository)
@@ -26,13 +29,13 @@ namespace FareLang.Services
 
         public decimal CalculateRegularFare(JeepneyType type, decimal distanceKm)
         {
-            ValidateDistance(distanceKm);
+            return CalculateFareQuote(type, distanceKm).RegularFare;
+        }
 
-            FareRule rule = _repository.GetRule(type)
-                ?? throw new InvalidOperationException(
-                    "No applicable fare rule found.");
-
-            return ComputeFare(rule, distanceKm);
+        public FareQuote CalculateFareQuote(JeepneyType type, decimal distanceKm)
+        {
+            DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+            return CalculateFareQuote(type, distanceKm, today);
         }
 
         public FareQuote CalculateFareQuote(JeepneyType type, int distanceKm, DateOnly date)
@@ -42,24 +45,37 @@ namespace FareLang.Services
 
         public FareQuote CalculateFareQuote(JeepneyType type, decimal distanceKm, DateOnly date)
         {
+            if (!Enum.IsDefined(type))
+                throw new ArgumentOutOfRangeException(nameof(type), "Invalid jeepney type.");
+
             ValidateDistance(distanceKm);
 
             FareMatrixVersion version = _repository.GetVersionInEffect(date)
-                ?? throw new InvalidOperationException(
-                    "No published fare matrix in effect.");
+                ?? throw new FareMatrixUnavailableException();
 
-            if (!version.Rules.TryGetValue(type, out FareRule? rule))
-            {
-                throw new InvalidOperationException(
-                    "No fare rule for this jeepney type.");
-            }
-
-            decimal fare = ComputeFare(rule, distanceKm);
+            if (!version.Rules.TryGetValue(type, out FareRule? rule) || rule == null)
+                throw new InvalidFareRuleException();
 
             return new FareQuote(
-                fare,
+                ComputeFare(rule, distanceKm, 0m),
                 version.VersionNumber,
                 version.EffectiveDate);
+        }
+
+        /// <summary>
+        /// Calculates a fare from a supplied rule without reading or publishing a matrix.
+        /// The optional discount is a fraction of the unrounded fare (0 to 1).
+        /// </summary>
+        public static decimal CalculateFare(
+            FareRule rule, decimal distanceKm, decimal discountRate = 0m)
+        {
+            ArgumentNullException.ThrowIfNull(rule);
+            ValidateDistance(distanceKm);
+
+            if (discountRate < 0m || discountRate > 1m)
+                throw new ArgumentOutOfRangeException(nameof(discountRate));
+
+            return ComputeFare(rule, distanceKm, discountRate);
         }
 
         private static void ValidateDistance(decimal distanceKm)
@@ -72,21 +88,27 @@ namespace FareLang.Services
             }
         }
 
-        private static decimal ComputeFare(FareRule rule, decimal distanceKm)
+        private static decimal ComputeFare(
+            FareRule rule, decimal distanceKm, decimal discountRate)
         {
             if (rule.BaseFare <= 0m || rule.RatePerKm <= 0m)
+                throw new InvalidFareRuleException();
+
+            try
             {
-                throw new InvalidOperationException(
-                    "Fare matrix contains invalid rates.");
+                decimal extraKm = Math.Max(0m, distanceKm - BaseDistanceKm);
+                decimal subtotal = rule.BaseFare + extraKm * rule.RatePerKm;
+                decimal totalFare = subtotal * (1m - discountRate);
+
+                return Math.Round(
+                    totalFare / RoundingIncrement,
+                    0,
+                    MidpointRounding.AwayFromZero) * RoundingIncrement;
             }
-
-            decimal extraKm = Math.Max(0m, distanceKm - 4m);
-            decimal totalFare = rule.BaseFare + (extraKm * rule.RatePerKm);
-
-            return Math.Round(
-                totalFare / 0.25m,
-                0,
-                MidpointRounding.AwayFromZero) * 0.25m;
+            catch (OverflowException ex)
+            {
+                throw new InvalidFareRuleException(ex);
+            }
         }
     }
 }

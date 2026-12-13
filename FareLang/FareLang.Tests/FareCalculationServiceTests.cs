@@ -105,34 +105,36 @@ namespace FareLang.Tests
         }
 
         [Fact]
-        public void MissingPublishedMatrix_ThrowsInvalidOperation()
+        public void MissingPublishedMatrix_ThrowsFareMatrixUnavailable()
         {
             var service = new FareCalculationService(
                 new InMemoryFareMatrixRepository(
                     Array.Empty<FareMatrixVersion>()));
 
-            Assert.Throws<InvalidOperationException>(() =>
+            Assert.Throws<FareMatrixUnavailableException>(() =>
                 service.CalculateFareQuote(
                     JeepneyType.Modern, 6, new DateOnly(2026, 11, 5)));
+            Assert.Throws<FareMatrixUnavailableException>(() =>
+                service.CalculateRegularFare(JeepneyType.Modern, 6));
         }
 
         [Fact]
-        public void ZeroBaseFare_ThrowsInvalidOperation()
+        public void ZeroBaseFare_ThrowsInvalidFareRule()
         {
             var service = CreateServiceWithRule(
                 JeepneyType.Traditional, new FareRule(0m, 2m));
 
-            Assert.Throws<InvalidOperationException>(() =>
+            Assert.Throws<InvalidFareRuleException>(() =>
                 service.CalculateRegularFare(JeepneyType.Traditional, 6));
         }
 
         [Fact]
-        public void ZeroRatePerKm_ThrowsInvalidOperation()
+        public void ZeroRatePerKm_ThrowsInvalidFareRule()
         {
             var service = CreateServiceWithRule(
                 JeepneyType.Traditional, new FareRule(14m, 0m));
 
-            Assert.Throws<InvalidOperationException>(() =>
+            Assert.Throws<InvalidFareRuleException>(() =>
                 service.CalculateRegularFare(JeepneyType.Traditional, 6));
         }
 
@@ -190,6 +192,148 @@ namespace FareLang.Tests
                 service.CalculateFareQuote(
                     JeepneyType.Traditional, 50.5m,
                     new DateOnly(2026, 11, 5)));
+        }
+
+        public static TheoryData<decimal, decimal, decimal> VersionOneFares => new()
+        {
+            // Distance, Traditional, Modern
+            { 1m,   14.00m,  17.00m },
+            { 4m,   14.00m,  17.00m },
+            { 4.5m, 15.00m,  18.25m },
+            { 6m,   18.00m,  21.75m },
+            { 7m,   20.00m,  24.25m },
+            { 8m,   22.00m,  26.50m },
+            { 50m, 106.00m, 127.50m }
+        };
+
+        [Theory]
+        [MemberData(nameof(VersionOneFares))]
+        public void VersionOne_QuotesBothJeepneyTypes(
+            decimal distanceKm, decimal traditional, decimal modern)
+        {
+            var service = CreateDefaultService();
+            var date = new DateOnly(2026, 9, 28);
+
+            Assert.Equal(traditional, service.CalculateFareQuote(
+                JeepneyType.Traditional, distanceKm, date).RegularFare);
+            Assert.Equal(modern, service.CalculateFareQuote(
+                JeepneyType.Modern, distanceKm, date).RegularFare);
+        }
+
+        [Fact]
+        public void Preview_UsesProposedRuleWithoutPublishingOrReadingAMatrix()
+        {
+            var proposal = new FareRule(20m, 3m);
+
+            decimal preview = FareCalculationService.CalculateFare(proposal, 6.5m);
+
+            Assert.Equal(27.50m, preview);
+            var service = CreateServiceWithRule(JeepneyType.Modern, proposal);
+            Assert.Equal(preview, service.CalculateFareQuote(
+                JeepneyType.Modern, 6.5m, new DateOnly(2026, 11, 5)).RegularFare);
+        }
+
+        [Fact]
+        public void Preview_RoundsQuarterPesoMidpointsAwayFromZero()
+        {
+            var rule = new FareRule(10m, 1m);
+
+            Assert.Equal(10.00m, FareCalculationService.CalculateFare(rule, 4.1249m));
+            Assert.Equal(10.25m, FareCalculationService.CalculateFare(rule, 4.125m));
+            Assert.Equal(10.25m, FareCalculationService.CalculateFare(rule, 4.1251m));
+            Assert.Equal(10.50m, FareCalculationService.CalculateFare(rule, 4.375m));
+        }
+
+        [Fact]
+        public void ProvisionalDiscount_AppliesBeforeQuarterPesoRounding()
+        {
+            var rule = new FareRule(17m, 2.40m);
+
+            Assert.Equal(24.25m, FareCalculationService.CalculateFare(rule, 7m));
+            // 24.20 x 0.80 = 19.36. Discounting 24.25 would give 19.50 after rounding.
+            Assert.Equal(19.25m, FareCalculationService.CalculateFare(rule, 7m, 0.20m));
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(20)]
+        public void Preview_InvalidDiscountFraction_IsRejected(int discountRate)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                FareCalculationService.CalculateFare(new FareRule(17m, 2.40m), 7m, discountRate));
+        }
+
+        [Fact]
+        public void InvalidDistances_AreRejectedByQuotesAndPreviews()
+        {
+            var service = new FareCalculationService(
+                new InMemoryFareMatrixRepository(Array.Empty<FareMatrixVersion>()));
+            var rule = new FareRule(14m, 2m);
+
+            foreach (decimal distance in new[] { -1m, 0.999m, 50.001m })
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    service.CalculateFareQuote(JeepneyType.Traditional, distance));
+                Assert.Throws<ArgumentOutOfRangeException>(() =>
+                    FareCalculationService.CalculateFare(rule, distance));
+            }
+        }
+
+        [Theory]
+        [InlineData(-1)]
+        [InlineData(99)]
+        public void UndefinedJeepneyType_IsRejectedEvenWhenARuleExists(int value)
+        {
+            var type = (JeepneyType)value;
+            var service = CreateServiceWithRule(type, new FareRule(14m, 2m));
+
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                service.CalculateRegularFare(type, 6));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                service.CalculateFareQuote(type, 6m, new DateOnly(2026, 11, 5)));
+        }
+
+        [Theory]
+        [InlineData(0, 2)]
+        [InlineData(-1, 2)]
+        [InlineData(14, 0)]
+        [InlineData(14, -1)]
+        public void InvalidRates_AreRejectedEvenWithinBaseDistance(int baseFare, int ratePerKm)
+        {
+            var rule = new FareRule(baseFare, ratePerKm);
+            var service = CreateServiceWithRule(JeepneyType.Traditional, rule);
+
+            Assert.Throws<InvalidFareRuleException>(() =>
+                FareCalculationService.CalculateFare(rule, 1m));
+            Assert.Throws<InvalidFareRuleException>(() =>
+                service.CalculateFareQuote(JeepneyType.Traditional, 1m));
+        }
+
+        [Fact]
+        public void Preview_MissingRule_ThrowsArgumentNull()
+        {
+            Assert.Throws<ArgumentNullException>(() =>
+                FareCalculationService.CalculateFare(null!, 6m));
+        }
+
+        [Fact]
+        public void Preview_RatesThatOverflowDecimal_AreInvalidRules()
+        {
+            Assert.Throws<InvalidFareRuleException>(() =>
+                FareCalculationService.CalculateFare(new FareRule(decimal.MaxValue, 1m), 4m));
+            Assert.Throws<InvalidFareRuleException>(() =>
+                FareCalculationService.CalculateFare(new FareRule(14m, decimal.MaxValue), 6m));
+        }
+
+        [Fact]
+        public void PublishedMatrixWithoutRequestedRule_ThrowsInvalidFareRule()
+        {
+            var service = CreateServiceWithRule(JeepneyType.Modern, new FareRule(17m, 2.40m));
+
+            Assert.Throws<InvalidFareRuleException>(() =>
+                service.CalculateRegularFare(JeepneyType.Traditional, 4));
+            Assert.Throws<InvalidFareRuleException>(() =>
+                service.CalculateFareQuote(JeepneyType.Traditional, 4m));
         }
     }
 }
