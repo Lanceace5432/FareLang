@@ -1,7 +1,7 @@
 ﻿@model FareLang.Models.FareQuotePageModel
 @using FareLang.Services
 
-<h2>FareLang - Feature 5 Testing</h2>
+<h2>Jeepney fare quote</h2>
 
 <form asp-controller="FareQuote"
       asp-action="Calculate"
@@ -9,23 +9,28 @@
 
     @Html.AntiForgeryToken()
 
-    <div asp-validation-summary="All"></div>
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
 
-    <label>Jeepney Type</label>
+    <label asp-for="Type">Jeepney type</label>
     <select asp-for="Type"
-            asp-items="Html.GetEnumSelectList<JeepneyType>()">
+            asp-items="Html.GetEnumSelectList<JeepneyType>()"
+            required>
+        <option value="">Select a jeepney type</option>
     </select>
+    <span asp-validation-for="Type" class="text-danger"></span>
 
-    <label>Distance (km)</label>
+    <label asp-for="DistanceKm">Distance (km)</label>
     <input asp-for="DistanceKm"
            type="number"
            step="any"
            min="1"
-           max="50" />
+           max="50"
+           aria-describedby="distance-help"
+           required />
+    <span asp-validation-for="DistanceKm" class="text-danger"></span>
 
-    <small>
-        Whole kilometers only until the
-        fractional-distance rule is confirmed.
+    <small id="distance-help">
+        Enter 1 to 50 km. Fractional distances such as 4.5 km are accepted.
     </small>
 
     <button type="submit">

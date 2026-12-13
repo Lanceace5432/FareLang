@@ -53,6 +53,53 @@ namespace FareLang.Tests
             Assert.IsType<ViewResult>(result);
             Assert.False(controller.ModelState.IsValid);
             Assert.Null(model.Quote);
+            var error = Assert.Single(controller.ModelState[string.Empty]!.Errors);
+            Assert.Contains("No published fare matrix", error.ErrorMessage);
+        }
+
+        [Fact]
+        public void InvalidRate_ShowsRuleErrorInsteadOfMissingMatrix()
+        {
+            var version = new FareMatrixVersion(
+                1, new DateOnly(2020, 1, 1), FareMatrixStatus.Published,
+                "Test", "Invalid rate", new Dictionary<JeepneyType, FareRule>
+                {
+                    [JeepneyType.Modern] = new FareRule(17m, -1m)
+                });
+            var controller = new FareQuoteController(new FareCalculationService(
+                new InMemoryFareMatrixRepository(new[] { version })));
+            var model = new FareQuotePageModel { Type = JeepneyType.Modern, DistanceKm = 6m };
+
+            controller.Calculate(model);
+
+            Assert.Null(model.Quote);
+            var error = Assert.Single(controller.ModelState[string.Empty]!.Errors);
+            Assert.Contains("fare rule", error.ErrorMessage);
+        }
+
+        [Theory]
+        [InlineData(null, 6, "Type")]
+        [InlineData(99, 6, "Type")]
+        [InlineData(0, null, "DistanceKm")]
+        [InlineData(1, 0, "DistanceKm")]
+        [InlineData(1, 51, "DistanceKm")]
+        public void InvalidInput_ReportsTheFieldAndClearsAnyPreviousQuote(
+            int? type, int? distance, string field)
+        {
+            var controller = new FareQuoteController(new FareCalculationService(
+                new InMemoryFareMatrixRepository()));
+            var model = new FareQuotePageModel
+            {
+                Type = (JeepneyType?)type,
+                DistanceKm = distance,
+                Quote = new FareQuote(21.75m, 1, new DateOnly(2026, 9, 28))
+            };
+
+            var view = Assert.IsType<ViewResult>(controller.Calculate(model));
+
+            Assert.Equal("Index", view.ViewName);
+            Assert.Null(model.Quote);
+            Assert.Single(controller.ModelState[field]!.Errors);
         }
     }
 }
