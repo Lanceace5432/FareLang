@@ -32,9 +32,14 @@
 
                 <nav class="header-actions" aria-label="Landing page navigation">
                     <a class="header-section-link" href="#how-it-works">How it works</a>
-                    <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">
-                        Sign in
-                    </a>
+                    @if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
+                    {
+                        <a class="sign-in-button" href="@Url.Content("~/Admin")">Administrator</a>
+                    }
+                    else
+                    {
+                        <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
+                    }
                 </nav>
             </header>
 

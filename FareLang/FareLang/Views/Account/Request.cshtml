@@ -1,0 +1,10 @@
+@{
+    Layout = "_AdminAccountLayout";
+    ViewData["Title"] = "Administrator access";
+    ViewData["HideAccountNavigation"] = true;
+}
+<main class="login-card request-result-card" aria-labelledby="request-title">
+    <h1 id="request-title">Administrator access</h1>
+    <p class="login-subtitle">Contact the FareLang project owner to arrange access. Only approved administrators can sign in.</p>
+    <a class="login-submit request-preview-submit" href="@Url.Content("~/Admin/Account/Login")">Back to sign in</a>
+</main>
