@@ -49,7 +49,6 @@
     const mapMessage = $('mapMessage');
     const locateBtn = $('locateBtn');
     const stopList = $('stopList');
-    const sheetToggle = $('sheetToggle');
 
     /* ============ MAP ============ */
 
@@ -75,7 +74,9 @@
         fill: false, interactive: false
     }).addTo(map);
 
-    window.addEventListener('resize', function () { map.invalidateSize(); });
+    new ResizeObserver(function () {
+        map.invalidateSize({ debounceMoveend: true });
+    }).observe(map.getContainer());
 
     /* ============ FUNCTIONS ============ */
     function insideNcr(latlng) {
@@ -316,12 +317,6 @@
     makeDragScroll(routeText);
     makeInputDragScroll(locationInput);
     makeInputDragScroll(destinationInput);
-
-    const sheet = document.querySelector('.left-col');
-    sheetToggle.addEventListener('click', function () {
-        sheet.classList.toggle('open');
-        setTimeout(function () { map.invalidateSize(); }, 300);  
-    });
 
     /* ============ GEOLOCATION ============ */
 
