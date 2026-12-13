@@ -111,6 +111,69 @@ public sealed class AdminAccessTests : IAsyncLifetime
             header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith("FareLang.Admin=")));
     }
 
+    [Theory]
+    [InlineData("/FareMatrix", "Traditional Jeepney", "traditional")]
+    [InlineData("/FareMatrix/Traditional", "Traditional Jeepney", "traditional")]
+    [InlineData("/FareMatrix/EJeep", "Modern Jeepney", "modern")]
+    public async Task PublicMatricesLinkBothVehiclesWithoutAdminControls(string path, string vehicle, string artwork)
+    {
+        var html = await _client.GetStringAsync(path);
+        Assert.Contains($"<summary>{vehicle}</summary>", html);
+        Assert.Contains($"/images/fare-matrix/{artwork}.png", html);
+        Assert.Contains($"/images/fare-matrix/{artwork}-mobile.png", html);
+        Assert.Contains("href=\"/FareMatrix/Traditional\"", html);
+        Assert.Contains("href=\"/FareMatrix/EJeep\"", html);
+        Assert.Contains("aria-label=\"LTFRB matrix\" aria-current=\"page\"", html);
+        Assert.DoesNotContain("Edit matrices", html);
+        Assert.DoesNotContain("class=\"account-name\"", html);
+    }
+
+    [Theory]
+    [InlineData("/")]
+    [InlineData("/Calculator")]
+    [InlineData("/Admin/Account/Login")]
+    [InlineData("/Admin/Account/Request")]
+    public async Task MainPagesLinkToPublicMatrix(string path)
+    {
+        var html = await _client.GetStringAsync(path);
+        var link = Regex.Match(html, @"href=""(/FareMatrix(?:/Traditional)?)""");
+        Assert.True(link.Success, $"Missing fare matrix link on {path}");
+        var matrix = await _client.GetStringAsync(link.Groups[1].Value);
+        Assert.Contains("<summary>Traditional Jeepney</summary>", matrix);
+    }
+
+    [Fact]
+    public async Task AdminMatricesRequireSignInAndDevelopment()
+    {
+        const string path = "/Admin/FareMatrix";
+        Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(path)).StatusCode);
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(path)).StatusCode);
+        Assert.DoesNotContain("View admin fare matrices", await _client.GetStringAsync("/Admin"));
+    }
+
+    [Fact]
+    public async Task DevelopmentAdminCanNavigateBetweenBothPreviewsWithAccountName()
+    {
+        _app.Environment.EnvironmentName = "Development";
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        var account = await _client.GetStringAsync("/Admin");
+        var link = Regex.Match(account, @"href=""(/Admin/FareMatrix(?:/Traditional)?)""");
+        Assert.True(link.Success, "Missing admin fare matrix link");
+        Assert.Contains("<summary>Traditional Jeepney</summary>", await _client.GetStringAsync(link.Groups[1].Value));
+        foreach (var route in new[] { "Traditional", "EJeep" })
+        {
+            var html = await _client.GetStringAsync($"/Admin/FareMatrix/{route}");
+            Assert.Contains("<bdi>approved</bdi>", html);
+            Assert.Contains("href=\"/Admin/FareMatrix/Traditional\"", html);
+            Assert.Contains("href=\"/Admin/FareMatrix/EJeep\"", html);
+            Assert.Contains("Edit matrices", html);
+            Assert.DoesNotContain(Email, html);
+        }
+    }
+
     [Fact]
     public async Task AnonymousUsersCanOpenCalculator()
     {

@@ -1,6 +1,7 @@
 @{
     var section = ViewContext.RouteData.Values["controller"]?.ToString();
     var isHome = section == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
+    var isMatrix = section is "FareMatrix" or "AdminFareMatrix";
     var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
     var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
 }
@@ -14,7 +15,7 @@
             <path class="icon-detail" d="M8 7h8M8 12h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1m3.9 0h.1"/>
         </svg>
     </a>
-    <a asp-controller="FareMatrix" asp-action="Index" aria-label="LTFRB matrix" aria-current="@(section == "FareMatrix" ? "page" : null)">
+    <a href="@(isMatrix ? Url.Content("~" + Context.Request.Path.Value) : Url.Action("Index", "FareMatrix"))" aria-label="LTFRB matrix" aria-current="@(isMatrix ? "page" : null)">
         <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="2.5" y="3.5" width="19" height="17" rx="3"/>
             <path class="icon-detail" d="M3 9h18M3 15h18M10 9v11"/>

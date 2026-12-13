@@ -142,13 +142,14 @@
 
 .header-section-link:hover { text-decoration: underline; }
 
+.account-name,
 .sign-in-button,
 .mobile-tabs a:is([aria-current="page"], :active) {
     color: var(--color-white);
     background-color: var(--color-navy);
 }
 
-.sign-in-button {
+.sign-in-button, .account-name {
     border-radius: 999px;
     min-height: 44px;
     display: inline-flex;
@@ -157,6 +158,16 @@
     padding: 0 18px;
     white-space: nowrap;
     transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.account-name {
+    min-width: 0;
+    max-width: 16rem;
+}
+
+.account-name bdi {
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .mobile-tabs svg {
@@ -194,7 +205,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .site-header { animation: none; }
-    .sign-in-button, .mobile-tabs a { transition: none; }
+    .account-name, .sign-in-button, .mobile-tabs a { transition: none; }
 }
 
 @media (max-width: 760px) {
@@ -214,6 +225,8 @@
     .brand-name-lang { font-size: clamp(25px, 6.2vw, 34px); }
     .sign-in-button,
     .header-actions .desktop-link { display: none; }
+    .header-actions { min-width: 0; }
+    .account-name { font-size: var(--text-small); min-height: 34px; padding-inline: 12px; }
     .header-section-link { font-size: var(--text-label); }
 
     .mobile-tabs {
