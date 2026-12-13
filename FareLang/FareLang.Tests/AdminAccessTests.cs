@@ -200,8 +200,31 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Login(Email, _password, "/Account/Login")).StatusCode);
     }
 
+    [Fact]
+    public async Task LoginLinksToRequestAccount()
+    {
+        var login = await _client.GetStringAsync("/Admin/Account/Login");
+        Assert.Contains("href=\"/Admin/Account/Request\">Request account</a>", login);
+    }
+
     [Theory]
+    [InlineData("/Account/Request")]
     [InlineData("/Admin/Account/Request")]
+    public async Task RequestFormValidatesLocallyAndOmitsPersonalDataFromTheUrl(string path)
+    {
+        var html = await _client.GetStringAsync(path);
+        Assert.Contains("action=\"/Admin/Account/RequestSubmitted\"", html);
+        Assert.Contains("id=\"FullName\"", html);
+        Assert.Contains("type=\"email\"", html);
+        Assert.Contains("type=\"password\"", html);
+        Assert.Contains("minlength=\"8\"", html);
+        Assert.Contains("At least 8 characters", html);
+        Assert.Matches(@"<input\b[^>]*type=""password""[^>]*pattern=""\.\{8,\}""", html);
+        Assert.Equal(3, Regex.Matches(html, @"<input\b[^>]*\brequired\b").Count);
+        Assert.DoesNotMatch(@"<input\b[^>]*\bname\s*=", html);
+    }
+
+    [Theory]
     [InlineData("/Account/RequestSubmitted")]
     [InlineData("/Admin/Account/RequestSubmitted")]
     public async Task RequestPagesExplainManualApproval(string path)

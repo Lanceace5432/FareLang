@@ -107,9 +107,8 @@
 }
 .login-submit:active { transform: translateY(1px); }
 
-#password-requirements {
+#password-hint {
     margin: 8px 0 0;
-    padding-inline-start: 20px;
     color: var(--color-grey-text);
     font-size: var(--text-small);
     line-height: 1.5;
@@ -176,7 +175,7 @@
     .login-field + .login-field { margin-top: 8px; }
     .login-field label { margin-bottom: 4px; }
     .login-field input, .login-submit { min-height: 44px; padding-block: 8px; }
-    #password-requirements { margin-top: 4px; }
+    #password-hint { margin-top: 4px; }
     .login-submit { margin-top: 12px; }
 }
 
