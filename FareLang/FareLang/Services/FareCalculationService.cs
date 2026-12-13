@@ -13,6 +13,7 @@ namespace FareLang.Services
     {
         private const decimal BaseDistanceKm = 4m;
         private const decimal RoundingIncrement = 0.25m;
+        private const decimal PassengerDiscountRate = 0.20m;
 
         private readonly IFareMatrixRepository _repository;
 
@@ -34,8 +35,14 @@ namespace FareLang.Services
 
         public FareQuote CalculateFareQuote(JeepneyType type, decimal distanceKm)
         {
+            return CalculateFareQuote(type, distanceKm, PassengerType.Regular);
+        }
+
+        public FareQuote CalculateFareQuote(
+            JeepneyType type, decimal distanceKm, PassengerType passengerType)
+        {
             DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
-            return CalculateFareQuote(type, distanceKm, today);
+            return CalculateFareQuote(type, distanceKm, passengerType, today);
         }
 
         public FareQuote CalculateFareQuote(JeepneyType type, int distanceKm, DateOnly date)
@@ -45,10 +52,25 @@ namespace FareLang.Services
 
         public FareQuote CalculateFareQuote(JeepneyType type, decimal distanceKm, DateOnly date)
         {
+            return CalculateFareQuote(type, distanceKm, PassengerType.Regular, date);
+        }
+
+        public FareQuote CalculateFareQuote(
+            JeepneyType type, decimal distanceKm, PassengerType passengerType, DateOnly date)
+        {
             if (!Enum.IsDefined(type))
                 throw new ArgumentOutOfRangeException(nameof(type), "Invalid jeepney type.");
 
             ValidateDistance(distanceKm);
+
+            decimal discountRate = passengerType switch
+            {
+                PassengerType.Regular => 0m,
+                PassengerType.Student or PassengerType.SeniorCitizen or PassengerType.Pwd
+                    => PassengerDiscountRate,
+                _ => throw new ArgumentOutOfRangeException(
+                    nameof(passengerType), "Invalid passenger type.")
+            };
 
             FareMatrixVersion version = _repository.GetVersionInEffect(date)
                 ?? throw new FareMatrixUnavailableException();
@@ -56,10 +78,20 @@ namespace FareLang.Services
             if (!version.Rules.TryGetValue(type, out FareRule? rule) || rule == null)
                 throw new InvalidFareRuleException();
 
-            return new FareQuote(
-                ComputeFare(rule, distanceKm, 0m),
-                version.VersionNumber,
-                version.EffectiveDate);
+            // Price both amounts from the same rule so the discount precedes rounding.
+            decimal regularFare = CalculateFare(rule, distanceKm);
+            decimal finalFare = discountRate == 0m
+                ? regularFare
+                : CalculateFare(rule, distanceKm, discountRate);
+
+            return new FareQuote(regularFare, version.VersionNumber, version.EffectiveDate)
+            {
+                JeepneyType = type,
+                PassengerType = passengerType,
+                DistanceKm = distanceKm,
+                DiscountPercentage = discountRate * 100m,
+                FinalFare = finalFare
+            };
         }
 
         /// <summary>

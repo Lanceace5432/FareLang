@@ -19,6 +19,7 @@ namespace FareLang.Tests
             var model = new FareQuotePageModel
             {
                 Type = JeepneyType.Modern,
+                PassengerType = PassengerType.Regular,
                 DistanceKm = 6
             };
 
@@ -29,7 +30,9 @@ namespace FareLang.Tests
                 Assert.IsType<FareQuotePageModel>(view.Model);
 
             Assert.NotNull(returnedModel.Quote);
+            Assert.Equal(PassengerType.Regular, returnedModel.Quote.PassengerType);
             Assert.Equal(21.75m, returnedModel.Quote.RegularFare);
+            Assert.Equal(21.75m, returnedModel.Quote.FinalFare);
             Assert.Equal(1, returnedModel.Quote.FareMatrixVersion);
         }
 
@@ -45,6 +48,7 @@ namespace FareLang.Tests
             var model = new FareQuotePageModel
             {
                 Type = JeepneyType.Modern,
+                PassengerType = PassengerType.Regular,
                 DistanceKm = 6
             };
 
@@ -68,7 +72,12 @@ namespace FareLang.Tests
                 });
             var controller = new FareQuoteController(new FareCalculationService(
                 new InMemoryFareMatrixRepository(new[] { version })));
-            var model = new FareQuotePageModel { Type = JeepneyType.Modern, DistanceKm = 6m };
+            var model = new FareQuotePageModel
+            {
+                Type = JeepneyType.Modern,
+                PassengerType = PassengerType.Regular,
+                DistanceKm = 6m
+            };
 
             controller.Calculate(model);
 
@@ -78,19 +87,23 @@ namespace FareLang.Tests
         }
 
         [Theory]
-        [InlineData(null, 6, "Type")]
-        [InlineData(99, 6, "Type")]
-        [InlineData(0, null, "DistanceKm")]
-        [InlineData(1, 0, "DistanceKm")]
-        [InlineData(1, 51, "DistanceKm")]
+        [InlineData(null, 6, 0, "Type")]
+        [InlineData(99, 6, 0, "Type")]
+        [InlineData(0, null, 0, "DistanceKm")]
+        [InlineData(1, 0, 0, "DistanceKm")]
+        [InlineData(1, 51, 0, "DistanceKm")]
+        [InlineData(1, 6, null, "PassengerType")]
+        [InlineData(1, 6, -1, "PassengerType")]
+        [InlineData(1, 6, 4, "PassengerType")]
         public void InvalidInput_ReportsTheFieldAndClearsAnyPreviousQuote(
-            int? type, int? distance, string field)
+            int? type, int? distance, int? passenger, string field)
         {
             var controller = new FareQuoteController(new FareCalculationService(
                 new InMemoryFareMatrixRepository()));
             var model = new FareQuotePageModel
             {
                 Type = (JeepneyType?)type,
+                PassengerType = (PassengerType?)passenger,
                 DistanceKm = distance,
                 Quote = new FareQuote(21.75m, 1, new DateOnly(2026, 9, 28))
             };
