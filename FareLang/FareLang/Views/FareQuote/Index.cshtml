@@ -74,4 +74,9 @@
     <p>
         Matrix version @quote.FareMatrixVersion · Effective @quote.FareMatrixEffectiveDate.ToString("MMMM d, yyyy")
     </p>
+    <form asp-controller="Report" asp-action="FromQuote" method="post">
+        <input type="hidden" name="TripDetails"
+               value="@quote.JeepneyType jeepney · @quote.PassengerType · @quote.DistanceKm km · Regular ₱@quote.RegularFare.ToString("0.00") · Final ₱@quote.FinalFare.ToString("0.00") · Matrix v@quote.FareMatrixVersion" />
+        <button type="submit" class="btn btn-outline-dark">Report a problem with this fare</button>
+    </form>
 }

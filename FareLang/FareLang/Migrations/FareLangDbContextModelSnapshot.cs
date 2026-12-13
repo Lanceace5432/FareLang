@@ -84,6 +84,37 @@ namespace FareLang.Migrations
                     b.ToTable("FareRules", "farelang");
                 });
 
+            modelBuilder.Entity("FareLang.Data.ReportTicketEntity", b =>
+                {
+                    b.Property<Guid>("Reference")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("ConsentGiven")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TripDetails")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Reference");
+
+                    b.ToTable("ReportTickets", "farelang");
+                });
+
             modelBuilder.Entity("FareLang.Data.FareRuleEntity", b =>
                 {
                     b.HasOne("FareLang.Data.FareMatrixVersionEntity", null)

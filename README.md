@@ -507,7 +507,7 @@ stateDiagram-v2
     Sent --> [*]
 ```
 
-A failed ticket may be retried. A ticket already marked `Sent` must not be resent through the retry action. `Saved` is the brief state between saving the ticket and the send attempt. Commuters only ever see `Sent` or `Failed`.
+BE-11 displays `Saved` after the database write succeeds. The email and retry steps in these diagrams are planned for BE-12. Only a failed delivery will be eligible for retry.
 
 ### 4. Update the fare matrix
 
@@ -597,7 +597,7 @@ stateDiagram-v2
 | Map | Browser-based interactive map; provider/library to be finalized |
 | Location | Browser Geolocation API with manual map selection as fallback |
 | Route data | Existing Supabase tables in `public`. The route reader and distance mapping are planned. |
-| Ticket and fare matrix storage | Supabase PostgreSQL through EF Core and Npgsql. Fare matrix storage is implemented. Ticket storage is planned. |
+| Ticket and fare matrix storage | Supabase PostgreSQL through EF Core and Npgsql in the private `farelang` schema. |
 | Administrator access | ASP.NET Core cookie authentication with a role-based authorization policy *(proposed)*; ASP.NET Core Identity is an option for account storage |
 | Email | SMTP or transactional email provider; credentials stored outside source control |
 
@@ -664,7 +664,7 @@ ORDER BY table_name, ordinal_position;
 
 - **Fare quotes (implemented).** The MVC server reads versioned fares through EF Core and Npgsql. Keep the database credentials on the server and leave the `farelang` schema outside the Supabase Data API’s exposed schemas.
 - **Fare matrix administration (planned).** Add authorization and audit fields before enabling edits. Publish each version and its rules in one transaction. Verify that a trip on an earlier date still uses its original rates.
-- **Reporting (planned).** Add ticket and email-status tables to the private schema through EF Core migrations. Save each ticket before attempting delivery, then record the outcome for retries.
+- **Reporting.** Startup applies the `AddReportTickets` migration. FareLang saves reports and issues references. Email delivery and retries are planned for BE-12.
 - **Deployment.** Use a separate Supabase project for production. Set `ConnectionStrings__FareLangDb` in the web host’s secrets and make the CA certificate available at its configured path. The startup role needs permission to create the schema and manage its tables. Test each migration in development before deployment.
 - **Existing SQLite data.** The PostgreSQL migration starts a fresh schema. If a local database contains custom matrices, back it up, import the versions and their associated rules, and reconcile version numbers, row counts and a known quote before switching users over.
 - **Verification.** Repository tests use isolated in-memory SQLite databases. For database changes, also start the app twice against development PostgreSQL and confirm that the query above returns one copy of each seeded rule.
@@ -696,7 +696,13 @@ Final setting names depend on the authentication approach the team chooses.
 | `Admin:SeedPassword` | Initial password for that account. Change it after first sign-in and never commit it. |
 | `FareMatrix:TimeZoneId` | Time zone used to decide whether an effective date has been reached. Use the Philippine time zone. |
 
-### Report rate limit
+### Fare reports and rate limits
+
+Open **Report a Problem** on the calculator or choose **Report a problem with this fare** after calculating a quote at `/FareQuote`. The latter copies the jeepney type, passenger type, distance, fares and matrix version into an editable trip description. Treat this as commuter-provided context. Map-based trip details depend on BE-06.
+
+At `/Report/Create`, choose a concern, describe what happened and give consent. A successful submission stores a row in `farelang."ReportTickets"` and opens a receipt. Keep its reference to check status on the same form. The lookup shows only the reference and status. The report contents stay private.
+
+The server limits submission attempts per client IP per application instance. Invalid POST attempts count toward the limit. Reading the form and checking status are unrestricted by this policy. Configure the window in `appsettings.json`.
 
 ```json
 {
@@ -841,7 +847,8 @@ If the dataset supplies cumulative distances, subtract the boarding value from t
 - [ ] Add authentication, the administrator role, and the authorization policy for the Admin area.
 - [ ] Seed version 1 from the confirmed fare matrix on first run.
 - [ ] Show the matrix effective date on fare results and the public fare matrix view.
-- [ ] Implement ticket storage, email submission, and retry handling.
+- [x] Store fare reports and issue unique ticket references.
+- [ ] Implement email submission and retry handling.
 - [ ] Add server-side validation and anti-forgery protection to POST forms.
 - [ ] Configure rate limiting and protect report data.
 - [ ] Test geolocation permission denial and manual map selection.

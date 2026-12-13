@@ -1,6 +1,7 @@
 using FareLang.Data;
 using Microsoft.EntityFrameworkCore;
 using FareLang.Services;
+using System.Threading.RateLimiting;
 
 namespace FareLang
 {
@@ -12,6 +13,28 @@ namespace FareLang
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
+            builder.Services.AddScoped<TicketRepository>();
+            builder.Services.AddScoped<ReportTicketService>();
+            var limits = builder.Configuration.GetSection("ReportRateLimit");
+            var permitLimit = limits.GetValue("MaxSubmissions", 5);
+            var windowMinutes = limits.GetValue("WindowMinutes", 60);
+            if (permitLimit <= 0 || windowMinutes <= 0)
+                throw new InvalidOperationException("Report rate limits must be positive.");
+
+            builder.Services.AddRateLimiter(options =>
+            {
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+                options.OnRejected = (context, cancellationToken) => new ValueTask(
+                    context.HttpContext.Response.WriteAsync(
+                        "Report limit reached. Please try again later.", cancellationToken));
+                options.AddPolicy("ReportSubmission", context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(windowMinutes)
+                    }));
+            });
 
             var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
             if (string.IsNullOrWhiteSpace(connectionString))
@@ -53,6 +76,7 @@ namespace FareLang
 
             app.UseHttpsRedirection();
             app.UseRouting();
+            app.UseRateLimiter();
 
             app.UseAuthorization();
 
