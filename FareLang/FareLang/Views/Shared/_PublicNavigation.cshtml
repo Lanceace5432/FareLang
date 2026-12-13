@@ -16,17 +16,20 @@
         @if (!isHome)
         {
             <a class="header-section-link desktop-link" asp-controller="Home" asp-action="Index">Home</a>
-            @if (section == "FareMatrix")
+            @if (section is "Account" or "FareMatrix")
             {
                 <a class="header-section-link desktop-link" asp-controller="Calculator" asp-action="Index">Calculate fare</a>
             }
-            else
+            @if (section != "FareMatrix")
             {
                 <a class="header-section-link desktop-link" asp-controller="FareMatrix" asp-action="Index">Fare Matrix</a>
             }
         }
         <a class="header-section-link @(isHome ? null : "mobile-link")" href="@(isHome ? "#how-it-works" : Url.Action("Index", "Home") + "#how-it-works")">How it works</a>
-        <a class="sign-in-button" href="@accountUrl">@(isAdmin ? "Administrator" : "Sign in")</a>
+        @if (section != "Account")
+        {
+            <a class="sign-in-button" href="@accountUrl">@(isAdmin ? "Administrator" : "Sign in")</a>
+        }
     </nav>
 </header>
 
