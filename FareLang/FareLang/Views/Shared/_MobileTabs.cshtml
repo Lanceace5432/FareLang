@@ -1,6 +1,6 @@
 @{
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
-    var isAdmin = User.IsInRole("Administrator");
+    var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
     var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
 }
 <nav class="mobile-tabs" id="mobileTabs" aria-label="Main navigation">

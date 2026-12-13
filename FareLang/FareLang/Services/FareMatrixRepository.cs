@@ -1,15 +1,15 @@
-﻿
+
 using FareLang.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace FareLang.Services
 {
-    public class SqliteFareMatrixRepository
+    public class FareMatrixRepository
         : IFareMatrixRepository
     {
         private readonly FareLangDbContext _db;
 
-        public SqliteFareMatrixRepository(FareLangDbContext db)
+        public FareMatrixRepository(FareLangDbContext db)
         {
             _db = db;
         }

@@ -1,6 +1,8 @@
 @{
     Layout = null;
     ViewData["Title"] = "FareLang | Find the Right Fare";
+    const string matrixRollout = "https://www.philstar.com/the-freeman/opinion/2022/10/28/2219893/editorial-whats-matrix-delay";
+    const string fareUpdate = "https://www.philstar.com/headlines/2026/09/27/2559277/jeepney-fares-p14-starting-sept-28-buses-taxis-tnvs-also-hike-rates/amp";
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -11,17 +13,19 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Acme&family=Chiron+GoRound+TC:wght@400&family=Dela+Gothic+One&family=Inter:wght@400;500;700;800;900&family=Jockey+One&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jockey+One&display=swap" />
     <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <script src="~/js/landing.js" asp-append-version="true" defer></script>
     <link rel="stylesheet" href="~/css/mobile-tabs.css" asp-append-version="true" />
 </head>
-<body class="landing-page">
+<body id="home" class="landing-page landing-home">
 
-    <section class="hero-section">
+    <a class="skip-link" href="#fare-options">Skip to fare options</a>
+    <main>
+    <section class="hero-section" aria-labelledby="hero-title">
             <header class="site-header">
                 <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
-                    <span class="brand-logo-frame"><img class="brand-logo" src="~/images/admin-login/logo-mark.png" alt="" /></span>
+                    <span class="brand-logo-frame"><img class="brand-logo" src="~/images/admin-login/logo-mark.png" width="63" height="63" alt="" /></span>
                     <span class="brand-name">
                         <span class="brand-name-fare">Fare</span><span class="brand-name-lang">Lang</span>
                     </span>
@@ -29,16 +33,21 @@
 
                 <nav class="header-actions" aria-label="Landing page navigation">
                     <a class="header-section-link" href="#how-it-works">How it works</a>
-                    <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">
-                        Sign in <span aria-hidden="true">&#8599;</span>
-                    </a>
+                    @if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
+                    {
+                        <a class="sign-in-button" href="@Url.Content("~/Admin")">Administrator</a>
+                    }
+                    else
+                    {
+                        <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
+                    }
                 </nav>
             </header>
 
         <div class="container">
             <div class="hero">
                 <div class="hero-text">
-                    <h1 class="hero-title">
+                    <h1 class="hero-title" id="hero-title">
                         <span class="hero-title-line">Find the</span>
                         <span class="hero-title-line">Right Fare</span>
                         <span class="hero-title-line">for Every</span>
@@ -49,14 +58,12 @@
                         Instantly calculate exact, LTFRB-approved jeepney fares across Metro Manila.
                     </p>
 
-                    <div class="hero-buttons">
+                    <div class="hero-buttons" id="fare-options" tabindex="-1">
                         <a class="button" asp-controller="Calculator" asp-action="Index">
                             Calculate my fare
-                            <img src="~/images/arrow.svg" alt="" />
                         </a>
                         <a class="button" asp-controller="FareMatrix" asp-action="Index">
                             Fare Matrix
-                            <img src="~/images/arrow.svg" alt="" />
                         </a>
                     </div>
                 </div>
@@ -64,51 +71,104 @@
                 <div class="hero-art" aria-hidden="true">
                     <div class="art-card art-card-blue"></div>
                     <div class="art-card art-card-yellow"></div>
+                    <img class="art-modern" src="~/images/hero-modern-jeepney.png" alt="" width="1536" height="1024" />
                     <img class="art-jeepney" src="~/images/jeepney.svg" alt="" />
                     <img class="art-coins" src="~/images/coins.svg" alt="" />
                 </div>
             </div>
 
         </div>
-        <img class="hero-skyline" src="~/images/landing-skyline.svg" asp-append-version="true" alt="" width="1440" height="200" />
     </section>
 
-    <section class="steps-section" id="how-it-works">
-        <div class="container steps-layout">
-
-            <h2 class="steps-title">Three Steps to have a fair fare</h2>
-
-            <div class="steps-card">
-                <article class="step">
-                    <span class="step-number">01</span>
-                    <h3 class="step-title">Enter Location</h3>
-                    <p class="step-text">Pinpoint your starting point on the interactive NCR map.</p>
-                </article>
-
-                <img class="step-divider" src="~/images/divider.svg" alt="" />
-
-                <article class="step">
-                    <span class="step-number">02</span>
-                    <h3 class="step-title">Choose Destination</h3>
-                    <p class="step-text">Select your final stop along the pre-loaded jeepney route.</p>
-                </article>
-
-                <img class="step-divider" src="~/images/divider.svg" alt="" />
-
-                <article class="step">
-                    <span class="step-number">03</span>
-                    <h3 class="step-title">Check your fare</h3>
-                    <p class="step-text">Instantly view the exact LTFRB-approved computation for your trip.</p>
-                </article>
+    <section class="ride-story" aria-label="An everyday jeepney ride">
+        <article class="ride-chapter ride-city" id="commute">
+            <div class="container ride-marker"><span>01</span> The morning commute</div>
+            <div class="container ride-layout">
+                <div class="ride-stat">
+                    <strong>35%</strong>
+                    <p>That’s the share of registered jeepneys that had the new fare matrix weeks after the October 2022 fare increase.</p>
+                    <a class="ride-source" href="@matrixRollout">The Freeman · October 28, 2022</a>
+                </div>
+                <div>
+                    <h2>A few stops <em>farther.</em></h2>
+                    <p>Today you’re riding past your usual stop. The fare matrix is up front, and you’re sitting all the way in the back.</p>
+                </div>
             </div>
+        </article>
+        <article class="ride-chapter ride-question" id="fare">
+            <div class="container ride-marker"><span>02</span> The fare</div>
+            <div class="container ride-layout">
+                <div>
+                    <h2 lang="fil">
+                        <img class="fare-symbols" src="~/images/fare-symbols.png" width="2172" height="724" alt="" loading="lazy" />
+                        “Magkano po?”
+                    </h2>
+                    <p>Will the minimum fare cover those extra stops?</p>
+                </div>
+                <aside class="ride-ticket">
+                    <h3>Regular fare for the first 4 km</h3>
+                    <dl class="fare-comparison">
+                        <div><dt>Traditional</dt><dd>₱14</dd></div>
+                        <div><dt>Modern</dt><dd>₱17</dd></div>
+                    </dl>
+                    <p>Each extra kilometer costs more.</p>
+                    <a class="ride-source" href="@fareUpdate">LTFRB rates effective September 28, 2026</a>
+                </aside>
+            </div>
+        </article>
+        <article class="ride-chapter ride-answer" id="fare-check">
+            <div class="container ride-marker"><span>03</span> The fare check</div>
+            <div class="container ride-layout">
+                <div class="ride-route" aria-hidden="true">
+                    <img src="~/images/ride-route.svg" width="460" height="168" alt="" loading="lazy" />
+                    <div>Location <span>Destination</span></div>
+                </div>
+                <div>
+                    <h2>Check before <em>you pay.</em></h2>
+                    <p>Pick your stops to check the <strong>Regular</strong> fare. Eligible students, seniors, and people with disabilities can choose <strong>Discounted</strong>.</p>
+                    <a class="ride-source" asp-controller="FareMatrix" asp-action="Index">View the fare matrix</a>
+                </div>
+            </div>
+        </article>
+    </section>
 
+    <section class="steps-section" id="how-it-works" aria-labelledby="steps-title" tabindex="-1">
+        <div class="container steps-layout">
+            <h2 class="steps-title" id="steps-title">How it works</h2>
+            <ol class="steps-card" role="list">
+                <li class="step">
+                    <span class="step-number" aria-hidden="true">01</span>
+                    <h3 class="step-title">Set your starting point</h3>
+                    <p class="step-text">Choose a stop or tap the map where you’ll board.</p>
+                </li>
+                <li class="step">
+                    <span class="step-number" aria-hidden="true">02</span>
+                    <h3 class="step-title">Choose your destination</h3>
+                    <p class="step-text">Select the stop where you’ll get off.</p>
+                </li>
+                <li class="step">
+                    <span class="step-number" aria-hidden="true">03</span>
+                    <h3 class="step-title">Check your fare</h3>
+                    <p class="step-text">Choose Regular or Discounted to see your fare.</p>
+                </li>
+            </ol>
         </div>
     </section>
+    </main>
 
-    <footer class="site-footer">
+    <footer class="site-footer" id="about-us" aria-label="About us">
         <div class="container footer-layout">
-            <p class="footer-tagline">Your next ride starts with the right fare.</p>
-            <p class="footer-credit">Made by: Team Ryzza</p>
+            <div>
+                <h2>About FareLang</h2>
+                <p>We help Metro Manila commuters check jeepney fares before they ride.</p>
+                <p class="footer-tagline">Made by Team Ryzza</p>
+            </div>
+            <nav id="references" aria-label="References">
+                <h2>References</h2>
+                <a href="@matrixRollout">The Freeman · Fare matrix rollout (2022)</a>
+                <a href="@fareUpdate">Philstar · LTFRB jeepney rates (2026)</a>
+                <a href="https://pia.gov.ph/news/luzon/ncr/ltfrb-reminds-puv-operators-drivers-to-display-updated-fare-matrix/">Philippine Information Agency · Displaying fare matrices (2026)</a>
+            </nav>
         </div>
     </footer>
 

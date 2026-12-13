@@ -1,37 +1,10 @@
-@model FareLang.Models.AdminRequestViewModel
 @{
     Layout = "_AdminAccountLayout";
-    ViewData["Title"] = "Request Account";
+    ViewData["Title"] = "Administrator access";
+    ViewData["HideAccountNavigation"] = true;
 }
-<main class="login-card" aria-labelledby="request-title">
-    <h1 id="request-title">Request Account</h1>
-    <p class="login-subtitle">Enter your details to get an account</p>
-
-    <form class="login-form" action="@Url.Content("~/Admin/Account/Request")" method="post">
-        @Html.AntiForgeryToken()
-        <div class="login-field">
-            <label for="FullName">Full Name</label>
-            <input asp-for="FullName" autocomplete="name" placeholder="Enter your name" required pattern=".*\S.*" />
-            <span asp-validation-for="FullName" class="login-field-error"></span>
-        </div>
-        <div class="login-field">
-            <label for="Email">Email address</label>
-            <input asp-for="Email" type="email" autocomplete="email" inputmode="email"
-                   autocapitalize="none" spellcheck="false" placeholder="Enter your email address" required />
-            <span asp-validation-for="Email" class="login-field-error"></span>
-        </div>
-        <div class="login-field">
-            <label for="Password">Password</label>
-            <input asp-for="Password" type="password" autocomplete="new-password" placeholder="Enter your password"
-                   required minlength="8" pattern="@FareLang.Models.AdminRequestViewModel.PasswordPattern"
-                   aria-describedby="password-requirements" />
-            <ul id="password-requirements">
-                <li>At least 8 characters</li>
-                <li>At least one uppercase letter</li>
-                <li>At least one symbol or number</li>
-            </ul>
-            <span asp-validation-for="Password" class="login-field-error"></span>
-        </div>
-        <button class="login-submit" type="submit">Submit</button>
-    </form>
+<main class="login-card request-result-card" aria-labelledby="request-title">
+    <h1 id="request-title">Administrator access</h1>
+    <p class="login-subtitle">Contact the FareLang project owner to arrange access. Only approved administrators can sign in.</p>
+    <a class="login-submit request-preview-submit" href="@Url.Content("~/Admin/Account/Login")">Back to sign in</a>
 </main>
