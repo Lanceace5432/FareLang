@@ -697,3 +697,11 @@ body {
             display: none;
         }
 }
+
+@media (max-width: 760px) {
+    body:has(.mobile-tabs) { overflow-y: auto; }
+    .page {
+        height: calc(100dvh - var(--tab-space));
+        min-height: 450px;
+    }
+}

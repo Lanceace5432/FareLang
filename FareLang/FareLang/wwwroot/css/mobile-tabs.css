@@ -1,0 +1,71 @@
+.mobile-tabs { display: none; }
+
+@media (max-width: 760px) {
+    :root {
+        --tab-bottom: calc(12px + env(safe-area-inset-bottom));
+        --tab-height: 58px;
+        --tab-space: calc(var(--tab-height) + var(--tab-bottom) + 10px);
+    }
+
+    body:has(.mobile-tabs) { padding-bottom: var(--tab-space); }
+    body:has(.mobile-tabs) .sign-in-button, .topbar .nav { display: none; }
+
+    .mobile-tabs {
+        box-sizing: border-box;
+        margin-inline: auto;
+        border: 1px solid #eadfce;
+        border-radius: 20px;
+        background-color: #fdf9f7;
+        box-shadow: 0 12px 30px #69402819;
+        position: fixed;
+        z-index: 3000;
+        inset-inline: 0;
+        bottom: var(--tab-bottom);
+        min-height: var(--tab-height);
+        width: min(94%, 440px);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        column-gap: 2px;
+        padding: 6px clamp(6px, 2vw, 10px);
+        color: #444657;
+    }
+
+    .mobile-tabs a {
+        display: grid;
+        box-sizing: border-box;
+        color: inherit;
+        place-items: center;
+        min-height: 44px;
+        padding: 4px 0;
+        border-radius: 999px;
+        transition: background-color .2s ease, color .2s ease, transform .18s ease;
+    }
+
+    .mobile-tabs a:is([aria-current="page"], :active) {
+        color: white;
+        background-color: #000236;
+    }
+
+    .mobile-tabs svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    @media (hover: hover) {
+        .mobile-tabs a:not([aria-current], :active):hover { background: #fff6e2; }
+    }
+    .mobile-tabs a:is([aria-current="page"], :active) svg { fill: currentColor; }
+    .mobile-tabs a:is([aria-current="page"], :active) .icon-detail { stroke: #000236; }
+    .mobile-tabs a:active { transform: scale(.96); }
+    .mobile-tabs a:focus-visible { outline: 3px solid #062a81; outline-offset: 1px; }
+
+    @media (prefers-reduced-motion: reduce) {
+        .mobile-tabs a { transition: none; }
+    }
+}

@@ -23,6 +23,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Jockey+One&display=swap" />
     <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/fare-matrix.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/mobile-tabs.css" asp-append-version="true" />
 </head>
 <body class="landing-page">
     <div class="hero-section matrix-page">
@@ -101,5 +102,9 @@
             </div>
         </main>
     </div>
+    @if (!Model.IsAdminPreview)
+    {
+        <partial name="_MobileTabs" />
+    }
 </body>
 </html>
