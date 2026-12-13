@@ -1,25 +1,3 @@
-/* ---------- Colors, fonts, spacing ---------- */
-:root {
-    -webkit-tap-highlight-color: transparent;
-    --color-cream: #fff6e2;
-    --color-white: #ffffff;
-    --color-orange: #ed4700;
-    --color-accent-blue: #062a81;
-    --color-navy: #000236;
-    --color-footer: #000a21;
-    --color-grey-text: #444657;
-    --color-card-border: #dedee7;
-    --font-main: 'Inter', system-ui, sans-serif;
-    --font-logo: 'Jockey One', sans-serif;
-    --content-max-width: 1160px;
-    --section-space: clamp(2.5rem, 5vw, 4.5rem);
-    --landing-corner-radius: 20px;
-}
-
-*, *::before, *::after {
-    box-sizing: border-box;
-}
-
 body.landing-page {
     margin: 0;
     font-family: var(--font-main);
@@ -32,7 +10,7 @@ h1, h2, h3, p {
     margin: 0;
 }
 
-h2, h3, .step-number, .button, .header-actions {
+h2, h3, .step-number, .button {
     font-weight: 700;
 }
 
@@ -44,11 +22,6 @@ img {
 a {
     color: inherit;
     text-decoration: none;
-}
-
-:is(a, button):focus-visible {
-    outline: 3px solid var(--color-accent-blue);
-    outline-offset: 3px;
 }
 
 .skip-link {
@@ -75,121 +48,6 @@ a {
     margin-inline: auto;
 }
 
-/* ---------- Shared navigation surface ---------- */
-.site-header,
-.mobile-tabs {
-    width: min(90%, 1240px);
-    margin-inline: auto;
-    border: 1px solid #eadfce;
-    border-radius: var(--landing-corner-radius);
-    background-color: #fdf9f7;
-    box-shadow: 0 12px 30px #69402819;
-}
-
-/* ---------- Header: logo + sign in ---------- */
-.site-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    min-height: 76px;
-    margin-top: clamp(12px, 1.4vw, 22px);
-    padding: 8px clamp(16px, 1.5vw, 24px);
-    animation: fadeInDown 0.45s ease-out forwards;
-}
-
-.brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    height: 56px;
-    flex-shrink: 0;
-}
-
-.brand-logo-frame {
-    position: relative;
-    display: block;
-    width: 48px;
-    height: 56px;
-    flex-shrink: 0;
-    overflow: hidden;
-    filter: drop-shadow(0 2px 2px #00000022);
-}
-
-.brand-logo {
-    position: absolute;
-    width: 131.46%;
-    max-width: none;
-    height: 111.43%;
-    left: -20.22%;
-    top: -5.71%;
-}
-
-.brand-name {
-    font-family: var(--font-logo);
-    display: flex;
-    align-items: baseline;
-    line-height: 56px;
-    letter-spacing: -0.04em;
-}
-
-.brand-name-fare,
-.brand-name-lang {
-    display: inline-block;
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
-    color: transparent;
-}
-
-.brand-name-fare {
-    font-size: 42px;
-    background-image: linear-gradient(180deg, #932c00 24%, #ed4700 73%);
-}
-
-.brand-name-lang {
-    font-size: 44px;
-    background-image: linear-gradient(180deg, #06287b 13%, #062a81 66%, #6c87c9 90%);
-}
-
-.header-actions {
-    display: flex;
-    align-items: center;
-    gap: clamp(12px, 2.5vw, 36px);
-    font-size: 15px;
-}
-
-.mobile-tabs { display: none; }
-
-.header-section-link {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    color: var(--color-grey-text);
-    line-height: 1.2;
-    text-align: center;
-    text-underline-offset: 4px;
-}
-
-.header-section-link:hover { text-decoration: underline; }
-
-.sign-in-button,
-.mobile-tabs a:is([aria-current="page"], :active) {
-    color: var(--color-white);
-    background-color: var(--color-navy);
-}
-
-.sign-in-button {
-    border-radius: 999px;
-    min-height: 44px;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 0 18px;
-    white-space: nowrap;
-    transition: transform 0.18s ease, box-shadow 0.18s ease;
-}
-
 /* ---------- Hero (yellow part, fills the first screen) ---------- */
 @media (prefers-reduced-motion: no-preference) {
     html:has(.landing-home) { scroll-behavior: smooth; }
@@ -197,7 +55,7 @@ a {
 
 .hero-section {
     background-color: var(--color-cream);
-    background-image: linear-gradient(to bottom, #ffe8ae 0%, var(--color-cream) 52%, #fffaf0 100%);
+    background-image: var(--page-gradient);
     overflow-x: clip;
     min-height: 100vh;
     min-height: 100svh;
@@ -248,17 +106,6 @@ a {
     margin-top: clamp(1.25rem, 2.2vw, 2rem);
 }
 
-.mobile-tabs svg {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 2;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
 .button {
     display: inline-flex;
     align-items: center;
@@ -269,7 +116,7 @@ a {
     border-radius: 15px;
     background-color: var(--color-navy);
     color: var(--color-white);
-    font-size: 1rem;
+    font-size: var(--text-body);
     line-height: 1.2;
     transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
 }
@@ -346,7 +193,7 @@ a {
 .steps-section.is-visible .step:nth-of-type(3) { animation-delay: 0.3s; }
 
 @media (hover: hover) {
-    .button:hover, .sign-in-button:hover {
+    .button:hover {
         background-color: var(--color-accent-blue);
         transform: translateY(-2px);
         box-shadow: 0 6px 12px #00000020;
@@ -354,7 +201,7 @@ a {
     .hero-buttons .button + .button:hover { background-color: #ffffff95; }
 }
 
-.button:active, .sign-in-button:active { transform: translateY(1px); }
+.button:active { transform: translateY(1px); }
 
 .steps-layout {
     display: grid;
@@ -410,7 +257,7 @@ a {
     background-color: var(--color-footer);
     color: var(--color-white);
     padding-block: clamp(2rem, 4vw, 3.5rem);
-    font-size: .9375rem;
+    font-size: var(--text-label);
     line-height: 1.65;
 }
 
@@ -429,17 +276,6 @@ a {
 #references a:hover, .site-footer a:focus-visible { color: #ffda79; outline-color: #ffda79; }
 
 /* ---------- Animations ---------- */
-@keyframes fadeInDown {
-    0% {
-        opacity: 0;
-        transform: translateY(-20px);
-    }
-
-    100% {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
 
 @keyframes fadeInUp {
     0% {
@@ -464,8 +300,8 @@ a {
         transition: none !important;
     }
 
-    .site-header, .hero-title, .hero-subtitle, .hero-buttons,
-    .steps-section, .step {
+    .hero-title, .hero-subtitle, .hero-buttons,
+    .art-card, .art-jeepney, .art-coins, .steps-section, .step {
         opacity: 1 !important;
     }
 }
@@ -494,53 +330,16 @@ a {
 /* Phone layout */
 @media (max-width: 760px) {
     html:has(.landing-home) { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
-    .landing-home {
-        --tab-bottom: calc(12px + env(safe-area-inset-bottom));
-        --tab-height: 58px;
-        --tab-space: calc(var(--tab-height) + var(--tab-bottom));
-    }
-
-    .site-header { min-height: 64px; padding: 6px 10px; gap: 8px; }
-    .brand { height: 48px; gap: 2px; }
-    .brand-logo-frame { width: clamp(32px, 8vw, 42px); height: clamp(38px, 9.5vw, 50px); }
-    .brand-name { line-height: 48px; }
-    .brand-name-fare { font-size: clamp(24px, 6vw, 32px); }
-    .brand-name-lang { font-size: clamp(25px, 6.2vw, 34px); }
-    .landing-home .site-header { min-height: 58px; padding-inline: 14px; }
-    .landing-home .sign-in-button { display: none; }
-    .landing-home .header-section-link { font-size: .875rem; }
-
-    .mobile-tabs {
-        position: fixed;
-        z-index: 10;
-        inset-inline: 0;
-        bottom: var(--tab-bottom);
-        min-height: var(--tab-height);
-        width: min(94%, 440px);
-        display: grid;
+    .landing-home .mobile-tabs {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        padding: 6px clamp(6px, 2vw, 10px);
-        color: var(--color-grey-text);
+        column-gap: 0;
         box-shadow:
             0 -2px 16px 2px #69402830,
             0 4px 8px #69402833;
     }
 
-    .mobile-tabs a {
-        display: grid;
-        place-items: center;
-        min-height: 44px;
-        border-radius: 999px;
-        transition: background-color .2s ease, color .2s ease, transform .18s ease;
-    }
+    .landing-home .mobile-tabs a span { display: none; }
 
-    @media (hover: hover) {
-        .mobile-tabs a:not([aria-current], :active):hover { background: var(--color-cream); }
-    }
-    .mobile-tabs a:is([aria-current="page"], :active) svg { fill: currentColor; }
-    .mobile-tabs a:is([aria-current="page"], :active) .icon-detail { stroke: var(--color-navy); }
-    .mobile-tabs a:active { transform: scale(.96); }
-    .mobile-tabs a:focus-visible { outline-offset: 1px; }
     .landing-home .site-footer { padding-bottom: calc(var(--tab-space) + 24px); }
 
     .landing-home .hero-section {
@@ -573,7 +372,7 @@ a {
     .landing-home .hero-subtitle {
         max-width: 34ch;
         margin: 14px auto 0;
-        font-size: 1rem;
+        font-size: var(--text-body);
         line-height: 1.5;
         text-wrap: balance;
     }
@@ -589,17 +388,15 @@ a {
         padding: 10px clamp(10px, 3vw, 20px);
         gap: 6px;
         border-radius: 14px;
-        font-size: .875rem;
+        font-size: var(--text-label);
     }
 
     @media (max-width: 379px) {
         .landing-home .hero-buttons { gap: 8px; }
         .landing-home .hero-buttons .button { padding-inline: 9px; }
-        .landing-home .site-header { padding-inline: 10px; }
-        .landing-home .header-section-link { font-size: .8125rem; }
     }
 
-    .landing-home :is(.site-header, .hero-title, .hero-subtitle, .hero-buttons) {
+    .landing-home :is(.hero-title, .hero-subtitle, .hero-buttons) {
         opacity: 1;
         animation: none;
     }
@@ -612,7 +409,6 @@ a {
     }
 
     @media (max-height: 600px) {
-        .landing-home .site-header { margin-top: 6px; padding-block: 0; min-height: 48px; }
         .landing-home .hero { gap: 18px; padding-block: 8px 36px; }
         .landing-home .hero-title { font-size: clamp(1.625rem, 8.5vw, 2.125rem); }
         .landing-home .hero-subtitle { margin-top: 8px; }
@@ -791,13 +587,13 @@ a {
         padding-top: 1.5rem;
     }
     .ride-layout h2 { font-size: clamp(1.6rem, 7.1vw, 2rem); }
-    .ride-marker { font-size: .7rem; gap: .6rem; }
+    .ride-marker { font-size: var(--text-small); gap: .6rem; }
     .ride-marker::before { margin-inline: 0 -.6rem; }
     .ride-stat strong { font-size: min(21vw, 6.5rem); }
     .fare-comparison { margin-top: .75rem; padding-block: .75rem; }
-    .fare-comparison dt { font-size: .875rem; }
-    .ride-layout p { margin-top: .65rem; font-size: 1rem; line-height: 1.5; }
-    .ride-source { margin-top: .55rem; font-size: .875rem; }
+    .fare-comparison dt { font-size: var(--text-label); }
+    .ride-layout p { margin-top: .75rem; font-size: var(--text-body); line-height: 1.5; }
+    .ride-source { margin-top: .75rem; font-size: var(--text-label); }
     .ride-route { width: min(100%, 360px); margin-inline: auto; }
 }
 
