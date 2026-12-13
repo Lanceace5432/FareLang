@@ -2,6 +2,7 @@
 
 namespace FareLang.Controllers
 {
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     public class CalculatorController : Controller
     {
         public IActionResult Index()
