@@ -1,13 +1,15 @@
 using System.Net;
 using System.Security.Claims;
 using System.Text.RegularExpressions;
-using FareLang.Services;
+using FareLang.Data;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -18,6 +20,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
 {
     private readonly string _password = Guid.NewGuid().ToString();
     private const string Email = "approved@example.test";
+    private const string Editor = "/Admin/FareMatrix";
+    private readonly SqliteConnection _connection = new("Data Source=:memory:");
     private WebApplication _app = null!;
     private HttpClient _client = null!;
 
@@ -29,12 +33,16 @@ public sealed class AdminAccessTests : IAsyncLifetime
             EnvironmentName = "Testing"
         });
         builder.WebHost.UseTestServer();
-        var matrix = new FareMatrixVersion(
-            1, new DateOnly(2020, 1, 1), FareMatrixStatus.Published, "HTTP test", "Test rates",
-            new Dictionary<JeepneyType, FareRule> { [JeepneyType.Modern] = new(17m, 2.40m) });
+        // Quotes and draft edits use the same isolated database across HTTP requests.
+        await _connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<FareLangDbContext>().UseSqlite(_connection).Options;
+        await using var db = new FareLangDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+        await FareMatrixSeeder.SeedAsync(db);
+        (await db.FareMatrixVersions.SingleAsync()).EffectiveDate = new DateOnly(2020, 1, 1);
+        await db.SaveChangesAsync();
         builder.Host.ConfigureContainer<IServiceCollection>((_, services) =>
-            services.Replace(ServiceDescriptor.Singleton<IFareMatrixRepository>(
-                new InMemoryFareMatrixRepository([matrix]))));
+            services.Replace(ServiceDescriptor.Singleton(options)));
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=unused",
@@ -55,6 +63,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
     {
         _client.Dispose();
         await _app.DisposeAsync();
+        await _connection.DisposeAsync();
     }
 
     private static string Cookie(HttpResponseMessage response, string prefix) =>
@@ -142,15 +151,21 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("<summary>Traditional Jeepney</summary>", matrix);
     }
 
-    [Fact]
-    public async Task AdminMatricesRequireSignInAndDevelopment()
+    [Theory]
+    [InlineData("Traditional")]
+    [InlineData("EJeep")]
+    [InlineData("Edit")]
+    [InlineData("Updated")]
+    public async Task VehicleEditorPagesRequireSignInAndDevelopment(string route)
     {
-        const string path = "/Admin/FareMatrix";
+        var path = $"{Editor}/{route}";
         Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(path)).StatusCode);
         using var login = await Login(Email, _password);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
         Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(path)).StatusCode);
-        Assert.DoesNotContain("href=\"/Admin/FareMatrix", await _client.GetStringAsync("/Admin"));
+        var account = await _client.GetStringAsync("/Admin");
+        Assert.Contains($"href=\"{Editor}\"", account);
+        Assert.DoesNotContain($"href=\"{Editor}/Traditional\"", account);
     }
 
     [Fact]
@@ -160,9 +175,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
         using var login = await Login(Email, _password);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
         var account = await _client.GetStringAsync("/Admin");
-        var link = Regex.Match(account, @"href=""(/Admin/FareMatrix(?:/Traditional)?)""");
-        Assert.True(link.Success, "Missing admin fare matrix link");
-        Assert.Contains("<summary>Traditional Jeepney</summary>", await _client.GetStringAsync(link.Groups[1].Value));
+        Assert.Contains($"href=\"{Editor}\"", account);
+        Assert.Contains($"href=\"{Editor}/Traditional\"", account);
         foreach (var route in new[] { "Traditional", "EJeep" })
         {
             var html = await _client.GetStringAsync($"/Admin/FareMatrix/{route}");
@@ -258,7 +272,11 @@ public sealed class AdminAccessTests : IAsyncLifetime
     {
         using var response = await _client.GetAsync("/Calculator");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("id=\"locationInput\"", await response.Content.ReadAsStringAsync());
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("id=\"locationInput\"", html);
+        Assert.Contains("id=\"destinationInput\"", html);
+        Assert.Contains("id=\"fareAmount\"", html);
+        Assert.Contains("id=\"passengerDiscounted\"", html);
     }
 
     [Theory]
@@ -278,10 +296,19 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/FareQuote")]
-    [InlineData("/Calculator")]
-    public async Task AnonymousFareSubmissionRequiresAntiforgeryButNoLogin(string formPage)
+    [InlineData("/FareQuote", false)]
+    [InlineData("/FareQuote", true)]
+    [InlineData("/Calculator", false)]
+    [InlineData("/Calculator", true)]
+    public async Task AnonymousFareSubmissionRequiresAntiforgeryAndUsesPublishedRates(string formPage, bool hasDraft)
     {
+        if (hasDraft)
+        {
+            var draft = await OpenDraftForm();
+            using var saved = await _client.PostAsync(Editor + "/Save", new FormUrlEncodedContent(draft));
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        }
+
         var token = await GetFormToken(formPage);
         var form = new Dictionary<string, string>
         {
@@ -298,7 +325,115 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         var html = await result.Content.ReadAsStringAsync();
         Assert.Contains("Fare breakdown", html);
+        Assert.Contains("Matrix version 1", html);
         Assert.Contains("₱" + 19.25m.ToString("0.00"), html);
+    }
+
+    private async Task<Dictionary<string, string>> OpenDraftForm()
+    {
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        using var editor = await _client.GetAsync(Editor);
+        Assert.Equal(HttpStatusCode.OK, editor.StatusCode);
+        return new()
+        {
+            ["__RequestVerificationToken"] = await Token(editor),
+            ["TraditionalBaseFare"] = "16",
+            ["TraditionalRatePerKm"] = "2",
+            ["ModernBaseFare"] = "20",
+            ["ModernRatePerKm"] = "3",
+            ["EffectiveDate"] = "2021-01-01",
+            ["Source"] = "Test fare guide",
+            ["ChangeNote"] = "Proposed increase"
+        };
+    }
+
+    [Fact]
+    public async Task DraftRoutesRequireAdminAndEveryPostRequiresAntiforgery()
+    {
+        string[] actions = ["Preview", "Save", "Discard"];
+        Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor)).StatusCode);
+        foreach (var action in actions)
+            Assert.Equal(HttpStatusCode.Redirect, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
+
+        using var session = await _client.PostAsync("/test/commuter", null);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(session, "FareLang.Admin="));
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(Editor)).StatusCode);
+        foreach (var action in actions)
+            Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
+
+        var form = await OpenDraftForm();
+        form.Remove("__RequestVerificationToken");
+        form["Revision"] = Guid.NewGuid().ToString();
+        foreach (var action in actions)
+        {
+            using var response = await _client.PostAsync($"{Editor}/{action}", new FormUrlEncodedContent(form));
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("Preview")]
+    [InlineData("Save")]
+    public async Task DraftRequiresNumericRatesFromTheForm(string action)
+    {
+        var form = await OpenDraftForm();
+        foreach (var value in new string?[] { null, "twenty" })
+        {
+            if (value == null)
+                form.Remove("ModernBaseFare");
+            else
+                form["ModernBaseFare"] = value;
+            using var response = await _client.PostAsync(
+                $"{Editor}/{action}?ModernBaseFare=20", new FormUrlEncodedContent(form));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("field-validation-error", await response.Content.ReadAsStringAsync());
+        }
+        Assert.DoesNotContain("Test fare guide", await _client.GetStringAsync(Editor));
+    }
+
+    [Fact]
+    public async Task AdministratorCanPreviewSaveEditAndDiscardButCannotOverwriteANewerDraft()
+    {
+        var form = await OpenDraftForm();
+        form["CreatedBy"] = "forged@example.test";
+        form["Status"] = "Published";
+        Task<HttpResponseMessage> Post(string action) =>
+            _client.PostAsync($"{Editor}/{action}", new FormUrlEncodedContent(form));
+
+        using var preview = await Post("Preview");
+        Assert.Equal(HttpStatusCode.OK, preview.StatusCode);
+        var comparison = WebUtility.HtmlDecode(await preview.Content.ReadAsStringAsync());
+        Assert.Contains("₱" + 19.25m.ToString("N2"), comparison);
+        Assert.Contains("₱" + 23.25m.ToString("N2"), comparison);
+        Assert.DoesNotContain("Test fare guide", await _client.GetStringAsync(Editor));
+
+        using var saved = await Post("Save");
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        var editor = await _client.GetStringAsync(Editor);
+        Assert.Contains(Email, editor);
+        Assert.DoesNotContain("forged@example.test", editor);
+        Assert.Contains("Test fare guide", editor);
+        form["Revision"] = Revision(editor);
+        form["ChangeNote"] = "Revised proposal";
+        using var edited = await Post("Save");
+        Assert.Equal(HttpStatusCode.Redirect, edited.StatusCode);
+        form["ChangeNote"] = "Stale proposal";
+        using var stale = await Post("Save");
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        using var staleDiscard = await Post("Discard");
+        Assert.Equal(HttpStatusCode.Conflict, staleDiscard.StatusCode);
+        Assert.Contains("Reload the latest draft", await staleDiscard.Content.ReadAsStringAsync());
+        editor = await _client.GetStringAsync(Editor);
+        Assert.Contains("Revised proposal", editor);
+
+        form["Revision"] = Revision(editor);
+        using var discarded = await Post("Discard");
+        Assert.Equal(HttpStatusCode.Redirect, discarded.StatusCode);
+        Assert.DoesNotContain("Test fare guide", await _client.GetStringAsync(Editor));
+
+        static string Revision(string html) =>
+            Guid.Parse(Regex.Match(html, "name=\"Revision\"[^>]*value=\"([^\"]+)\"").Groups[1].Value).ToString();
     }
 
     [Fact]
@@ -308,6 +443,24 @@ public sealed class AdminAccessTests : IAsyncLifetime
         var response = await _client.GetAsync("/Admin");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/Admin/Account/Login", response.Headers.Location!.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task LandingPageExposesNamedMobileLinksToPublicToolsAndAdminLogin()
+    {
+        var html = await _client.GetStringAsync("/");
+        var nav = Regex.Match(html, @"<nav class=""mobile-tabs""[^>]*>(.*?)</nav>", RegexOptions.Singleline);
+        Assert.True(nav.Success);
+        var links = Regex.Matches(nav.Groups[1].Value, @"<a\s[^>]+>");
+        Assert.Equal(4, links.Count);
+        foreach (var (label, href) in new[] {
+            ("Home", "#home"), ("Calculate fare", "/Calculator"),
+            ("LTFRB matrix", "/FareMatrix"), ("Admin login", "/Admin/Account/Login")
+        })
+        {
+            Assert.Contains(links, link => link.Value.Contains($@"aria-label=""{label}""")
+                && link.Value.Contains($@"href=""{href}"""));
+        }
     }
 
     [Fact]

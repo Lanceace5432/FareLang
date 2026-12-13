@@ -50,14 +50,6 @@ a {
 
 /* ---------- Hero (yellow part, fills the first screen) ---------- */
 @media (prefers-reduced-motion: no-preference) {
-    .landing-home .mobile-tabs {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        box-shadow:
-            0 -2px 16px 2px #69402830,
-            0 4px 8px #69402833;
-    }
-    .landing-home .mobile-tabs a { padding: 0; }
-
     html:has(.landing-home) { scroll-behavior: smooth; }
 }
 

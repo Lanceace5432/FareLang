@@ -10,6 +10,7 @@
     {
         <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Traditional">Edit fare matrices</a></p>
     }
+    <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Index">Manage fare matrix draft</a></p>
     <form method="post" action="@Url.Content("~/Admin/Account/Logout")">
         @Html.AntiForgeryToken()
         <button class="login-submit" type="submit">Sign out</button>
