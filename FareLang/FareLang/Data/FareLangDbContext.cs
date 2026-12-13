@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.EntityFrameworkCore;
 
 namespace FareLang.Data
@@ -20,6 +20,8 @@ namespace FareLang.Data
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
+            modelBuilder.HasDefaultSchema("farelang");
+
             modelBuilder.Entity<FareMatrixVersionEntity>()
                 .HasIndex(v => v.VersionNumber)
                 .IsUnique();

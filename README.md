@@ -23,6 +23,8 @@ FareLang is an academic web application concept that helps commuters in the **Na
 - [Cross-cutting concerns](#cross-cutting-concerns)
 - [Technology plan](#technology-plan)
 - [Getting started](#getting-started)
+  - [Connect to the existing FareLang database](#connect-to-supabase)
+  - [Inspect the transit tables](#inspect-the-transit-tables)
 - [Configuration](#configuration)
 - [Fare calculation notes](#fare-calculation-notes)
 - [Testing plan](#testing-plan)
@@ -34,6 +36,8 @@ FareLang is an academic web application concept that helps commuters in the **Na
 ---
 
 ## What FareLang does
+
+The list below describes the MVP scope. Today, the working fare form at `/FareQuote` accepts a jeepney type and a distance in kilometers. Connecting the map to the existing Supabase transit tables and applying passenger discounts are planned steps.
 
 - **Interactive NCR map** — commuters select trip locations manually or use browser geolocation to set their origin.
 - **Jeepney route matching** — selected locations are matched against the project's supplied NCR jeepney routes, stops, and distance data.
@@ -78,7 +82,7 @@ flowchart TD
     subgraph INFRA[Infrastructure Layer - FareLang.Infrastructure]
         ROUTEDATA[NCR Route Data Provider]
         MATRIXREPO[Fare Matrix Repository]
-        STORE[(Ticket and Fare Matrix Database)]
+        STORE[(Supabase PostgreSQL)]
         EMAIL[Email Sender]
     end
     RECIPIENT[Configured Email Recipient]
@@ -98,6 +102,7 @@ flowchart TD
     CTRL --> REPORT
     ADMINCTRL --> MATRIX
     ROUTE --> ROUTEDATA
+    ROUTEDATA --> STORE
     ROUTE --> MODEL
     FARE --> MATRIXREPO
     FARE --> MODEL
@@ -230,15 +235,12 @@ FareLang/
 │   │       └── EmailStatus.cs               # Sent, Failed
 │   │
 │   └── FareLang.Infrastructure/
-│       ├── Data/
-│       │   ├── Routes/ncr-jeepney-routes.json        # Team-supplied route, stop, distance data
-│       │   └── FareRules/fare-matrix.seed.json       # Initial fare matrix, used once to create version 1
-│       ├── RouteData/JsonRouteDataProvider.cs
+│       ├── RouteData/PostgresRouteDataProvider.cs    # Planned reader for existing public transit tables
 │       ├── Identity/                                 # Administrator accounts, if ASP.NET Core Identity is chosen
 │       ├── Persistence/
-│       │   ├── FareLangDbContext.cs                  # If a relational provider is chosen
+│       │   ├── FareLangDbContext.cs                  # EF Core context for Supabase PostgreSQL
 │       │   ├── FareMatrixRepository.cs
-│       │   ├── FareMatrixSeeder.cs                   # Creates version 1 from the seed file on first run
+│       │   ├── FareMatrixSeeder.cs                   # Creates the first matrix when the versions table is empty
 │       │   └── TicketRepository.cs
 │       └── Email/
 │           ├── EmailOptions.cs
@@ -279,10 +281,10 @@ FareLang/
 | `FareCalculationService` | Application | Loads the fare matrix version in effect, applies the base fare to the first 4 km, the succeeding-kilometer rate to the rest, then the 20% discount when eligible. Records the version used. | `IFareMatrixRepository` |
 | `FareMatrixService` | Application | Validates and saves drafts, builds the draft-vs-in-effect preview, publishes drafts as new immutable versions, and restores earlier versions as new drafts. | `IFareMatrixRepository` |
 | `ReportTicketService` | Application | Validates a report, generates a unique reference, saves the ticket, attempts the email, records `Sent` or `Failed`, and runs retries. | `ITicketRepository`, `IEmailSender` |
-| `JsonRouteDataProvider` | Infrastructure | Reads the supplied NCR route, stop, and distance dataset. | Data files |
-| `FareMatrixRepository` | Infrastructure | Stores fare matrix versions, returns the version in effect, and ensures a published version is never changed. | Database provider (TBD) |
-| `FareMatrixSeeder` | Infrastructure | Creates version 1 from `fare-matrix.seed.json` when no versions exist yet. | Seed file, `IFareMatrixRepository` |
-| `TicketRepository` | Infrastructure | Persists report tickets and their email status. | Database provider (TBD) |
+| `PostgresRouteDataProvider` (planned) | Infrastructure | Reads routes, trips, stops and stop order to find a ride between two stops. | Existing Supabase transit tables in `public` |
+| `FareMatrixRepository` | Infrastructure | Stores fare matrix versions, returns the version in effect, and ensures a published version is never changed. | Supabase PostgreSQL via EF Core |
+| `FareMatrixSeeder` | Infrastructure | Creates version 1 when no versions exist yet. | `FareLangDbContext` |
+| `TicketRepository` | Infrastructure | Persists report tickets and their email status. | Supabase PostgreSQL via EF Core |
 | `SmtpEmailSender` | Infrastructure | Sends the report to the server-configured recipient. | `EmailOptions` |
 
 Interfaces are defined in `FareLang.Application/Interfaces` so that each infrastructure piece can be swapped (for example, JSON data for a database, or SMTP for a transactional email provider) without changing business logic.
@@ -432,7 +434,7 @@ Publishing is a single administrator action with a confirmation step. A two-pers
 
 ## Main application flows
 
-### 1. Calculate a jeepney fare
+### 1. Calculate a jeepney fare from map selections (planned)
 
 ```mermaid
 sequenceDiagram
@@ -440,7 +442,7 @@ sequenceDiagram
     participant Browser
     participant MVC as Calculator Controller
     participant Route as Route Service
-    participant Data as NCR Route Dataset
+    participant Data as Supabase public transit tables
     participant Fare as Fare Service
     participant Matrix as Fare Matrix Repository
 
@@ -551,7 +553,7 @@ From the effective date onward, every new calculation and the public fare matrix
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Draft: Create from version in effect, restored version, or seed file
+    [*] --> Draft: Create from version in effect, restored version, or initial fare rules
     Draft --> Draft: Edit and save
     Draft --> [*]: Discard draft
     Draft --> Published: Administrator confirms publish
@@ -595,83 +597,84 @@ stateDiagram-v2
 | Architecture | MVC with separated application, domain, and infrastructure layers |
 | Map | Browser-based interactive map; provider/library to be finalized |
 | Location | Browser Geolocation API with manual map selection as fallback |
-| Route data | Team-supplied NCR jeepney route, stop, and distance dataset |
-| Ticket and fare matrix storage | Repository abstraction over a database; provider to be finalized. A database is needed because fare matrix versions must be editable at runtime. |
+| Route data | Existing Supabase tables in `public`. The route reader and distance mapping are planned. |
+| Ticket and fare matrix storage | Supabase PostgreSQL through EF Core and Npgsql. Fare matrix storage is implemented. Ticket storage is planned. |
 | Administrator access | ASP.NET Core cookie authentication with a role-based authorization policy *(proposed)*; ASP.NET Core Identity is an option for account storage |
 | Email | SMTP or transactional email provider; credentials stored outside source control |
 
-The FSD does not specify the final map provider, database, deployment host, email provider, or administrator authentication approach. The team should document these choices before implementation.
+The FSD does not specify the final map provider, deployment host, email provider, or administrator authentication approach. The team should document these choices before implementation.
 
 ---
 
 ## Getting started
 
-### Prerequisites
+### Connect to Supabase
 
-- Git
-- .NET SDK compatible with the solution's target framework
-- A code editor such as Visual Studio or Visual Studio Code
-- The project's NCR jeepney route dataset
-- Local configuration for the selected persistence and email providers
-- An initial administrator account for fare matrix management (see [Configuration](#configuration))
+Open the existing **FareLang** project in Supabase. In **Table Editor**, select the `public` schema and confirm that it contains `routes`, `trips`, `stop_times` and `stops`. The team already has these tables. FareLang uses a second schema named `farelang` in the same database for versioned prices.
 
-### Create the solution scaffold
+Install the .NET 10 SDK and run the commands below in PowerShell from the repository root. Check the selected Supabase branch before starting the app. The dashboard labels `main` as **Production**, and app startup applies pending fare migrations to whichever database you configure.
 
-If the repository does not yet contain the projects, a typical setup looks like this (adjust the target framework to your SDK):
+1. Open **Connect** in the Supabase project. Choose the direct connection on a network with IPv6, or the **Session pooler** on IPv4. Copy the host, port, database and username from the same option. The session pooler username includes the project reference. [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres)
+2. In **Database Settings → SSL Configuration**, download the database root certificate. Save the connection in .NET User Secrets on each developer’s machine. Use the database password, the full username from **Connect**, and the absolute path to the certificate. The app reads this setting on the server.
 
-```bash
-dotnet new sln -n FareLang
+   ```powershell
+   dotnet user-secrets set "ConnectionStrings:FareLangDb" 'Host=<host>;Port=5432;Database=postgres;Username=<username>;Password="<database-password>";SSL Mode=VerifyFull;Root Certificate=<absolute-path-to-ca.crt>' --project FareLang/FareLang
+   ```
 
-dotnet new mvc       -o src/FareLang.Web            -n FareLang.Web
-dotnet new classlib  -o src/FareLang.Application    -n FareLang.Application
-dotnet new classlib  -o src/FareLang.Domain         -n FareLang.Domain
-dotnet new classlib  -o src/FareLang.Infrastructure -n FareLang.Infrastructure
-dotnet new xunit     -o tests/FareLang.Tests        -n FareLang.Tests
+3. Restore the solution, run its tests and start the MVC server.
 
-dotnet sln add src/FareLang.Web src/FareLang.Application src/FareLang.Domain src/FareLang.Infrastructure tests/FareLang.Tests
+   ```powershell
+   dotnet restore FareLang/FareLang.slnx
+   dotnet test FareLang/FareLang.slnx
+   dotnet run --project FareLang/FareLang --launch-profile http
+   ```
 
-# Project references follow the dependency rule
-dotnet add src/FareLang.Application    reference src/FareLang.Domain
-dotnet add src/FareLang.Infrastructure reference src/FareLang.Application src/FareLang.Domain
-dotnet add src/FareLang.Web            reference src/FareLang.Application src/FareLang.Infrastructure
-dotnet add tests/FareLang.Tests        reference src/FareLang.Application src/FareLang.Domain src/FareLang.Web
+4. Open the [local fare quote form](http://localhost:5020/FareQuote). Startup creates the fare tables under `farelang` and seeds version 1 when the versions table is empty. In Table Editor, switch the schema selector from `public` to `farelang` to see the fare tables. In **SQL Editor**, run the following query to verify the prices. A newly seeded matrix has two rules.
+
+   ```sql
+   SELECT v."VersionNumber", v."EffectiveDate", r."JeepneyType", r."BaseFare", r."RatePerKm"
+   FROM farelang."FareMatrixVersions" AS v
+   JOIN farelang."FareRules" AS r ON r."FareMatrixVersionEntityId" = v."Id"
+   ORDER BY v."VersionNumber", r."JeepneyType";
+   ```
+
+### Inspect the transit tables
+
+**BE-01 verification (commit `61217d5`).** A read-only check of the configured Supabase database found migration `20261213025100_InitialPostgresFareMatrix`, both fare tables, their primary keys and both expected unique-index names. The stored version 1 rates matched the local SQLite matrix, including both jeepney types. All four public transit tables were present.
+
+On a fresh, disposable PostgreSQL database, two consecutive app startups each left one migration record, one matrix and two rules. Submitting the Modern 6 km form after each startup returned **₱21.75** from version 1. All four public test tables retained their sample rows. The solution test run passed **24 of 24** tests. The hosted check establishes the current schema and fare data. Historical transit row counts would require a pre-migration baseline.
+
+Run this read-only query in the same project's **SQL Editor** before implementing route matching. The Table Editor shows the four table names. The query gives the actual column names and types the route reader will need.
+
+```sql
+SELECT table_name, column_name, data_type
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name IN ('routes', 'trips', 'stop_times', 'stops')
+ORDER BY table_name, ordinal_position;
 ```
 
-### Run locally
+| Existing table | What to verify for route matching |
+|---|---|
+| `public.routes` | Route identifier and display name for the jeepney service. |
+| `public.trips` | Trip identifier and its link to a route. Trips on one route can follow different directions. |
+| `public.stop_times` | Links from a trip to its stops, their order, and any cumulative distance along the trip. Confirm distance units from the dataset. |
+| `public.stops` | Stop identifier, name, and coordinates for matching a map selection to a boarding or alighting stop. |
 
-```bash
-# Restore dependencies
-dotnet restore
+### Delivering the project with Supabase
 
-# Build the solution
-dotnet build
-
-# Run the MVC web application
-dotnet run --project src/FareLang.Web
-```
-
-Run automated tests with:
-
-```bash
-dotnet test
-```
-
-> The application cannot calculate project-specific route fares until the route dataset has been added and an initial fare matrix version exists, either seeded from `fare-matrix.seed.json` or published through the admin screens.
+- **Fare quotes (implemented).** The MVC server reads versioned fares through EF Core and Npgsql. Keep the database credentials on the server and leave the `farelang` schema outside the Supabase Data API’s exposed schemas.
+- **Fare matrix administration (planned).** Add authorization and audit fields before enabling edits. Publish each version and its rules in one transaction. Verify that a trip on an earlier date still uses its original rates.
+- **Reporting (planned).** Add ticket and email-status tables to the private schema through EF Core migrations. Save each ticket before attempting delivery, then record the outcome for retries.
+- **Deployment.** Use a separate Supabase project for production. Set `ConnectionStrings__FareLangDb` in the web host’s secrets and make the CA certificate available at its configured path. The startup role needs permission to create the schema and manage its tables. Test each migration in development before deployment.
+- **Existing SQLite data.** The PostgreSQL migration starts a fresh schema. If a local database contains custom matrices, back it up, import the versions and their associated rules, and reconcile version numbers, row counts and a known quote before switching users over.
+- **Verification.** Repository tests use isolated in-memory SQLite databases. For database changes, also start the app twice against development PostgreSQL and confirm that the query above returns one copy of each seeded rule.
 
 ---
 
 ## Configuration
 
-Keep credentials and environment-specific settings out of committed source files. Use .NET User Secrets during local development, and environment variables or a secret manager in deployment.
-
-```bash
-dotnet user-secrets init --project src/FareLang.Web
-dotnet user-secrets set "Email:Host" "<smtp-host>" --project src/FareLang.Web
-dotnet user-secrets set "Email:Username" "<username>" --project src/FareLang.Web
-dotnet user-secrets set "Email:Password" "<password>" --project src/FareLang.Web
-dotnet user-secrets set "Admin:SeedEmail" "<admin-email>" --project src/FareLang.Web
-dotnet user-secrets set "Admin:SeedPassword" "<initial-password>" --project src/FareLang.Web
-```
+Local development reads the database connection from .NET User Secrets. The email, administrator and rate-limit settings below describe planned features.
 
 ### Email settings
 
@@ -705,38 +708,27 @@ Final setting names depend on the authentication approach the team chooses.
 }
 ```
 
-### Initial fare matrix (seed data)
+### Initial fare matrix
 
-`fare-matrix.seed.json` is read once, on first run with no fare matrix versions, to create **version 1**. After that it is ignored, and all changes go through the admin screens. Rates are deliberately left empty here. Fill them in only after confirming the official values, their source, and their effective date. The seeder should refuse to create version 1 while required values are still `null`.
-
-```json
-{
-  "FareMatrixSeed": {
-    "Source": null,
-    "EffectiveDate": null,
-    "BaseDistanceKm": 4,
-    "DiscountRate": 0.20,
-    "Traditional": { "BaseFare": null, "PerSucceedingKm": null },
-    "Modern":      { "BaseFare": null, "PerSucceedingKm": null },
-    "PartialKilometerTreatment": null,
-    "Rounding": null
-  }
-}
-```
-
-The 4 km base distance and 20% discount come from the FSD. Everything marked `null` must be confirmed against the fare matrix adopted by the project.
+`FareLang/FareLang/Data/FareMatrixSeeder.cs` creates version 1 with Traditional and Modern rules effective September 28, 2026. Treat these as prototype values until the team confirms the official source and rates.
 
 ---
 
 ## Fare calculation notes
 
-FareLang's calculation workflow follows the FSD:
+### How the current quote is calculated
 
-1. Apply the selected jeepney type's base fare to the initial **4 km**.
-2. Apply the approved succeeding-kilometer rate to the remaining route distance.
-3. Apply a **20% discount** to the computed fare when Student, Senior Citizen, or PWD eligibility is selected.
+1. On `/FareQuote`, select Traditional or Modern and enter a distance from **1 to 50 km**. Fractional kilometers are supported.
+2. The server uses today's Philippine date to select the latest published row in `farelang."FareMatrixVersions"` whose effective date has arrived. If two versions share that date, the higher version number wins. It reads the selected jeepney type's base fare and rate per km from the matching row in `farelang."FareRules"`.
+3. The first **4 km** cost the base fare. For the remaining distance, the service computes `base fare + max(0, distance in km − 4) × rate per km`. It rounds the total to the nearest **₱0.25**, with midpoint ties rounded up. The page shows the regular fare, matrix version and effective date.
 
-The base fare and succeeding-kilometer rate come from the **fare matrix version in effect** at the time of calculation, and the result records which version was used. The actual peso rates, treatment of partial kilometers, and rounding method must be confirmed using the fare matrix adopted by the project. They are intentionally not hard-coded in this README. Keep verified rates in the fare matrix data rather than scattering constants across controllers and views.
+**Worked example.** With prototype matrix version 1 in effect, a 6 km Modern ride costs ₱17.00 for the first 4 km plus 2 × ₱2.40. The subtotal is ₱21.80, so the displayed regular fare is **₱21.75**. The planned Student, Senior Citizen and PWD discount is 20%. The current quote form calculates the regular fare only.
+
+### How map selections will produce the distance
+
+The planned route reader will match each selected location to a stop in `public.stops`, then find a trip in `public.stop_times` that serves both stops with boarding before alighting. It will use `public.trips` to identify the route in `public.routes`. Validate those joins against the actual identifiers from the schema inspection above.
+
+If the dataset supplies cumulative distances, subtract the boarding value from the alighting value **on the same trip** and convert the result to kilometers. For example, cumulative readings of 2 km and 8 km give a 6 km ride. If the trip has no usable distance, the team needs verified along-route segment lengths before quoting that journey. Stop order and timestamps alone cannot establish kilometers. Once the distance is available, pass it and the selected jeepney type to the existing fare service.
 
 ---
 
@@ -787,7 +779,7 @@ The base fare and succeeding-kilometer rate come from the **fare matrix version 
 ### Decisions to document before implementation
 
 - [ ] Map library and tile provider
-- [ ] Database provider for ticket and fare matrix storage
+- [x] Select Supabase PostgreSQL for fare matrices and future tickets
 - [ ] Email provider (SMTP or transactional)
 - [ ] Deployment host
 - [ ] Route dataset format and route-matching rules
@@ -799,10 +791,10 @@ The base fare and succeeding-kilometer rate come from the **fare matrix version 
 ### Checklist
 
 - [ ] Confirm the official fare values, their source, and effective date.
-- [ ] Define and validate the NCR route dataset format and route-matching rules.
+- [ ] Verify the transit table keys, stop order, distance coverage and units against a known trip in Supabase.
 - [ ] Select the map library and tile provider.
 - [ ] Implement MVC pages and calculator request handling.
-- [ ] Implement route matching and fare calculation services.
+- [ ] Connect the route reader to the map and pass matched trip distances to the existing fare calculation service.
 - [ ] Implement fare matrix versioning, draft, preview, publish, and restore.
 - [ ] Build the Admin area screens (sign-in, history, edit draft, preview and publish).
 - [ ] Add authentication, the administrator role, and the authorization policy for the Admin area.

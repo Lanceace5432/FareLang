@@ -1,4 +1,4 @@
-﻿
+
 using FareLang.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +12,22 @@ namespace FareLang.Data
             if (await db.FareMatrixVersions.AnyAsync())
                 return;
 
-            var version = new FareMatrixVersionEntity
+            db.FareMatrixVersions.Add(CreateInitialVersion());
+            await db.SaveChangesAsync();
+        }
+
+        public static void Seed(FareLangDbContext db)
+        {
+            if (db.FareMatrixVersions.Any())
+                return;
+
+            db.FareMatrixVersions.Add(CreateInitialVersion());
+            db.SaveChanges();
+        }
+
+        private static FareMatrixVersionEntity CreateInitialVersion()
+        {
+            return new FareMatrixVersionEntity
             {
                 VersionNumber = 1,
                 EffectiveDate = new DateOnly(2026, 9, 28),
@@ -37,9 +52,6 @@ namespace FareLang.Data
                     }
                 }
             };
-
-            db.FareMatrixVersions.Add(version);
-            await db.SaveChangesAsync();
         }
     }
 }

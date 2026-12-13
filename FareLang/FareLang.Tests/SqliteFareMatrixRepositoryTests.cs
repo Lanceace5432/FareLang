@@ -1,4 +1,4 @@
-﻿
+
 using FareLang.Data;
 using FareLang.Services;
 using Microsoft.Data.Sqlite;
@@ -27,7 +27,7 @@ namespace FareLang.Tests
             await db.Database.EnsureCreatedAsync();
             await FareMatrixSeeder.SeedAsync(db);
 
-            var repository = new SqliteFareMatrixRepository(db);
+            var repository = new FareMatrixRepository(db);
             var service = new FareCalculationService(repository);
 
             var result = service.CalculateFareQuote(
@@ -85,7 +85,7 @@ namespace FareLang.Tests
             db.FareMatrixVersions.Add(updatedVersion);
             await db.SaveChangesAsync();
 
-            var repository = new SqliteFareMatrixRepository(db);
+            var repository = new FareMatrixRepository(db);
             var service = new FareCalculationService(repository);
 
             var oldResult = service.CalculateFareQuote(
@@ -124,7 +124,7 @@ namespace FareLang.Tests
             await db.Database.EnsureCreatedAsync();
             await FareMatrixSeeder.SeedAsync(db);
 
-            var repository = new SqliteFareMatrixRepository(db);
+            var repository = new FareMatrixRepository(db);
             var service = new FareCalculationService(repository);
 
             var result = service.CalculateFareQuote(
