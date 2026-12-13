@@ -1,27 +1,32 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #nullable disable
 
 namespace FareLang.Migrations
 {
     /// <inheritdoc />
-    public partial class InitialFareMatrix : Migration
+    public partial class InitialPostgresFareMatrix : Migration
     {
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.EnsureSchema(
+                name: "farelang");
+
             migrationBuilder.CreateTable(
                 name: "FareMatrixVersions",
+                schema: "farelang",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    VersionNumber = table.Column<int>(type: "INTEGER", nullable: false),
-                    EffectiveDate = table.Column<DateOnly>(type: "TEXT", nullable: false),
-                    Status = table.Column<int>(type: "INTEGER", nullable: false),
-                    Source = table.Column<string>(type: "TEXT", nullable: false),
-                    ChangeNote = table.Column<string>(type: "TEXT", nullable: false)
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    VersionNumber = table.Column<int>(type: "integer", nullable: false),
+                    EffectiveDate = table.Column<DateOnly>(type: "date", nullable: false),
+                    Status = table.Column<int>(type: "integer", nullable: false),
+                    Source = table.Column<string>(type: "text", nullable: false),
+                    ChangeNote = table.Column<string>(type: "text", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -30,14 +35,15 @@ namespace FareLang.Migrations
 
             migrationBuilder.CreateTable(
                 name: "FareRules",
+                schema: "farelang",
                 columns: table => new
                 {
-                    Id = table.Column<int>(type: "INTEGER", nullable: false)
-                        .Annotation("Sqlite:Autoincrement", true),
-                    FareMatrixVersionEntityId = table.Column<int>(type: "INTEGER", nullable: false),
-                    JeepneyType = table.Column<int>(type: "INTEGER", nullable: false),
-                    BaseFare = table.Column<decimal>(type: "TEXT", nullable: false),
-                    RatePerKm = table.Column<decimal>(type: "TEXT", nullable: false)
+                    Id = table.Column<int>(type: "integer", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    FareMatrixVersionEntityId = table.Column<int>(type: "integer", nullable: false),
+                    JeepneyType = table.Column<int>(type: "integer", nullable: false),
+                    BaseFare = table.Column<decimal>(type: "numeric", nullable: false),
+                    RatePerKm = table.Column<decimal>(type: "numeric", nullable: false)
                 },
                 constraints: table =>
                 {
@@ -45,6 +51,7 @@ namespace FareLang.Migrations
                     table.ForeignKey(
                         name: "FK_FareRules_FareMatrixVersions_FareMatrixVersionEntityId",
                         column: x => x.FareMatrixVersionEntityId,
+                        principalSchema: "farelang",
                         principalTable: "FareMatrixVersions",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
@@ -52,12 +59,14 @@ namespace FareLang.Migrations
 
             migrationBuilder.CreateIndex(
                 name: "IX_FareMatrixVersions_VersionNumber",
+                schema: "farelang",
                 table: "FareMatrixVersions",
                 column: "VersionNumber",
                 unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_FareRules_FareMatrixVersionEntityId_JeepneyType",
+                schema: "farelang",
                 table: "FareRules",
                 columns: new[] { "FareMatrixVersionEntityId", "JeepneyType" },
                 unique: true);
@@ -67,10 +76,12 @@ namespace FareLang.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "FareRules");
+                name: "FareRules",
+                schema: "farelang");
 
             migrationBuilder.DropTable(
-                name: "FareMatrixVersions");
+                name: "FareMatrixVersions",
+                schema: "farelang");
         }
     }
 }

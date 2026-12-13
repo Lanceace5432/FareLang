@@ -13,14 +13,21 @@ namespace FareLang
             // Add services to the container.
             builder.Services.AddControllersWithViews();
 
-            builder.Services.AddDbContext<FareLangDbContext>(options =>
-                options.UseSqlite(
-                    builder.Configuration.GetConnectionString("FareLangDb")
-                )
-            );
+            var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new InvalidOperationException(
+                    "Set ConnectionStrings:FareLangDb to your Supabase PostgreSQL connection string.");
+
+            builder.Services.AddDbContext<FareLangDbContext>(options => options
+                .UseNpgsql(connectionString, postgres =>
+                    postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
+                .UseAsyncSeeding((context, _, _) =>
+                    FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
+                .UseSeeding((context, _) =>
+                    FareMatrixSeeder.Seed((FareLangDbContext)context)));
 
             builder.Services.AddScoped<IFareMatrixRepository,
-                SqliteFareMatrixRepository>();
+                FareMatrixRepository>();
 
             builder.Services.AddScoped<FareCalculationService>();
 
@@ -34,9 +41,6 @@ namespace FareLang
 
                 // Apply pending database migrations
                 await db.Database.MigrateAsync();
-
-                // Seed initial fare matrix data
-                await FareMatrixSeeder.SeedAsync(db);
             }
 
             // Configure the HTTP request pipeline.
