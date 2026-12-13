@@ -598,7 +598,7 @@ stateDiagram-v2
 | Location | Browser Geolocation API with manual map selection as fallback |
 | Route data | Existing Supabase tables in `public`. The route reader and distance mapping are planned. |
 | Ticket and fare matrix storage | Supabase PostgreSQL through EF Core and Npgsql in the private `farelang` schema. |
-| Administrator access | ASP.NET Core cookie authentication with a role-based authorization policy *(proposed)*; ASP.NET Core Identity is an option for account storage |
+| Administrator access | ASP.NET Core cookie authentication, a server-side session and the `AdminOnly` MVC policy |
 | Email | SMTP or transactional email provider; credentials stored outside source control |
 
 The FSD does not specify the final map provider, deployment host, email provider, or administrator authentication approach. The team should document these choices before implementation.
@@ -673,7 +673,7 @@ ORDER BY table_name, ordinal_position;
 
 ## Configuration
 
-Local development reads the database connection from .NET User Secrets. The email, administrator and rate-limit settings below describe planned features.
+Local development reads the database connection and administrator credentials from .NET User Secrets. Email and report limits are planned features.
 
 ### Email settings
 
@@ -686,15 +686,29 @@ Local development reads the database connection from .NET User Secrets. The emai
 | `Email:FromAddress` | Verified sender address |
 | `Email:LtfrbRecipient` | Server-configured report recipient. Use a team test mailbox for the demo unless an official recipient is confirmed. |
 
-### Administrator and fare matrix settings
+### Provision an administrator
 
-Final setting names depend on the authentication approach the team chooses.
+The project owner approves one administrator per deployment. With either setting missing, administrator sign-in is disabled. From the repository root, run the following in PowerShell 7. Enter a password of 15–256 characters at the masked prompt. The helper uses the ASP.NET Core Identity password hasher and exits before database startup.
 
-| Setting | Purpose |
-|---|---|
-| `Admin:SeedEmail` | Creates the first fare matrix administrator on first run. |
-| `Admin:SeedPassword` | Initial password for that account. Change it after first sign-in and never commit it. |
-| `FareMatrix:TimeZoneId` | Time zone used to decide whether an effective date has been reached. Use the Philippine time zone. |
+```powershell
+dotnet build FareLang/FareLang
+$adminEmail = Read-Host 'Approved administrator email'
+$adminPassword = Read-Host 'Administrator password' -AsSecureString
+$adminHash = [System.Net.NetworkCredential]::new('', $adminPassword).Password |
+    dotnet FareLang/FareLang/bin/Debug/net10.0/FareLang.dll --hash-admin-password
+Remove-Variable adminPassword
+if ($LASTEXITCODE -ne 0 -or !$adminHash) { throw 'Could not generate the password hash.' }
+@{ 'Admin:Email' = $adminEmail; 'Admin:PasswordHash' = $adminHash } |
+    ConvertTo-Json -Compress | dotnet user-secrets set --project FareLang/FareLang
+Remove-Variable adminHash
+dotnet run --project FareLang/FareLang --launch-profile https
+```
+
+Open [Administrator Login](https://localhost:7044/Admin/Account/Login). A successful sign-in opens `/Admin`. Both login URLs share a limit of five attempts per minute per client IP. Signing out revokes the session immediately. Sessions expire after 30 minutes and live in the server process, so restarting the app signs everyone out.
+
+For deployment, configure `Admin__Email` and `Admin__PasswordHash` in the host's secrets. Restart the server after changing or removing credentials to invalidate existing sessions. This configuration assumes one application instance.
+
+MVC controllers require the Administrator role by default. Mark public actions with `[AllowAnonymous]` and keep management actions in protected controllers. The global anti-forgery filter checks state-changing MVC requests.
 
 ### Fare reports and rate limits
 
@@ -829,7 +843,7 @@ If the dataset supplies cumulative distances, subtract the boarding value from t
 - [ ] Email provider (SMTP or transactional)
 - [ ] Deployment host
 - [ ] Route dataset format and route-matching rules
-- [ ] Administrator authentication approach, and who creates and manages administrator accounts
+- [x] Project owner provisions an approved administrator through server secrets.
 - [ ] Whether publishing a fare matrix needs a second approver
 - [ ] Whether the 4 km base distance and 20% discount should ever be editable in the admin screens
 - [ ] Currency precision for administrator-entered rates
@@ -844,7 +858,7 @@ If the dataset supplies cumulative distances, subtract the boarding value from t
 - [ ] Connect the route reader to the map and pass matched trip distances to the existing fare calculation service.
 - [ ] Implement fare matrix versioning, draft, preview, publish, and restore.
 - [ ] Build the Admin area screens (sign-in, history, edit draft, preview and publish).
-- [ ] Add authentication, the administrator role, and the authorization policy for the Admin area.
+- [x] Add authentication, the administrator role, and the authorization policy for the Admin area.
 - [ ] Seed version 1 from the confirmed fare matrix on first run.
 - [ ] Show the matrix effective date on fare results and the public fare matrix view.
 - [x] Store fare reports and issue unique ticket references.

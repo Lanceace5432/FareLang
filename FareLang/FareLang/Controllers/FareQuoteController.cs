@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FareLang.Controllers
 {
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     public class FareQuoteController : Controller
     {
         private readonly FareCalculationService _service;

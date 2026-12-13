@@ -26,7 +26,14 @@
                     </span>
                 </a>
 
-                <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
+                @if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
+                {
+                    <a class="sign-in-button" href="@Url.Content("~/Admin")">Administrator</a>
+                }
+                else
+                {
+                    <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
+                }
             </header>
 
         <div class="container">
