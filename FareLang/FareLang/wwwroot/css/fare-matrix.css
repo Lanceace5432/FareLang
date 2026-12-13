@@ -80,7 +80,7 @@ body {
     top: calc(100% - var(--art-width) * .475);
 }
 
-/* Vehicle selector and preview action */
+/* Vehicle selector and edit action */
 .matrix-toolbar {
     display: flex;
     align-items: center;
@@ -102,20 +102,24 @@ body {
     font: 600 var(--text-label)/1.3 var(--font-main);
 }
 
-.matrix-edit { text-decoration: none; }
+.matrix-edit { justify-content: center; text-decoration: none; }
 .matrix-edit:hover, .matrix-picker summary:hover { border-color: var(--color-accent-blue); }
 .matrix-picker summary { cursor: pointer; list-style: none; }
 .matrix-picker summary::-webkit-details-marker { display: none; }
 .matrix-picker summary::after {
     content: "";
-    width: 7px;
-    height: 7px;
-    margin: 0 2px 4px;
-    border: solid currentColor;
-    border-width: 0 2px 2px 0;
-    transform: rotate(45deg);
+    flex: 0 0 16px;
+    height: 18px;
+    background: url("../images/fare-matrix/arrow.svg") center / contain no-repeat;
 }
-.matrix-picker[open] summary::after { transform: translateY(4px) rotate(225deg); }
+.matrix-picker[open] summary::after { transform: rotate(90deg); }
+
+@media (width > 760px) {
+    .matrix-toolbar { display: grid; grid-template-columns: var(--columns); gap: var(--gutter); }
+    .matrix-picker, .matrix-edit { grid-area: 1 / 1; width: min(14rem, 48%); }
+    .matrix-edit { justify-self: end; }
+    .matrix-picker summary, .matrix-edit { color: #414141; border-radius: 12px; }
+}
 
 .matrix-picker nav {
     position: absolute;
@@ -157,7 +161,8 @@ body {
     min-height: 0;
     display: flex;
     flex-direction: column;
-    padding: clamp(14px, 1.5vw, 22px) clamp(14px, 1.75vw, 24px) 10px;
+    color: #111;
+    padding: clamp(14px, 1.5vw, 22px) clamp(14px, 2.25vw, 34px) 10px;
     border: 1px solid var(--color-card-border);
     border-radius: var(--landing-corner-radius);
     background: white;
@@ -182,8 +187,8 @@ body {
 }
 .matrix-guide-heading img { width: 32px; height: 32px; }
 .matrix-guide-heading h2 {
-    font-size: clamp(1.125rem, 1.8vw, 1.5rem);
-    font-weight: 800;
+    font-size: clamp(1.125rem, 1.65vw, 1.375rem);
+    font-weight: 700;
     line-height: 1.2;
     letter-spacing: -.03em;
 }
@@ -201,7 +206,7 @@ body {
     width: 100%;
     table-layout: fixed;
     border-collapse: separate;
-    border-spacing: 0 clamp(4px, .8svh, 8px);
+    border-spacing: 0 clamp(6px, 1.2svh, 14px);
     text-align: center;
     font-size: var(--text-label);
     font-variant-numeric: tabular-nums;
@@ -210,16 +215,17 @@ body {
 
 .matrix-table-card :is(td, th) {
     padding: clamp(7px, 1.2svh, 13px) 6px;
-    background: #f5f6f9;
+    background: #f5f5f5;
 }
 
 .matrix-table-card thead th {
     position: sticky;
     top: 0;
     background: #ffe1d4;
-    font-size: var(--text-small);
+    font-size: clamp(.8125rem, 1.1vw, 1rem);
     line-height: 1.35;
-    box-shadow: 0 -8px white;
+    text-wrap: balance;
+    box-shadow: 0 -14px white;
 }
 .matrix-table-card tr > :first-child { border-radius: 9px 0 0 9px; width: 28%; }
 .matrix-table-card tr > :last-child { border-radius: 0 9px 9px 0; width: 40%; }
@@ -256,48 +262,29 @@ body {
     gap: 12px;
     padding: 16px;
     border-radius: 16px;
-    background: #dceafa;
+    background: #cfe2f5;
     font-size: .875rem;
 }
 .matrix-note img { width: 36px; }
 
 .matrix-table-card caption { display: none; }
 
-.matrix-actions {
-    display: grid;
-    justify-items: stretch;
-    align-items: center;
-    text-align: center;
-}
-
-.matrix-actions a {
-    display: grid;
-    place-items: center;
-    min-height: 44px;
-    font-size: var(--text-small);
-    font-weight: 600;
-    color: var(--color-accent-blue);
-    text-underline-offset: 3px;
-}
-
-.matrix-actions button {
-    cursor: pointer;
-    font-family: inherit;
-    background: transparent;
+.matrix-pdf {
     display: grid;
     place-items: center;
     min-height: 48px;
     padding: 8px 12px;
-    border: 2px solid var(--color-navy);
-    border-radius: 15px;
-    color: var(--color-navy);
+    border: 1px solid var(--color-accent-blue);
+    border-radius: 999px;
+    color: var(--color-accent-blue);
     text-align: center;
     font-size: var(--text-label);
-    font-weight: 700;
+    line-height: 1.25;
+    font-weight: 600;
     text-decoration: none;
 }
 
-.matrix-actions button:hover { background: var(--color-navy); color: white; }
+.matrix-pdf:hover { background: var(--color-accent-blue); color: white; }
 .matrix-picker summary:focus-visible, .matrix-table-scroll:focus-visible {
     outline: 3px solid var(--color-accent-blue);
     outline-offset: 2px;
@@ -307,8 +294,7 @@ body {
     .matrix-content { --gutter: 12px; gap: 8px; }
     .matrix-banner { min-height: 0; padding-block: 10px; }
     .matrix-summary { gap: 8px; }
-    .matrix-actions { grid-template-columns: 1fr 1fr; gap: 8px; }
-    .matrix-actions button { padding: 4px; min-height: 44px; font-size: var(--text-small); }
+    .matrix-pdf { min-height: 44px; }
     .matrix-stat { padding: 6px; gap: 2px; }
     .matrix-stat :is(strong, time) { font-size: clamp(1.5rem, 4.5svh, 2rem); }
     .matrix-note { padding: 10px; font-size: var(--text-small); }
@@ -320,13 +306,12 @@ body {
 }
 
 @media (760px < width <= 1060px) {
+    .matrix-picker summary, .matrix-edit { padding-inline: 10px; gap: 8px; font-size: .875rem; }
     .matrix-banner { min-height: min(22vw, 24svh); padding-block: 12px; }
     .matrix-banner-copy { max-width: 51%; }
     .matrix-banner p { font-size: .875rem; }
     .matrix-art { right: 0; width: min(48%, 49svh); }
 }
-
-.matrix-compact-copy { display: none; }
 
 @media (max-width: 760px) {
     .matrix-page { min-height: 0; }
@@ -337,11 +322,9 @@ body {
         margin-bottom: 0;
     }
 
-    .matrix-wide-copy { display: none; }
-    .matrix-compact-copy { display: block; }
     .matrix-banner {
         display: grid;
-        grid-template-columns: 42% 58%;
+        grid-template-columns: 43% 57%;
         min-height: 0;
         padding: 0;
         border-radius: 16px;
@@ -349,7 +332,7 @@ body {
     }
     .matrix-banner-copy { max-width: none; padding: 12px 0 12px var(--inset); }
     .matrix-banner h1 { margin-block: 5px; font-size: min(6.2cqw, 2rem); white-space: nowrap; }
-    .matrix-banner p { padding-right: 2cqw; font-size: clamp(.75rem, 3cqw, .875rem); line-height: 1.3; }
+    .matrix-banner p { padding-right: 1cqw; font-size: clamp(.6875rem, 3cqw, .875rem); line-height: 1.25; }
     .matrix-badge {
         display: block;
         width: fit-content;
@@ -378,9 +361,12 @@ body {
     .matrix-guide-heading { gap: 10px; margin-bottom: 12px; }
     .matrix-guide-heading span { width: 40px; height: 40px; }
     .matrix-guide-heading img { width: 28px; height: 28px; }
-    .matrix-guide-heading h2 { font-size: 1.0625rem; }
+    .matrix-guide-heading h2 { font-size: clamp(.9375rem, 4vw, 1.0625rem); }
     .matrix-guide-heading small { display: block; margin-top: 2px; }
     .matrix-table-card table { border-spacing: 0; }
+    .matrix-table-card thead th { font-size: var(--text-small); }
+    .matrix-table-card tr > :first-child { width: 32%; }
+    .matrix-table-card tr > :last-child { width: 41%; }
     .matrix-table-card :is(td, th) { padding: 9px 3px; }
     .matrix-table-card tbody tr > :is(td, th) {
         background: transparent;
@@ -403,26 +389,20 @@ body {
     .matrix-stat h2 { font-size: var(--text-label); }
     .matrix-stat :is(strong, time) { font-size: clamp(1.125rem, 5.4vw, 1.5rem); }
     .matrix-note {
-        padding: var(--gutter) 4px;
-        gap: 10px;
-        background: transparent;
-        color: var(--color-grey-text);
-        font-size: .8125rem;
-        line-height: 1.4;
+        margin-block: var(--gutter);
+        padding: 10px var(--inset);
+        gap: 12px;
+        border-radius: 14px;
+        font-size: var(--text-small);
+        line-height: 1.35;
     }
-    .matrix-note img { width: 22px; }
-    .matrix-actions {
-        grid-template-columns: 1fr 1fr;
-        gap: 8px;
-        line-height: 1.25;
-    }
-    .matrix-actions button { padding: 5px; font-size: var(--text-small); min-height: 44px; }
+    .matrix-note img { width: 30px; }
+    .matrix-pdf { min-height: 44px; font-size: .875rem; }
 }
 
 @media (max-width: 380px) {
-    .matrix-picker summary, .matrix-edit { font-size: .8125rem; padding-inline: 9px; }
+    .matrix-picker summary, .matrix-edit { font-size: .8125rem; padding-inline: 8px; gap: 5px; }
     .matrix-stat h2 { font-size: .8125rem; }
-    .matrix-note { font-size: var(--text-small); }
     .matrix-guide-heading { gap: 8px; }
     .matrix-guide-heading span { width: 32px; height: 34px; }
 }
@@ -438,16 +418,30 @@ body {
     .matrix-stat + .matrix-stat { border-top: 0; border-left: 1px solid #46320024; border-radius: 0 14px 14px 0; }
     .matrix-stat h2 { font-size: .75rem; }
     .matrix-stat :is(strong, time) { font-size: 1rem; }
-    .matrix-note, .matrix-actions { grid-column: 1 / -1; }
+    .matrix-note, .matrix-pdf { grid-column: 1 / -1; }
 }
 
-@media (max-width: 760px) and (max-height: 650px) {
+@media (max-width: 760px) and (max-height: 700px) {
     .matrix-content { --gutter: 8px; }
-    .matrix-banner p { display: none; }
-    .matrix-art { min-height: min(26cqw, 84px); }
     .matrix-stat { padding-block: 6px; }
-    .matrix-guide-heading h2 { font-size: 1rem; }
+    .matrix-note { padding-block: 8px; }
+    .matrix-banner { grid-template-columns: 63% 37%; }
+    .matrix-banner-copy { display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 4px 8px; }
+    .matrix-banner h1 { margin: 0; font-size: min(5.5cqw, 1.375rem); }
+    .matrix-banner p { width: 100%; font-size: .6875rem; }
+    .matrix-art { min-height: min(20cqw, 84px); }
     .matrix-guide-heading small { font-size: .6875rem; }
+}
+
+@media (max-width: 760px) and (max-height: 635px) {
+    .matrix-content { --gutter: 6px; }
+    .matrix-banner-copy { padding-block: 4px; }
+    .matrix-art { min-height: 60px; }
+    .matrix-grid { grid-template-rows: minmax(126px, 1fr) auto var(--tab-space); }
+    .matrix-table-card { padding-block: 6px 2px; }
+    .matrix-guide-heading { margin-bottom: 4px; }
+    .matrix-table-card :is(th, td) { padding-block: 4px; }
+    .matrix-note { padding-block: 6px; }
 }
 
 @media (width > 760px) and (height <= 660px) {
@@ -456,12 +450,11 @@ body {
     .matrix-banner p, .matrix-note { font-size: .8125rem; }
     .matrix-stat h2 { font-size: .9375rem; }
     .matrix-stat :is(strong, time) { font-size: 1.5rem; }
-    .matrix-actions { line-height: 1.25; }
 }
 
 @media print {
     .site-header, .mobile-tabs, .matrix-banner, .matrix-toolbar,
-    .matrix-guide-heading, .matrix-actions, .matrix-note { display: none; }
+    .matrix-guide-heading, .matrix-pdf, .matrix-note { display: none; }
     body { background: white; }
     .matrix-page, .matrix-content, .matrix-grid, .matrix-table-card {
         display: block;

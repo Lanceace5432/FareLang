@@ -82,29 +82,95 @@ body {
 }
 
 .toggle {
+    --toggle-inset: 4px;
+    --toggle-center-inset: 2px;
+    -webkit-tap-highlight-color: transparent;
     position: relative;
+    isolation: isolate;
+    min-height: 48px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 4px;
-    padding: 4px;
     background: #0002364d;
     border: 1px solid #ffffff47;
     border-radius: 14px;
 }
 
-.toggle-btn {
-    border: 0;
-    background: transparent;
-    color: white;
-    cursor: pointer;
-    font: 700 var(--text-label) var(--font-main);
-    border-radius: 10px;
-    min-height: 44px;
-    padding: 4px;
+.toggle-highlight {
+    position: absolute;
+    z-index: -1;
+    inset-block: var(--toggle-inset);
+    inset-inline-start: var(--toggle-inset);
+    width: calc(50% - var(--toggle-inset) - var(--toggle-center-inset));
+    border-radius: 9px;
+    background: #fff;
+    pointer-events: none;
+    transition: inset-inline-start 220ms ease-in-out;
 }
 
-.toggle-btn.active { background: white; color: var(--color-accent-blue); }
-.fare-card :focus-visible { outline: 2px solid #ffbd32; outline-offset: 2px; }
+#passengerDiscounted:checked ~ .toggle-highlight {
+    inset-inline-start: calc(50% + var(--toggle-center-inset));
+}
+
+.toggle-input,
+.toggle-btn {
+    grid-row: 1;
+    grid-column: 1;
+}
+
+#passengerDiscounted,
+.toggle-btn ~ .toggle-btn {
+    grid-column: 2;
+}
+
+.toggle-input {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.toggle-btn {
+    display: grid;
+    place-items: center;
+    padding: 0 4px;
+    border: 0;
+    background: transparent;
+    text-align: center;
+    color: #fff;
+    border-radius: 11px;
+    font: 700 var(--text-label) var(--font-main);
+    cursor: pointer;
+    transition: color 160ms ease, box-shadow 160ms ease;
+}
+
+.toggle-input:checked + .toggle-btn {
+    color: var(--color-accent-blue);
+}
+
+.toggle-input:focus-visible + .toggle-btn {
+    outline: 2px solid var(--color-orange);
+    outline-offset: -3px;
+}
+
+@media (hover: hover) {
+    .toggle-input:not(:checked):hover + .toggle-btn {
+        color: #ffe8ae;
+    }
+
+    .toggle-input:checked:hover + .toggle-btn {
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toggle-highlight,
+    .toggle-btn {
+        transition: none;
+    }
+}
 
 .passenger-picker {
     grid-column: 1 / -1;
@@ -141,7 +207,7 @@ body {
 
 .fare-card {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr auto;
     align-items: center;
     padding: 16px 18px;
     background: var(--color-accent-blue);
@@ -166,28 +232,24 @@ body {
     font-weight: 700;
 }
 
-.quote-fields, .fare-card small { grid-column: 1 / -1; }
-.quote-fields {
-    display: grid;
-    grid-template-columns: 1.2fr 1fr;
-    gap: 8px;
-    margin-block: 10px;
+.fare-amount, .fare-card small, .fare-card hr {
+    grid-column: 1 / -1;
 }
 
-.quote-fields :is(input, select, button) {
-    min-width: 0;
-    min-height: 44px;
-    padding: 6px 8px;
-    border: none;
-    border-radius: 10px;
-    font: 400 1rem var(--font-main);
-    background: var(--field);
-    color: var(--color-navy);
+.fare-amount {
+    margin-top: 4px;
+    font-size: clamp(2.25rem, 3vw, 2.75rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    font-variant-numeric: tabular-nums;
 }
 
-.quote-fields #discountPassenger, .quote-fields button { grid-column: 1 / -1; }
-.quote-fields button { background: #ffbd32; font-weight: 700; cursor: pointer; }
-.quote-fields button:hover { background: #ffcd65; }
+.fare-card hr {
+    border: 0;
+    border-top: 1px solid #ffffff52;
+    margin: 12px 0;
+}
 
 .fare-card small {
     color: #e5ecff;
@@ -388,7 +450,7 @@ body {
     }
 }
 
-@media (width > 900px) and (height <= 820px) {
+@media (width > 900px) and (height <= 760px) {
     .panel {
         padding: 12px 18px;
     }
@@ -408,6 +470,10 @@ body {
 
     .panel .fare-card {
         padding: 12px 16px;
+    }
+
+    .panel .fare-amount {
+        font-size: 32px;
     }
 }
 
@@ -438,7 +504,7 @@ body {
         transition: padding-bottom var(--sheet-duration) var(--sheet-easing);
     }
 
-    body:has(.left-col.open) .page {
+    body.fare-expanded .page {
         padding-bottom: calc(8px + var(--safe-bottom));
     }
 
@@ -452,17 +518,17 @@ body {
                     opacity var(--sheet-duration) var(--sheet-easing);
     }
 
-    body:has(.left-col.open) .mobile-tabs {
+    body.fare-expanded .mobile-tabs {
         transform: translateY(calc(100% + var(--tab-bottom)));
         opacity: 0;
-        visibility: hidden;
+        pointer-events: none;
     }
 
     .layout {
         flex: 1;
         min-height: 0;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) fit-content(64%);
+        grid-template-rows: minmax(0, 1fr) fit-content(68%);
         row-gap: 10px;
         align-items: stretch;
     }
@@ -574,7 +640,6 @@ body {
     }
 
     .left-col.open .panel {
-        scroll-padding-top: 48px;
         overflow-y: auto;
         overscroll-behavior: contain;
         scroll-behavior: smooth;
@@ -619,6 +684,12 @@ body {
         margin-bottom: 0;
     }
 
+    .fare-amount {
+        margin-top: 0;
+        font-size: 1.75rem;
+    }
+
+    .fare-card hr { margin: 6px 0; }
     .badge { padding: 3px 9px; }
 
     .complaint {
@@ -639,16 +710,20 @@ body {
     }
 
     @media (max-height: 740px) {
+        .left-col.open { max-height: max(190px, min(60dvh, 100dvh - 280px)); }
         .left-col.open .panel { padding-block: 0 8px; }
+        .left-col.open .tab { margin-bottom: 0; }
+        .left-col.open .field-label { margin-bottom: 3px; }
         .left-col.open .field { margin-bottom: 8px; }
         .left-col.open .complaint { margin-top: 6px; }
 
         .left-col.open .fare-card {
-            padding-block: 10px;
+            padding-block: 8px;
             margin-bottom: 8px;
         }
-        .passenger-picker { margin-top: 8px; }
-        .left-col.open #passengerTypeLabel { display: none; }
+        .left-col.open .fare-amount { font-size: 1.5rem; }
+        .left-col.open .fare-card hr { margin-block: 4px; }
+        .passenger-picker { margin-top: 6px; }
     }
 
     @media (prefers-reduced-motion: reduce) {

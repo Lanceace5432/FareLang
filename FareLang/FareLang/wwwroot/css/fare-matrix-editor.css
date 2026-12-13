@@ -127,6 +127,17 @@ html:has(.matrix-editor-page) {
     font-size: var(--text-label);
 }
 
+.matrix-editor-footer p {
+    color: #000;
+    font-size: .875rem;
+    font-style: italic;
+    line-height: 1.35;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+}
+
+.matrix-editor-footer .matrix-editor-actions { flex-shrink: 0; }
+
 .matrix-editor-actions > * {
     display: grid;
     place-items: center;

@@ -31,7 +31,7 @@
                 <div class="matrix-banner-copy">
                     <span class="matrix-badge">LTFRB</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p>FareLang preview of public utility jeepney fares<span class="matrix-wide-copy"> based on LTFRB guidelines</span>.</p>
+                    <p>Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.</p>
                 </div>
                 <div class="matrix-art" aria-hidden="true">
                     <picture>
@@ -58,12 +58,18 @@
                 <section class="matrix-table-card" aria-labelledby="matrix-guide">
                     <header class="matrix-guide-heading">
                         <span><img src="~/images/fare-matrix/guide.png" alt="" /></span>
-                        <div><h2 id="matrix-guide">PUJ general fare guide</h2><small>Matrix ID: PUJ-001 · Preview values</small></div>
+                        <div><h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2><small>Matrix ID: PUJ-001</small></div>
                     </header>
                     <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>
-                            <caption>FareLang · @vehicle fare matrix<br />Unofficial preview</caption>
-                            <thead><tr><th scope="col">Distance (km)</th><th scope="col">Regular fare</th><th scope="col">Student / Senior / PWD</th></tr></thead>
+                            <caption>FareLang · @vehicle fare matrix</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Distance (kilometers)</th>
+                                    <th scope="col">Regular Fare (₱)</th>
+                                    <th scope="col">Student / Senior / PWD (₱)</th>
+                                </tr>
+                            </thead>
                             <tbody>
                                 @for (var i = 0; i < fares.Length; i++)
                                 {
@@ -78,13 +84,10 @@
                     <div class="matrix-stat"><h2>Effectivity</h2><time datetime="2026-09-28">Sept 28, 2026</time></div>
                     <div class="matrix-note">
                         <img src="~/images/fare-matrix/info.png" alt="" />
-                        <p class="matrix-wide-copy"><strong>Note:</strong> Operators are required to follow the approved rates and display the fare matrix in their units.</p>
-                        <p class="matrix-compact-copy">Operators must display the fare matrix and follow approved rates.</p>
+                        <p><strong>Note:</strong> Operators are required to follow the approved rates and display the fare matrix in their units.</p>
                     </div>
-                    <div class="matrix-actions">
-                        <button type="button" onclick="window.print()">Print FareLang matrix</button>
-                        <a href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf">Historical LTFRB guide (2023 PDF)</a>
-                    </div>
+                    <a class="matrix-pdf" href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf"
+                       title="LTFRB @vehicle provisional fare guide (2023 PDF)">View LTFRB Fare Matrix PDF</a>
                 </aside>
             </div>
         </main>

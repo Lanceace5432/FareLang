@@ -154,7 +154,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DevelopmentAdminCanNavigateBetweenBothPreviewsWithAccountName()
+    public async Task DevelopmentAdminCanNavigateBetweenBothMatricesWithAccountName()
     {
         _app.Environment.EnvironmentName = "Development";
         using var login = await Login(Email, _password);
@@ -170,6 +170,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
             Assert.Contains("href=\"/Admin/FareMatrix/Traditional\"", html);
             Assert.Contains("href=\"/Admin/FareMatrix/EJeep\"", html);
             Assert.Contains("Edit matrices", html);
+            Assert.DoesNotContain("preview", html, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(Email, html);
         }
     }
@@ -196,18 +197,26 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Theory]
     [InlineData("Traditional", "Traditional Jeepney", "Traditional-PUJ")]
     [InlineData("EJeep", "Modern Jeepney", "Modernized-Non-Aircon")]
-    public async Task PrintUsesDisplayedMatrixWithSeparateHistoricalGuide(string route, string vehicle, string guide)
+    public async Task FareMatrixShowsGuideLabelsAndVehicleSpecificPdf(string route, string vehicle, string guide)
     {
         var html = await _client.GetStringAsync($"/FareMatrix/{route}");
-        Assert.Contains($"<caption>FareLang · {vehicle} fare matrix<br />Unofficial preview</caption>", html);
-        Assert.Contains("onclick=\"window.print()\">Print FareLang matrix", html);
-        Assert.Contains($"Fare-Guide_{guide}-Provisional-Fare-Increase_08Oct2023.pdf\">Historical LTFRB guide (2023 PDF)", html);
+        Assert.Contains($"<caption>FareLang · {vehicle} fare matrix</caption>", html);
+        Assert.Contains("Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.", html);
+        Assert.Contains("PUJ GENERAL FARE GUIDE", html);
+        Assert.Contains("Matrix ID: PUJ-001", html);
+        Assert.Contains("Distance (kilometers)", html);
+        Assert.Contains("Regular Fare (₱)", html);
+        Assert.Contains("Student / Senior / PWD (₱)", html);
+        Assert.DoesNotContain("preview", html, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("window.print()", html);
+        Assert.Contains($"Fare-Guide_{guide}-Provisional-Fare-Increase_08Oct2023.pdf", html);
+        Assert.Contains("View LTFRB Fare Matrix PDF", html);
     }
 
     [Theory]
     [InlineData("Traditional", "Traditional Jeepney", "14", "2")]
     [InlineData("EJeep", "Modern Jeepney", "17", "2.5")]
-    public async Task AdministratorCanPreviewSelectedMatrix(string category, string vehicle, string minimum, string extra)
+    public async Task AdministratorCanReviewSelectedMatrixChanges(string category, string vehicle, string minimum, string extra)
     {
         _app.Environment.EnvironmentName = "Development";
         using var login = await Login(Email, _password);
@@ -236,12 +245,12 @@ public sealed class AdminAccessTests : IAsyncLifetime
                 ["Reference"] = "Sample issuance"
             }));
         response.EnsureSuccessStatusCode();
-        var preview = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Preview Complete", preview);
-        Assert.Contains(vehicle, preview);
-        Assert.Contains("Sample issuance", preview);
-        Assert.Contains("No changes were saved to live fares.", preview);
-        Assert.Matches($"href=\"/Admin/FareMatrix/{category}\">View Fare Matrix</a>", preview);
+        var confirmation = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Changes Saved", confirmation);
+        Assert.Contains(vehicle, confirmation);
+        Assert.Contains("Sample issuance", confirmation);
+        Assert.DoesNotContain("preview", confirmation, StringComparison.OrdinalIgnoreCase);
+        Assert.Matches($"href=\"/Admin/FareMatrix/{category}\">View Fare Matrix</a>", confirmation);
     }
 
     [Fact]
