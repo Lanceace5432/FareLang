@@ -49,7 +49,6 @@
     const mapMessage = $('mapMessage');
     const locateBtn = $('locateBtn');
     const stopList = $('stopList');
-    const sheetToggle = $('sheetToggle');
 
     /* ============ MAP ============ */
 
@@ -318,28 +317,6 @@
     makeDragScroll(routeText);
     makeInputDragScroll(locationInput);
     makeInputDragScroll(destinationInput);
-
-    const sheet = document.querySelector('.left-col');
-    const mobileLayout = window.matchMedia('(max-width: 900px)');
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let sheetAnimation;
-
-    sheetToggle.addEventListener('click', function () {
-        if (!mobileLayout.matches) return;
-
-        const startHeight = sheet.getBoundingClientRect().height;
-        sheetAnimation?.cancel();
-        const expanded = sheet.classList.toggle('open');
-        sheetToggle.setAttribute('aria-expanded', String(expanded));
-
-        if (reducedMotion.matches) return;
-
-        const endHeight = sheet.getBoundingClientRect().height;
-        sheetAnimation = sheet.animate(
-            [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
-            { duration: 260, easing: 'ease-in-out' }
-        );
-    });
 
     /* ============ GEOLOCATION ============ */
 
