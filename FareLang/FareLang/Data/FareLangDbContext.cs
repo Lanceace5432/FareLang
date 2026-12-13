@@ -1,4 +1,5 @@
 
+using FareLang.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace FareLang.Data
@@ -27,9 +28,13 @@ namespace FareLang.Data
             modelBuilder.Entity<ReportTicketEntity>()
                 .Property(t => t.Status).HasConversion<string>();
 
-            modelBuilder.Entity<FareMatrixVersionEntity>()
-                .HasIndex(v => v.VersionNumber)
-                .IsUnique();
+            var versions = modelBuilder.Entity<FareMatrixVersionEntity>();
+            versions.HasIndex(v => v.VersionNumber).IsUnique();
+            versions.HasIndex(v => v.Status)
+                .IsUnique()
+                .HasFilter($"\"Status\" = {(int)FareMatrixStatus.Draft}");
+            versions.Property(v => v.Revision).IsConcurrencyToken();
+            versions.Property(v => v.Status).IsConcurrencyToken();
 
             modelBuilder.Entity<FareRuleEntity>()
                 .HasIndex(r => new
@@ -39,8 +44,7 @@ namespace FareLang.Data
                 })
                 .IsUnique();
 
-            modelBuilder.Entity<FareMatrixVersionEntity>()
-                .HasMany(v => v.Rules)
+            versions.HasMany(v => v.Rules)
                 .WithOne()
                 .HasForeignKey(r => r.FareMatrixVersionEntityId);
         }

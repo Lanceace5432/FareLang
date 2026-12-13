@@ -663,7 +663,7 @@ ORDER BY table_name, ordinal_position;
 ### Delivering the project with Supabase
 
 - **Fare quotes (implemented).** The MVC server reads versioned fares through EF Core and Npgsql. Keep the database credentials on the server and leave the `farelang` schema outside the Supabase Data API’s exposed schemas.
-- **Fare matrix administration (planned).** Add authorization and audit fields before enabling edits. Publish each version and its rules in one transaction. Verify that a trip on an earlier date still uses its original rates.
+- **Fare matrix drafts (BE-09).** The `FareMatrixDrafts` migration adds creator, timestamp and revision fields. A filtered unique index allows one open draft. If the database already contains multiple drafts, reconcile them before migration. Publishing and restoring versions are planned for BE-10.
 - **Reporting.** Startup applies the `AddReportTickets` migration. FareLang saves reports and issues references. Email delivery and retries are planned for BE-12.
 - **Deployment.** Use a separate Supabase project for production. Set `ConnectionStrings__FareLangDb` in the web host’s secrets and make the CA certificate available at its configured path. The startup role needs permission to create the schema and manage its tables. Test each migration in development before deployment.
 - **Existing SQLite data.** The PostgreSQL migration starts a fresh schema. If a local database contains custom matrices, back it up, import the versions and their associated rules, and reconcile version numbers, row counts and a known quote before switching users over.
@@ -712,7 +712,7 @@ MVC controllers require the Administrator role by default. Mark public actions w
 
 ### Fare reports and rate limits
 
-Open **Report a Problem** on the calculator or choose **Report a problem with this fare** after calculating a quote at `/FareQuote`. The latter copies the jeepney type, passenger type, distance, fares and matrix version into an editable trip description. Treat this as commuter-provided context. Map-based trip details depend on BE-06.
+The calculator's **Report a Problem** link opens the LTFRB complaints page. To save a ticket in FareLang, choose **Report a problem with this fare** after calculating a quote at `/FareQuote`. This copies the jeepney type, passenger type, distance, fares and matrix version into an editable trip description. Treat this as commuter-provided context. Map-based trip details depend on BE-06.
 
 At `/Report/Create`, choose a concern, describe what happened and give consent. A successful submission stores a row in `farelang."ReportTickets"` and opens a receipt. Keep its reference to check status on the same form. The lookup shows only the reference and status. The report contents stay private.
 
@@ -763,7 +763,13 @@ The whole-kilometer tables leave two cases open. FareLang makes the following im
 
 ### BE-09 fare previews
 
-Use `FareCalculationService.CalculateFare` directly with the proposed rule for each jeepney type. The static method shares the quote formula and needs no repository, clock, or published matrix.
+Sign in at `/Admin` and select **Manage fare matrix draft** to open `/Admin/FareMatrix`. The editor opens the saved draft or starts with the rates in effect today in the Philippines. Enter positive rates for both jeepney types, a source and a change note. Choose an effective date later than every published version, including scheduled versions. The editor currently accepts up to two decimal places per rate.
+
+**Preview fares** compares regular and discounted fares at 4, 7 and 10 km without saving. **Save draft** records the signed-in creator and UTC timestamps. Editing keeps the original creator and creation time. **Discard draft** asks for confirmation. Public quotes continue to use the published version in effect throughout.
+
+Each save changes the draft revision. A stale preview, save or discard returns HTTP 409. Reload the latest draft before retrying. All three actions require an administrator session and an anti-forgery token.
+
+The preview calls `FareCalculationService.CalculateFare` with the proposed rule for each jeepney type. The static method shares the quote formula and needs no repository, clock, or published matrix.
 
 ```csharp
 using FareLang.Services;
@@ -856,8 +862,8 @@ If the dataset supplies cumulative distances, subtract the boarding value from t
 - [ ] Select the map library and tile provider.
 - [ ] Implement MVC pages and calculator request handling.
 - [ ] Connect the route reader to the map and pass matched trip distances to the existing fare calculation service.
-- [ ] Implement fare matrix versioning, draft, preview, publish, and restore.
-- [ ] Build the Admin area screens (sign-in, history, edit draft, preview and publish).
+- [x] Let administrators create, edit, preview and discard one fare matrix draft.
+- [ ] Add fare matrix history, confirmed publication and restore as a new draft.
 - [x] Add authentication, the administrator role, and the authorization policy for the Admin area.
 - [ ] Seed version 1 from the confirmed fare matrix on first run.
 - [ ] Show the matrix effective date on fare results and the public fare matrix view.
