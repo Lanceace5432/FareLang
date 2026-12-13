@@ -1,6 +1,6 @@
 @{
     var isHome = ViewContext.RouteData.Values["controller"]?.ToString() == "Home";
-    var isAdmin = User.IsInRole("Administrator");
+    var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
     var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
 }
 <header class="site-header">
