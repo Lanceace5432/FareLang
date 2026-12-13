@@ -1,18 +1,14 @@
 @{
     Layout = null;
-
 }
 <!DOCTYPE html>
 <html lang="en" class="login-document">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>@ViewData["Title"] - FareLang</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Inter:wght@500;800;900&family=Jockey+One&display=swap" rel="stylesheet" />
+    <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/admin-login.css" asp-append-version="true" />
-    <script src="~/js/admin-login.js" asp-append-version="true" defer></script>
 </head>
 <body class="admin-login-page">
     <div class="login-stage">
@@ -24,19 +20,7 @@
             <img class="login-cloud cloud-five" src="~/images/admin-login/cloud-five.svg" alt="" />
         </div>
 
-        <header class="login-header">
-            <a class="login-brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
-                <span class="login-brand-icon"><img src="~/images/admin-login/logo-mark.png" alt="" /></span>
-                <span class="login-wordmark"><span class="brand-fare">Fare</span><span class="brand-lang">Lang</span></span>
-            </a>
-            @if (ViewData["HideAccountNavigation"] is not true)
-            {
-            <nav class="login-navigation" aria-label="Main navigation">
-                <a class="login-nav-link" asp-controller="Home" asp-action="Index">Home</a>
-                <a class="login-nav-link" href="@Url.Content("~/FareMatrix")">Fare Matrix</a>
-            </nav>
-            }
-        </header>
+        <partial name="_PublicNavigation" />
 
         <div class="login-content">
             @RenderBody()

@@ -19,12 +19,12 @@
             // Reserve a little space for focus outlines and shadows at the edges.
             const scale = Math.min(
                 1,
-                Math.max(1, height - headerHeight - 24) / content.scrollHeight,
+                Math.max(1, stage.clientHeight - headerHeight - 24) / content.scrollHeight,
                 stage.clientWidth / content.scrollWidth
             );
             content.style.setProperty('--login-fit', String(scale));
             // Lift the mobile card gently, using only available space above it.
-            const spareHeight = Math.max(0, height - headerHeight - content.scrollHeight * scale);
+            const spareHeight = Math.max(0, stage.clientHeight - headerHeight - content.scrollHeight * scale);
             stage.style.setProperty('--login-mobile-lift', `${Math.min(20, Math.max(0, spareHeight / 2 - 12))}px`);
         });
     }

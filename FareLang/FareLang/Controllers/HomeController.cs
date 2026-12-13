@@ -12,6 +12,9 @@ namespace FareLang.Controllers
             return View();
         }
 
+        [HttpGet("/Report/Create")]
+        public IActionResult Report() => View();
+
         public IActionResult Privacy()
         {
             return View();

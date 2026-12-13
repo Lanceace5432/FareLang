@@ -38,7 +38,7 @@ public class AdminFareMatrixController(IWebHostEnvironment environment) : Contro
         if (!environment.IsDevelopment()) return NotFound();
         if (!ModelState.IsValid) return View(model);
 
-        return RedirectToAction(nameof(Updated));
+        return View(nameof(Updated), model);
     }
 
     [HttpGet("Updated")]

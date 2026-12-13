@@ -1,11 +1,15 @@
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Environment
 @{
     Layout = "_AdminAccountLayout";
     ViewData["Title"] = "Administrator account";
-    ViewData["HideAccountNavigation"] = true;
 }
 <main class="login-card" aria-labelledby="account-title">
     <h1 id="account-title">Administrator account</h1>
     <p class="login-subtitle">Signed in as @User.Identity?.Name</p>
+    @if (Environment.IsDevelopment())
+    {
+        <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Traditional">Preview and edit fare matrices</a></p>
+    }
     <form method="post" action="@Url.Content("~/Admin/Account/Logout")">
         @Html.AntiForgeryToken()
         <button class="login-submit" type="submit">Sign out</button>

@@ -8,41 +8,19 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@ViewData["Title"]</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jockey+One&display=swap" />
+    <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <script src="~/js/landing.js" asp-append-version="true" defer></script>
-    <link rel="stylesheet" href="~/css/mobile-tabs.css" asp-append-version="true" />
 </head>
 <body id="home" class="landing-page landing-home">
 
     <a class="skip-link" href="#fare-options">Skip to fare options</a>
     <main>
     <section class="hero-section" aria-labelledby="hero-title">
-            <header class="site-header">
-                <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
-                    <span class="brand-logo-frame"><img class="brand-logo" src="~/images/admin-login/logo-mark.png" width="63" height="63" alt="" /></span>
-                    <span class="brand-name">
-                        <span class="brand-name-fare">Fare</span><span class="brand-name-lang">Lang</span>
-                    </span>
-                </a>
-
-                <nav class="header-actions" aria-label="Landing page navigation">
-                    <a class="header-section-link" href="#how-it-works">How it works</a>
-                    @if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
-                    {
-                        <a class="sign-in-button" href="@Url.Content("~/Admin")">Administrator</a>
-                    }
-                    else
-                    {
-                        <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in</a>
-                    }
-                </nav>
-            </header>
+            <partial name="_PublicNavigation" />
 
         <div class="container">
             <div class="hero">
@@ -149,7 +127,7 @@
                 <li class="step">
                     <span class="step-number" aria-hidden="true">03</span>
                     <h3 class="step-title">Check your fare</h3>
-                    <p class="step-text">Choose Regular or Discounted to see your fare.</p>
+                    <p class="step-text">Enter the route distance, choose Regular or Discounted, then select Calculate fare.</p>
                 </li>
             </ol>
         </div>
@@ -172,6 +150,5 @@
         </div>
     </footer>
 
-    <partial name="_MobileTabs" />
 </body>
 </html>

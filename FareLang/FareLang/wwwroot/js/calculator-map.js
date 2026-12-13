@@ -1,6 +1,42 @@
 ﻿(function () {
     'use strict';
 
+    const $ = (id) => document.getElementById(id);
+    const sheet = document.querySelector('.left-col');
+    const compact = matchMedia('(max-width: 900px)');
+    function setExpanded(expanded) {
+        sheet.classList.toggle('open', expanded);
+        sheet.classList.toggle('closed', !expanded);
+        $('sheetToggle').setAttribute('aria-expanded', String(expanded));
+    }
+    setExpanded(!compact.matches);
+    compact.addEventListener('change', () => setExpanded(!compact.matches));
+    $('sheetToggle').addEventListener('click', () => setExpanded(!sheet.classList.contains('open')));
+
+    const buttons = document.querySelectorAll('.toggle-btn');
+    buttons.forEach(button => button.addEventListener('click', () => {
+        const discounted = button.dataset.type === 'discounted';
+        buttons.forEach(option => {
+            option.classList.toggle('active', option === button);
+            option.setAttribute('aria-pressed', String(option === button));
+        });
+        $('fareBadge').textContent = button.textContent;
+        $('regularPassenger').disabled = discounted;
+        $('discountPassenger').hidden = $('discountPassenger').disabled = !discounted;
+    }));
+
+    $('distance').addEventListener('input', event => {
+        const input = event.target;
+        $('distText').textContent = input.value && input.validity.valid ? input.value + ' km' : '—';
+    });
+
+    if (!window.L) {
+        $('mapMessage').hidden = false;
+        $('mapMessage').textContent = 'Map unavailable. Enter a distance to calculate your fare.';
+        ['locateBtn', 'locationInput', 'destinationInput'].forEach(id => $(id).disabled = true);
+        return;
+    }
+
     /* ============ SETTINGS ============ */
 
     // Approximate outline of NCR: [latitude, longitude]
@@ -40,7 +76,6 @@
 
     /* ============ HTML ELEMENTS ============ */
 
-    const $ = (id) => document.getElementById(id);
     const locationInput = $('locationInput');
     const destinationInput = $('destinationInput');
     const originText = $('originText');
@@ -49,7 +84,6 @@
     const mapMessage = $('mapMessage');
     const locateBtn = $('locateBtn');
     const stopList = $('stopList');
-    const sheetToggle = $('sheetToggle');
 
     /* ============ MAP ============ */
 
@@ -75,7 +109,7 @@
         fill: false, interactive: false
     }).addTo(map);
 
-    window.addEventListener('resize', function () { map.invalidateSize(); });
+    new ResizeObserver(() => map.invalidateSize()).observe($('map'));
 
     /* ============ FUNCTIONS ============ */
     function insideNcr(latlng) {
@@ -237,7 +271,7 @@
         if (markers[kind]) {
             markers[kind].setLatLng(latlng);
         } else {
-            markers[kind] = L.marker(latlng, { icon: makeIcon(kind) }).addTo(map);
+            markers[kind] = L.marker(latlng, { icon: makeIcon(kind), keyboard: false, interactive: false }).addTo(map);
         }
         refreshUI();
         return true;
@@ -300,6 +334,7 @@
 
             const stop = STOPS.find(function (s) { return s.name.toLowerCase() === text; });
             if (!stop) {
+                clearPoint(kind);
                 showMessage("We couldn't find that stop. Pick one from the list or click the map.");
                 return;
             }
@@ -316,12 +351,6 @@
     makeDragScroll(routeText);
     makeInputDragScroll(locationInput);
     makeInputDragScroll(destinationInput);
-
-    const sheet = document.querySelector('.left-col');
-    sheetToggle.addEventListener('click', function () {
-        sheet.classList.toggle('open');
-        setTimeout(function () { map.invalidateSize(); }, 300);  
-    });
 
     /* ============ GEOLOCATION ============ */
 

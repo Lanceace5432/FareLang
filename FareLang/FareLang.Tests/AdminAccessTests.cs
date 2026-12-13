@@ -130,6 +130,57 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("href=\"/Calculator\">Calculate fare</a>", modern);
     }
 
+    [Theory]
+    [InlineData("Traditional", "Traditional Jeepney", "Traditional-PUJ")]
+    [InlineData("EJeep", "Modern Jeepney", "Modernized-Non-Aircon")]
+    public async Task PrintUsesDisplayedMatrixWithSeparateHistoricalGuide(string route, string vehicle, string guide)
+    {
+        var html = await _client.GetStringAsync($"/FareMatrix/{route}");
+        Assert.Contains($"<caption>FareLang · {vehicle} fare matrix<br />Unofficial preview</caption>", html);
+        Assert.Contains("onclick=\"window.print()\">Print FareLang matrix", html);
+        Assert.Contains($"Fare-Guide_{guide}-Provisional-Fare-Increase_08Oct2023.pdf\">Historical LTFRB guide (2023 PDF)", html);
+    }
+
+    [Theory]
+    [InlineData("Traditional", "Traditional Jeepney", "14", "2")]
+    [InlineData("EJeep", "Modern Jeepney", "17", "2.5")]
+    public async Task AdministratorCanPreviewSelectedMatrix(string category, string vehicle, string minimum, string extra)
+    {
+        _app.Environment.EnvironmentName = "Development";
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+
+        var matrix = await _client.GetStringAsync($"/Admin/FareMatrix/{category}");
+        var editUrl = $"/Admin/FareMatrix/Edit?category={category}";
+        Assert.Contains($"href=\"{editUrl}\"", matrix);
+        Assert.Contains("<bdi>approved</bdi>", matrix);
+
+        using var edit = await _client.GetAsync(editUrl);
+        var form = await edit.Content.ReadAsStringAsync();
+        Assert.Matches($"<option(?=[^>]*value=\"{category}\")[^>]*selected[^>]*>{vehicle}</option>", form);
+        Assert.Matches("<a(?=[^>]*aria-current=\"page\")[^>]*aria-label=\"LTFRB matrix\"", form);
+        Assert.Contains("<bdi>approved</bdi>", form);
+
+        using var response = await _client.PostAsync("/Admin/FareMatrix/Edit", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = await Token(edit),
+                ["Category"] = category,
+                ["EffectiveDate"] = "2026-09-28",
+                ["MinimumFare"] = minimum,
+                ["BaseDistance"] = "4",
+                ["ExtraPerKilometer"] = extra,
+                ["Reference"] = "Sample issuance"
+            }));
+        response.EnsureSuccessStatusCode();
+        var preview = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Preview Complete", preview);
+        Assert.Contains(vehicle, preview);
+        Assert.Contains("Sample issuance", preview);
+        Assert.Contains("No changes were saved to live fares.", preview);
+        Assert.Matches($"href=\"/Admin/FareMatrix/{category}\">View Fare Matrix</a>", preview);
+    }
+
     [Fact]
     public async Task AnonymousUsersCanOpenCalculator()
     {
@@ -138,10 +189,28 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("id=\"locationInput\"", await response.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task AnonymousFareSubmissionRequiresAntiforgeryButNoLogin()
+    [Theory]
+    [InlineData("/FareMatrix/Traditional")]
+    [InlineData("/FareMatrix/EJeep")]
+    [InlineData("/Admin/Account/Login")]
+    [InlineData("/Admin/Account/Request")]
+    [InlineData("/Calculator")]
+    [InlineData("/FareQuote")]
+    [InlineData("/Home/Privacy")]
+    [InlineData("/Report/Create")]
+    public async Task PublicPagesIncludeMobileHomeNavigation(string path)
     {
-        var token = await GetFormToken("/FareQuote");
+        var html = await _client.GetStringAsync(path);
+        Assert.Contains("mobile-tabs.css", html);
+        Assert.Contains("aria-label=\"Home\" href=\"/\"", html);
+    }
+
+    [Theory]
+    [InlineData("/FareQuote")]
+    [InlineData("/Calculator")]
+    public async Task AnonymousFareSubmissionRequiresAntiforgeryButNoLogin(string formPage)
+    {
+        var token = await GetFormToken(formPage);
         var form = new Dictionary<string, string>
         {
             ["Type"] = "Modern",

@@ -18,50 +18,31 @@
 <html lang="en">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@(Model.IsAdminPreview ? "Admin Preview | " : "")@vehicle Fare Matrix | FareLang</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Jockey+One&display=swap" />
-    <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>@(Model.IsAdminPreview ? "Admin | " : "")@vehicle Fare Matrix | FareLang</title>
+    <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/fare-matrix.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/mobile-tabs.css" asp-append-version="true" />
 </head>
-<body class="landing-page">
-    <div class="hero-section matrix-page">
-        <header class="site-header">
-            <a class="brand" asp-controller="Home" asp-action="Index" aria-label="FareLang home">
-                <span class="brand-logo-frame"><img class="brand-logo" src="~/images/admin-login/logo-mark.png" alt="" /></span>
-                <span class="brand-name"><span class="brand-name-fare">Fare</span><span class="brand-name-lang">Lang</span></span>
-            </a>
-            <nav class="header-actions" aria-label="Main navigation">
-                <a class="header-section-link" asp-controller="Home" asp-action="Index">Home</a>
-                @if (Model.IsAdminPreview)
-                {
-                    <span class="sign-in-button">Admin preview</span>
-                }
-                else
-                {
-                    <a class="header-section-link matrix-calculator" asp-controller="Calculator" asp-action="Index">Calculate fare</a>
-                    <a class="sign-in-button" href="@Url.Content("~/Admin/Account/Login")">Sign in <span aria-hidden="true">&#8599;</span></a>
-                }
-            </nav>
-        </header>
+<body>
+    <div class="matrix-page">
+        <partial name="_PublicNavigation" />
         <main class="matrix-content">
             <section class="matrix-banner" aria-labelledby="matrix-title">
                 <div class="matrix-banner-copy">
                     <span class="matrix-badge">LTFRB</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p>Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.</p>
+                    <p>FareLang preview of public utility jeepney fares<span class="matrix-wide-copy"> based on LTFRB guidelines</span>.</p>
                 </div>
-                <div class="matrix-art @(Model.IsModern ? "matrix-art-modern" : "")" aria-hidden="true">
+                <div class="matrix-art" aria-hidden="true">
                     <picture>
-                        <source media="(max-width: 760px)" srcset="@Url.Content($"~/images/fare-matrix/{mobileArtwork}")" width="@mobileArtworkWidth" height="109" />
+                        <source media="(max-width: 1060px)" srcset="@Url.Content($"~/images/fare-matrix/{mobileArtwork}")" width="@mobileArtworkWidth" height="109" />
                         <img class="matrix-jeepney" src="~/images/fare-matrix/@artwork" alt="" />
                     </picture>
                 </div>
             </section>
-            <div class="@(Model.IsAdminPreview ? "matrix-toolbar" : "matrix-picker-wrapper")">
+            <div class="matrix-toolbar">
                 <details class="matrix-picker">
-                    <summary>@vehicle <img src="~/images/fare-matrix/arrow.svg" width="13" alt="" /></summary>
+                    <summary>@vehicle</summary>
                     <nav aria-label="Jeepney type">
                         <a href="@Url.Content($"{matrixPath}/Traditional")" aria-current="@(!Model.IsModern ? "page" : null)">Traditional Jeepney</a>
                         <a href="@Url.Content($"{matrixPath}/EJeep")" aria-current="@(Model.IsModern ? "page" : null)">Modern Jeepney</a>
@@ -77,11 +58,12 @@
                 <section class="matrix-table-card" aria-labelledby="matrix-guide">
                     <header class="matrix-guide-heading">
                         <span><img src="~/images/fare-matrix/guide.png" alt="" /></span>
-                        <div><h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2><small>Matrix ID: PUJ-001 · Preview values</small></div>
+                        <div><h2 id="matrix-guide">PUJ general fare guide</h2><small>Matrix ID: PUJ-001 · Preview values</small></div>
                     </header>
                     <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>
-                            <thead><tr><th scope="col">Distance (kilometers)</th><th scope="col">Regular Fare (₱)</th><th scope="col">Student / Senior / PWD (₱)</th></tr></thead>
+                            <caption>FareLang · @vehicle fare matrix<br />Unofficial preview</caption>
+                            <thead><tr><th scope="col">Distance (km)</th><th scope="col">Regular fare</th><th scope="col">Student / Senior / PWD</th></tr></thead>
                             <tbody>
                                 @for (var i = 0; i < fares.Length; i++)
                                 {
@@ -94,18 +76,18 @@
                 <aside class="matrix-summary" aria-label="Fare information">
                     <div class="matrix-stat"><h2>Regular minimum fare</h2><strong>@FormatFare(fares[0].Regular)</strong></div>
                     <div class="matrix-stat"><h2>Effectivity</h2><time datetime="2026-09-28">Sept 28, 2026</time></div>
-                    <div class="matrix-note"><img src="~/images/fare-matrix/info.png" alt="" /><p><strong>Note:</strong> Operators are required to follow the approved rates and display the fare matrix in their units.</p></div>
-                    <a class="matrix-pdf" href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf">
-                        <img src="~/images/fare-matrix/pdf-outline.svg" width="412" height="55" alt="" />
-                        <span>View LTFRB Fare Matrix PDF</span>
-                    </a>
+                    <div class="matrix-note">
+                        <img src="~/images/fare-matrix/info.png" alt="" />
+                        <p class="matrix-wide-copy"><strong>Note:</strong> Operators are required to follow the approved rates and display the fare matrix in their units.</p>
+                        <p class="matrix-compact-copy">Operators must display the fare matrix and follow approved rates.</p>
+                    </div>
+                    <div class="matrix-actions">
+                        <button type="button" onclick="window.print()">Print FareLang matrix</button>
+                        <a href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf">Historical LTFRB guide (2023 PDF)</a>
+                    </div>
                 </aside>
             </div>
         </main>
     </div>
-    @if (!Model.IsAdminPreview)
-    {
-        <partial name="_MobileTabs" />
-    }
 </body>
 </html>
