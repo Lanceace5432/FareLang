@@ -88,9 +88,9 @@ namespace FareLang
                 .UseSeeding((context, _) =>
                     FareMatrixSeeder.Seed((FareLangDbContext)context)));
 
-            builder.Services.AddScoped<IFareMatrixRepository,
-                FareMatrixRepository>();
-
+            builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
+            builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
+            builder.Services.AddScoped<FareMatrixService>();
             builder.Services.AddScoped<FareCalculationService>();
 
             var app = builder.Build();
