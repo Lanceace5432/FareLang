@@ -9,7 +9,8 @@ export function guideEntry(journey, source) {
     return {
         distance: reviewed ? journey.distanceKm : mapped?.distanceKm ?? null,
         confidence: mapped ? 'Estimated' : journey.confidence,
-        note: source === 'demo' ? 'Demo only' : mapped ? 'Mapped path · route distance not verified'
+        note: source === 'demo' ? 'Demo only' : mapped
+            ? (journey.fareEligible ? 'Mapped path · distance not verified' : 'Distance not verified · vehicle class pending')
             : !journey.fareEligible ? 'Vehicle class pending'
             : !fare ? 'No route fare' : journey.isMatrixFare ? 'Matrix fare' : 'Estimated fare',
         matrix: source === 'database' && fare === journey && journey.isMatrixFare === true,

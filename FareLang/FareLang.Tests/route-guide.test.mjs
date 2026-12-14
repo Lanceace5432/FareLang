@@ -11,7 +11,7 @@ test('a mapped planning price never becomes a certified distance or fare', () =>
     assert.equal(row.distance, 11.997);
     assert.equal(row.matrix, false);
     assert.equal(row.discounted, 29);
-    assert.match(row.note, /not verified/);
+    assert.match(row.note, /not verified.*vehicle class pending/);
     assert.equal(guideEntry(pending, 'database').confidence, 'Not verified');
     assert.equal(guideEntry(pending, 'database').regular, null);
 });
