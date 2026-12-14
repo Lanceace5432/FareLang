@@ -60,8 +60,10 @@ function render() {
     $('regular').textContent = price(pair.regular);
     $('discounted').textContent = price(pair.discounted);
     $('status').textContent = 'Vehicle eligibility · ' + (eligible ? 'Confirmed at export' : 'Unconfirmed');
-    $('note').textContent = (pair.distanceKm == null ? 'Outside the supported 1–50 km range. ' :
-        draft || !eligible ? 'Conditional estimate only. No approved route fare. ' : 'Reviewed at export. ') +
+    $('note').textContent = (pair.distanceKm == null ? 'Outside the supported range of positive distances up to 50 km. ' :
+        pair.isMatrixFare ? 'Published matrix fare at export. ' :
+        draft || !eligible ? 'Conditional estimate only. No approved route fare. ' :
+        'Estimated fare. Check the posted matrix. ') +
         (trip === 'MJ_TR_9279638' && first === 0 ? 'Check the long gap from PITX to R. Layug.' : '');
     $('details').textContent = trip + (draft ? ' · Unreviewed map projections' : ' · Reviewed distances');
     $('stops').replaceChildren();

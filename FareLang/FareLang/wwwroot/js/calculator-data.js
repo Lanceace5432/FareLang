@@ -37,12 +37,15 @@ export function validSnapshot(data, source) {
             journey.originId === journey.destinationId || !hasText(journey.routeId) ||
             !vehicles.includes(journey.vehicle)) return false;
 
-        const { confidence, distanceKm, regularFare, discountedFare, fareEligible } = journey;
+        const { confidence, distanceKm, regularFare, discountedFare, fareEligible, isMatrixFare } = journey;
         if (fareEligible !== undefined && typeof fareEligible !== 'boolean') return false;
+        if (isMatrixFare !== undefined && typeof isMatrixFare !== 'boolean') return false;
+        if (isMatrixFare && (confidence !== 'Verified' || fareEligible !== true ||
+            (distanceKm > 4 && !Number.isInteger(distanceKm)))) return false;
         const unpriced = regularFare === null && discountedFare === null;
         if (confidence === 'Not verified') return distanceKm === null && unpriced;
         if (!['Verified', 'Estimated'].includes(confidence) ||
-            !Number.isFinite(distanceKm) || distanceKm < 1 || distanceKm > 50) return false;
+            !positive(distanceKm) || distanceKm > 50) return false;
         if (fareEligible === false) return unpriced;
         return positive(regularFare) && positive(discountedFare) && discountedFare <= regularFare;
     });

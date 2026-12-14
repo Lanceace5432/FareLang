@@ -6,8 +6,9 @@ import { matchJourney, validSnapshot } from '../FareLang/wwwroot/js/calculator-d
 import { createWorksheet, checkEvidence } from './pilot-evidence.mjs';
 
 const [origin, mode, file, ...extra] = process.argv.slice(2);
-assert.ok(origin && !extra.length && (mode === undefined || (['--template', '--evidence'].includes(mode) && file)),
-    'Usage: node check-modern-pilot.mjs <backend-origin> [--template file | --evidence file]');
+assert.ok(origin && !extra.length && (mode === undefined ||
+    (['--template', '--field-sheet', '--evidence'].includes(mode) && file)),
+    'Usage: node check-modern-pilot.mjs <backend-origin> [--template file | --field-sheet file.html | --evidence file]');
 const source = 'https://raw.githubusercontent.com/ParaOrg/Para/6b5af128d531912a36c6cef96f601af74d0192a2/public/data/osm-routes/v1';
 
 async function readJson(url) {
@@ -79,7 +80,12 @@ for (const [id, start, end, count] of [
 }
 
 // Keep the private evidence local and separate from the unpriced API snapshot.
-if (mode === '--template') {
+if (mode === '--field-sheet') {
+    const template = await readFile(new URL('../../scripts/PilotFieldSheet.html', import.meta.url), 'utf8');
+    const worksheet = JSON.stringify(createWorksheet(trips)).replaceAll('<', '\\u003c');
+    await writeFile(file, template.replace('/*WORKSHEET*/', () => worksheet), { flag: 'wx' });
+    console.log('Created a printable field sheet. Export any entries before closing it.');
+} else if (mode === '--template') {
     await writeFile(file, JSON.stringify(createWorksheet(trips), null, 2) + '\n', { flag: 'wx' });
     console.log('Created a blank worksheet for both directions. Keep it outside Git.');
 } else if (mode === '--evidence') {

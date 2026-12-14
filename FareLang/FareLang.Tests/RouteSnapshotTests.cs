@@ -88,6 +88,7 @@ public sealed class RouteSnapshotTests
         var journey = Assert.Single(snapshot.Journeys);
         Assert.Equal(("A", "B", "Verified"), (journey.OriginId, journey.DestinationId, journey.Confidence));
         Assert.Equal(7m, journey.DistanceKm);
+        Assert.True(journey.IsMatrixFare);
         Assert.Equal(24.25m, journey.RegularFare);
         Assert.Equal(19.25m, journey.DiscountedFare);
     }
@@ -109,6 +110,7 @@ public sealed class RouteSnapshotTests
         Assert.Contains(Assert.Single(before.Journeys), after.Journeys);
         var inbound = Assert.Single(after.Journeys, j => j.OriginId == "B" && j.DestinationId == "A");
         Assert.Equal("Estimated", inbound.Confidence);
+        Assert.False(inbound.IsMatrixFare);
         Assert.Equal(8m, inbound.DistanceKm);
         Assert.Equal(26.50m, inbound.RegularFare);
         Assert.Equal(21.25m, inbound.DiscountedFare);
@@ -203,7 +205,10 @@ public sealed class RouteSnapshotTests
     }
 
     [Theory]
-    [InlineData(0.5, false)]
+    [InlineData(-0.5, false)]
+    [InlineData(0, false)]
+    [InlineData(0.001, true)]
+    [InlineData(0.999, true)]
     [InlineData(1, true)]
     [InlineData(50, true)]
     [InlineData(50.5, false)]
@@ -212,9 +217,52 @@ public sealed class RouteSnapshotTests
         var result = RouteSnapshot.Build("database", Matrix, [Stop("A", 1, 0), Stop("B", 2, (decimal)km)]);
         var journey = Assert.Single(result.Journeys);
         Assert.Equal(supported ? "Verified" : "Not verified", journey.Confidence);
-        Assert.Equal(supported, journey.DistanceKm.HasValue);
+        Assert.Equal(supported ? (decimal)km : (decimal?)null, journey.DistanceKm);
         Assert.Equal(supported, journey.RegularFare.HasValue);
         Assert.Equal(supported, journey.DiscountedFare.HasValue);
+    }
+
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public void All157SyntheticJourneysRequireReviewedDistancesAndTheirOwnServiceApproval(
+        bool reviewed, bool outboundEligible, bool returnEligible)
+    {
+        // Fictional readings with the pilot's stop counts and one shared terminal.
+        RouteStop[] Trip(string id, bool eligible, decimal[] readings) =>
+            readings.Select((km, i) =>
+            {
+                var shared = id == "out" ? i == 0 : i == readings.Length - 1;
+                return Stop(shared ? "Hub" : id + i, i + 1, reviewed ? km : null,
+                    reviewed ? "Verified" : "Not verified") with { TripId = id, FareEligible = eligible };
+            }).ToArray();
+        var outbound = Trip("out", outboundEligible,
+            [0, .30m, .61m, .93m, 1.23m, 1.50m, 1.82m, 2.75m, 4.12m, 5.95m, 7.84m, 8.65m, 10.13m, 11.82m]);
+        var inbound = Trip("back", returnEligible,
+            [0, 4.85m, 5.83m, 6.54m, 7.15m, 7.52m, 7.79m, 8.11m, 8.38m, 8.75m, 9.05m, 10.68m]);
+
+        var snapshot = RouteSnapshot.Build("database", Matrix, [.. outbound, .. inbound]);
+        var pairs = snapshot.Journeys.ToDictionary(j => (j.OriginId, j.DestinationId));
+        Assert.Equal(25, snapshot.Stops.Count);
+        Assert.Equal(157, pairs.Count);
+        Assert.Equal(reviewed ? 36 : 0, pairs.Values.Count(j => j.DistanceKm < 1m));
+        static decimal RoundFare(decimal fare) => Math.Round(fare * 4m, MidpointRounding.AwayFromZero) / 4m;
+        foreach (var trip in new[] { outbound, inbound })
+        foreach (var from in trip)
+        foreach (var to in trip.Skip(from.Sequence))
+        {
+            var journey = pairs[(from.StopId, to.StopId)];
+            var km = to.CumulativeKm - from.CumulativeKm;
+            Assert.Equal(km, journey.DistanceKm);
+            Assert.Equal(from.Confidence, journey.Confidence);
+            Assert.Equal(from.FareEligible, journey.FareEligible);
+            Assert.Equal(from.FareEligible && km.HasValue && (km <= 4m || km % 1m == 0m), journey.IsMatrixFare);
+            decimal? subtotal = km.HasValue && from.FareEligible ? 17m + 2.4m * Math.Max(0m, km.Value - 4m) : null;
+            Assert.Equal(subtotal.HasValue ? RoundFare(subtotal.Value) : (decimal?)null, journey.RegularFare);
+            Assert.Equal(subtotal.HasValue ? RoundFare(subtotal.Value * .8m) : (decimal?)null, journey.DiscountedFare);
+        }
     }
 
     [Fact]

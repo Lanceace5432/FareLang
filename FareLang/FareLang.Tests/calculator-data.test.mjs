@@ -146,6 +146,20 @@ test('a matched distance can be displayed without authorizing a fare', () => {
     assert.ok(canShowFare({ ...journey, fareEligible: true }, 'database'));
 });
 
+test('short rides preserve reviewed kilometers and matrix fares need both approvals', () => {
+    const ride = { ...journey, distanceKm: 0.407, confidence: 'Verified', fareEligible: true,
+        regularFare: 17, discountedFare: 13.5, isMatrixFare: true };
+    const data = { ...snapshot, estimateFares, journeys: [ride] };
+    const valid = changes => validSnapshot({ ...data, journeys: [{ ...ride, ...changes }] }, 'database');
+    assert.ok(valid({}));
+    assert.equal(fareForStops(data, ...snapshot.stops, 'Modern').quote, ride);
+    for (const change of [{ distanceKm: 0 }, { distanceKm: -1 }, { confidence: 'Estimated' },
+        { distanceKm: 4.01 }, { fareEligible: undefined }, { isMatrixFare: 'true' },
+        { fareEligible: false, regularFare: null, discountedFare: null }]) assert.equal(valid(change), false);
+    assert.ok(valid({ distanceKm: 4.01, isMatrixFare: false }));
+    assert.ok(valid({ fareEligible: false, regularFare: null, discountedFare: null, isMatrixFare: false }));
+});
+
 test('legacy cached trips retain stop matching without implying fare eligibility', () => {
     assert.ok(validSnapshot(snapshot, 'database'));
     assert.equal(canShowFare(journey, 'database'), false);

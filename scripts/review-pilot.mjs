@@ -35,8 +35,11 @@ export function prepareReview(rows, sheet, scope) {
     const visits = rows.map((r, i) => ({
         seq: r.stop_sequence, id: r.stop_id, draft: r.cumulative_km, reading: t.stops[i].cumulativeKm
     }));
+    // Mirrors of the two OSM relations can have different URLs and rounded
+    // lengths. Neither is independent mileage. Other sources still need review.
+    const mapRecord = /(?:openstreetmap\.org\/relation\/|cualbondi\.com\/ph\/r\/w|osm-routes\/v1\/r)(?:9279677|9279638)\b/i;
     assert.ok(visits.some(v => Math.abs(v.reading - visits[0].reading - v.draft) > 1e-9) &&
-        ![t.readingsSource, t.independentSource].some(s => s.trim() === rows[0].source) &&
+        ![t.readingsSource, t.independentSource].some(s => s.trim() === rows[0].source || mapRecord.test(s)) &&
         t.method.trim() !== rows[0].method, 'Map projections cannot verify measured kilometers.');
     return { ...review, visits, expectedKm: t.expectedKm, source: t.readingsSource, method: t.method,
         independent: t.independentSource, draftSource: rows[0].source, draftMethod: rows[0].method };
