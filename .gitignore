@@ -487,6 +487,8 @@ FareLang-Modern-*.zip
 FareLang-Modern-*.xlsx
 FareLang_Modern_Jeepney_*.xlsx
 *.pilot-evidence.json
+*.pilot-preview.html
+*.pilot-review.sql
 routes.csv
 trips.csv
 stops.csv

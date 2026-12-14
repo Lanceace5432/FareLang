@@ -163,6 +163,26 @@ public sealed class RouteSnapshotTests
     }
 
     [Fact]
+    public void EligibleJourneyWinsWithoutBorrowingAnotherTripsBetterDistance()
+    {
+        var a = Stop("A", 1, 0);
+        var b = Stop("B", 2, 7);
+        foreach (var route in new[] { "First", "ZLast" })
+        {
+            var result = RouteSnapshot.Build("database", Matrix, [
+                a with { FareEligible = false }, b,
+                a with { RouteId = route }, b with { RouteId = route, CumulativeKm = 8, Confidence = "Estimated" }
+            ]);
+            var journey = Assert.Single(result.Journeys);
+            Assert.Equal(route, journey.RouteId);
+            Assert.Equal("Estimated", journey.Confidence);
+            Assert.Equal(8m, journey.DistanceKm);
+            Assert.Equal(26.50m, journey.RegularFare);
+            Assert.Equal(21.25m, journey.DiscountedFare);
+        }
+    }
+
+    [Fact]
     public void BestEvidenceWinsSeparatelyForEachVehicle()
     {
         var a = Stop("A", 1, 0);

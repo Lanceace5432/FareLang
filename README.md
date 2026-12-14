@@ -6,6 +6,8 @@ FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Trad
 
 The [Lawton–PITX pilot](docs/BE-04.md) matches both mapped directions. Trip Details shows stop matching, distance confidence and fare eligibility separately. While [service and distance checks](docs/pilot-evidence-audit.md) remain open, selecting two stops gives an **Estimated fare**. Riders who know the road distance can choose **Estimate by distance**. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
 
+Reviewers can [preview real stop selections privately](docs/pilot-review.md#preview-real-stop-selections-privately) with the draft map distances and active matrix. The [approval workflow](docs/pilot-review.md#prepare-a-first-approval) checks service and measured distance independently for each direction. The public API only prices an eligible journey with a reviewed distance in range.
+
 ## Run the frontend
 
 Install the .NET 10 SDK. From the repository root, run
@@ -87,7 +89,7 @@ Open [the backend](https://localhost:7044). Use a migration role for setup and a
 3. For this revision, apply [the review migration](docs/pilot-distance-review.sql) once after BE-04. The backend reads `farelang.reviewed_route_stops`. The old view stays unpriced for existing deployments. Follow the [pilot review guide](docs/pilot-review.md) to stage estimates and check access.
 4. Check the pilot against the source before expanding coverage. Keep original evidence private. Use cumulative **kilometers** along the trip and an explicit confidence label. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
 
-The matcher subtracts the boarding reading from the alighting reading on the same trip. Every intervening reading must increase. A return journey needs its own forward match. For each vehicle and stop pair the best supported journey wins, then route ID, trip ID and earliest positions break ties. The browser shows the chosen route ID.
+The matcher subtracts the boarding reading from the alighting reading on the same trip. Every intervening reading must increase. A return journey needs its own forward match. For each vehicle and stop pair a priced journey takes priority, then distance confidence, route ID, trip ID and earliest positions break ties. The browser shows the chosen route ID.
 
 ### Fare rules and administrator access
 
@@ -147,7 +149,7 @@ Check that `/api/routes` returns `source` equal to `database` and both public ma
 
 ```sh
 dotnet test FareLang/FareLang.slnx
-node --test FareLang/FareLang.Tests/*.test.mjs
+node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 ```
 
 Use Node.js 22.18+ for the JavaScript checks. The .NET suite uses isolated fixtures and in-memory SQLite. It checks the PostgreSQL model without connecting to a shared database. Run the real dataset and hosting checks separately.

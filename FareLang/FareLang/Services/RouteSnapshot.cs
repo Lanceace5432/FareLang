@@ -73,9 +73,14 @@ public sealed record RouteSnapshot(
                     var km = rank > 0 ? end.CumulativeKm - origin.CumulativeKm : null;
                     var candidate = km is >= 1m and <= 50m ? rank : 0;
                     var key = (origin.StopId, end.StopId, origin.Vehicle);
-                    // Stable tie break by route, trip and earliest forward pair.
-                    if (journeys.TryGetValue(key, out var existing) && Rank(existing.Confidence) >= candidate)
-                        continue;
+                    // A usable fare on this vehicle takes priority over a distance
+                    // from another service. Never combine evidence between trips.
+                    if (journeys.TryGetValue(key, out var existing))
+                    {
+                        var current = (existing.RegularFare.HasValue, Rank(existing.Confidence));
+                        if (current.CompareTo((eligible && candidate > 0, candidate)) >= 0)
+                            continue; // Ties keep the first route, trip and forward pair.
+                    }
 
                     journeys[key] = candidate == 0
                         ? new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
