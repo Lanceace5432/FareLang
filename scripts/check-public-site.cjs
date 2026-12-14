@@ -1,4 +1,4 @@
-// QA for the unpriced Lawton–PITX pilot. Public data only. No complaints are sent.
+// QA for the unpriced Lawton–PITX pilot and automatic estimates. Public data only.
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
 const root = new URL(process.argv[2] || 'https://farelang.vercel.app');
@@ -17,6 +17,12 @@ async function assess(browser, mobile) {
     async function open(path) {
         const res = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 60000 });
         assert.equal(res.status(), 200, path);
+        // DOMContentLoaded can precede the CDN's stylesheet responses. Check
+        // the rendered layout only once every first-party stylesheet is ready.
+        await page.waitForFunction(() => {
+            const links = [...document.querySelectorAll('link[rel="stylesheet"][href^="/css/"]')];
+            return links.length > 0 && links.every(link => link.sheet !== null);
+        });
         await page.evaluate(() => document.fonts.ready);
         const widths = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
         assert.ok(widths[0] <= widths[1] + 1, path + ' overflows ' + widths);
@@ -97,29 +103,62 @@ async function assess(browser, mobile) {
         const select = async (from, to) => {
             await page.fill('#locationInput', from);
             await page.fill('#destinationInput', to);
-            assert.equal(await text('fareAmount'), '—');
-            assert.equal(await text('distText'), '—');
         };
-        const show = async () => {
-            if (mobile) await page.click('#sheetToggle');
-            await page.check('#vehicleModern');
+        const estimate = async (distance, amount) => {
+            assert.equal(await text('fareLabel'), 'ESTIMATED FARE');
+            assert.equal(await text('fareAmount'), amount);
+            assert.equal(await text('distLabel'), 'Straight line');
+            assert.equal(await text('distText'), distance);
+            assert.match(await text('tripHint'), /Straight-line/);
         };
+        const college = 'Manila Tytana College';
+        const seaside = 'Seaside Boulevard';
+        if (mobile) await page.click('#sheetToggle');
+        await select(college, seaside);
+        await estimate('0.4 km', '₱14.00');
+        assert.match(await text('tripHint'), /No matching traditional trip/);
+        assert.ok(await page.locator('#tripChecks').isHidden());
+        await page.check('#passengerDiscounted');
+        await estimate('0.4 km', '₱11.25');
+        assert.equal(await text('fareBreakdown'), 'Regular ₱14.00 · Discount ₱2.75');
+        await page.check('#vehicleModern');
+        await estimate('0.4 km', '₱13.50');
+        assert.match(await text('tripHint'), /No matching modern trip/);
+        await page.check('#passengerRegular');
+        await estimate('0.4 km', '₱17.00');
+        assert.equal(await text('fareBreakdown'), '');
+        await select(seaside, college);
+        await estimate('0.4 km', '₱17.00');
+        assert.match(await text('routeLabel'), /9279677/);
+        assert.ok(await page.locator('#tripChecks').isVisible());
+        assert.equal(await text('distanceStatus'), 'Not verified');
+        assert.equal(await text('eligibilityStatus'), 'Pending');
+        await page.fill('#destinationInput', '');
+        assert.equal(await text('fareAmount'), '—');
+        assert.equal(await text('distText'), '—');
+        await select(college, college);
+        assert.equal(await text('fareAmount'), '—');
+        assert.equal(await text('distText'), '—');
+        console.log('Short trip estimates, vehicle and passenger changes, invalid selections passed');
+
+        // Distinct PITX platforms are 9.607 and 9.519 km from Lawton in a straight line.
         const lawton = 'Plaza Lawton';
-        await show();
         await select(lawton, 'PITX (arrival)');
         assert.match(await text('routeLabel'), /9279677/);
-        assert.equal(await text('distLabel'), 'Not verified');
+        await estimate('9.6 km', '₱30.50');
         await select('PITX (arrival)', lawton);
         assert.doesNotMatch(await text('routeLabel'), /9279/);
+        assert.match(await text('tripHint'), /No matching modern trip/);
+        await estimate('9.6 km', '₱30.50');
         await select('PITX (departure)', lawton);
         assert.match(await text('routeLabel'), /9279638/);
-        assert.equal(await text('distLabel'), 'Not verified');
+        await estimate('9.5 km', '₱30.25');
         const candidate = payload.journeys[0].fareEligible === false;
         if (candidate) {
             assert.equal(await text('eligibilityStatus'), 'Pending');
             assert.ok(await page.locator('.manual-quote').isVisible());
         }
-        console.log('Both directions matched, reverse arrival rejected, 157 journeys unpriced');
+        console.log('Both directions matched, reverse arrival rejected, 157 API journeys unpriced');
         const stamp = () => page.evaluate(() => JSON.parse(localStorage.getItem('farelang.routes.v1.database')).savedAt);
         const before = await stamp();
         await ctx.setOffline(true);
@@ -133,16 +172,20 @@ async function assess(browser, mobile) {
         }
         assert.equal(await stamp(), before);
         assert.equal(await page.locator('#locationInput').inputValue(), '');
-        await show();
+        if (mobile) await page.click('#sheetToggle');
+        await select(college, seaside);
+        await estimate('0.4 km', '₱14.00');
+        await page.check('#vehicleModern');
         await select(lawton, 'PITX (arrival)');
         assert.match(await text('routeLabel'), /9279677/);
+        await estimate('9.6 km', '₱30.50');
         const [refresh] = await Promise.all([page.waitForResponse(root.origin + '/api/routes'), ctx.setOffline(false)]);
         assert.equal(refresh.status(), 200);
         await page.waitForSelector('#retryRoutes[hidden]', { state: 'attached' });
         assert.ok(await stamp() > before);
         assert.doesNotMatch(await text('dataStatus'), /May be outdated/);
         assert.match(await text('routeLabel'), /9279677/);
-        assert.equal(await text('fareAmount'), '—');
+        await estimate('9.6 km', '₱30.50');
         console.log('Offline reload, stale warning, reconnection and selected route passed');
         if (candidate) {
             const manual = page.getByRole('link', { name: 'Estimate by distance' });

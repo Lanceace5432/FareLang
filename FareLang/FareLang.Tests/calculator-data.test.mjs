@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, canShowFare } from '../FareLang/wwwroot/js/calculator-data.js';
+import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
 
 const journey = {
     vehicle: 'Modern', originId: 'a', destinationId: 'b', routeId: 'M',
@@ -14,6 +14,64 @@ const snapshot = {
     ],
     journeys: [journey]
 };
+
+// Synthetic increasing prices make a wrong distance index visible.
+const column = base => Array.from({ length: 500 }, (_, i) => base + i * 0.25);
+const estimateFares = {
+    Traditional: { regular: column(14), discounted: column(11.25) },
+    Modern: { regular: column(17), discounted: column(13.5) }
+};
+
+test('an unmatched selection uses the chosen vehicle table without claiming a route', () => {
+    const data = { ...snapshot, estimateFares };
+    const college = { id: 'b', lat: 14.53996, lng: 120.98827 };
+    const seaside = { id: 'a', lat: 14.54358, lng: 120.98773 };
+    for (const vehicle of ['Traditional', 'Modern']) {
+        const { journey, quote } = fareForStops(data, college, seaside, vehicle);
+        assert.equal(journey, undefined);
+        assert.equal(quote.confidence, 'Estimated');
+        assert.ok(Math.abs(quote.straightLineKm - 0.407) < 0.001);
+        assert.equal(quote.regularFare, estimateFares[vehicle].regular[3]);
+        assert.equal(quote.discountedFare, estimateFares[vehicle].discounted[3]);
+    }
+});
+
+test('eligible fares take priority and pending journeys keep their own distance and status', () => {
+    const [a, b] = snapshot.stops;
+    const select = row => fareForStops({ ...snapshot, estimateFares, journeys: [row] }, a, b, 'Modern');
+    const approved = { ...journey, fareEligible: true };
+    assert.equal(select(approved).quote, approved);
+    const pending = { ...journey, fareEligible: false, regularFare: null, discountedFare: null };
+    const result = select(pending);
+    assert.equal(result.journey, pending);
+    assert.equal(result.quote.straightLineKm, null);
+    assert.equal(result.quote.regularFare, estimateFares.Modern.regular[99]);
+    assert.equal(pending.regularFare, null);
+    const unknown = { ...pending, distanceKm: null, confidence: 'Not verified' };
+    assert.ok(select(unknown).quote.straightLineKm > 1);
+    assert.equal(unknown.distanceKm, null);
+});
+
+test('invalid selections and old snapshots never create estimates', () => {
+    const data = { ...snapshot, estimateFares };
+    const [a, b] = snapshot.stops;
+    for (const destination of [null, a, { ...a, id: 'b' }, { ...b, lat: a.lat + 0.5 }]) {
+        assert.equal(fareForStops(data, a, destination, 'Traditional').quote, undefined);
+    }
+    assert.equal(fareForStops(snapshot, a, b, 'Modern').quote, undefined);
+    const close = { ...a, id: 'b', lat: a.lat + 0.0001 };
+    assert.equal(fareForStops(data, a, close, 'Traditional').quote.regularFare, 14);
+});
+
+test('malformed estimate tables are rejected before caching', () => {
+    const valid = tables => validSnapshot({ ...snapshot, estimateFares: tables }, 'database');
+    assert.ok(valid(estimateFares));
+    for (const invalid of [null, {}, { Modern: estimateFares.Modern }]) assert.equal(valid(invalid), false);
+    for (const changes of [{ regular: [14] }, { discounted: column(20) }, { regular: column(0) },
+        { discounted: column(10).reverse() }, { regular: column(Infinity) }]) {
+        assert.equal(valid({ ...estimateFares, Modern: { ...estimateFares.Modern, ...changes } }), false);
+    }
+});
 
 test('only an exact directed pair and vehicle can return a fare', () => {
     assert.equal(matchJourney(snapshot, 'a', 'b', 'Modern'), journey);

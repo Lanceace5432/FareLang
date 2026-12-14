@@ -564,12 +564,12 @@ body {
     }
 
     html,
-    .left-col.open .panel {
+    .left-col .panel {
         scrollbar-width: none;
     }
 
     html::-webkit-scrollbar,
-    .left-col.open .panel::-webkit-scrollbar {
+    .left-col .panel::-webkit-scrollbar {
         display: none;
     }
 
@@ -695,7 +695,9 @@ body {
 
     .panel {
         height: auto;
-        overflow: hidden;
+        /* Keep estimate details and saved-data warnings reachable on short screens. */
+        overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 4px 14px 12px;
         border-radius: 16px;
     }
@@ -734,11 +736,7 @@ body {
         max-height: max(190px, min(60dvh, 100dvh - 296px));
     }
 
-    .left-col.open .panel {
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scroll-behavior: smooth;
-    }
+    .left-col.open .panel { scroll-behavior: smooth; }
 
     .left-col.open .tab {
         position: sticky;

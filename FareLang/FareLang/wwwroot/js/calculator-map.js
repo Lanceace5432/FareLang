@@ -1,4 +1,4 @@
-import { fetchRoutes, savedRoutes, matchJourney, labelStops, canShowFare } from './calculator-data.js';
+import { fetchRoutes, savedRoutes, fareForStops, labelStops } from './calculator-data.js';
 
 const $ = id => document.getElementById(id);
 const source = document.body.dataset.routeSource;
@@ -21,31 +21,31 @@ function showMessage(text) {
     messageTimer = setTimeout(() => $('mapMessage').hidden = true, 5000);
 }
 
-// Display only the directed, vehicle-specific quote calculated by the server.
 function renderFare() {
     const { origin, destination } = points;
     const vehicle = document.querySelector('[name=vehicle]:checked').value;
     const discounted = $('passengerDiscounted').checked;
-    const journey = origin && destination &&
-        matchJourney(snapshot.data, origin.id, destination.id, vehicle);
+    const { journey, quote } = fareForStops(snapshot?.data, origin, destination, vehicle);
     const distance = journey?.distanceKm;
     const confidence = journey?.confidence;
-    const fare = canShowFare(journey, source)
-        ? (discounted ? journey.discountedFare : journey.regularFare) : null;
+    const straightLine = quote?.straightLineKm;
+    const fare = discounted ? quote?.discountedFare : quote?.regularFare;
 
     $('originText').textContent = origin?.name ?? '—';
     $('destText').textContent = destination?.name ?? '—';
-    $('routeLabel').textContent = journey ? 'Selected route · ' + journey.routeId : 'Selected route';
+    $('routeLabel').textContent = journey ? 'Selected route · ' + journey.routeId : 'Selected stops';
     $('routeText').textContent = origin && destination
         ? origin.label + ' → ' + destination.label
         : 'Choose two stops';
-    $('distLabel').textContent = confidence ?? 'Distance';
-    $('distText').textContent = distance ? distance + ' km' : '—';
-    $('fareLabel').textContent = fare && confidence === 'Estimated' ? 'ESTIMATED FARE' : 'FARE';
+    $('distLabel').textContent = straightLine ? 'Straight line' : confidence ?? 'Distance';
+    $('distText').textContent = straightLine
+        ? (straightLine < 0.1 ? '<0.1 km' : straightLine.toFixed(1) + ' km')
+        : distance ? distance + ' km' : '—';
+    $('fareLabel').textContent = quote?.confidence === 'Estimated' ? 'ESTIMATED FARE' : 'FARE';
     $('fareBadge').textContent = vehicle + (discounted ? ' · Discounted' : ' · Regular');
     $('fareAmount').textContent = fare ? pesos(fare) : '—';
     $('fareBreakdown').textContent = fare && discounted
-        ? 'Regular ' + pesos(journey.regularFare) + ' · Discount ' + pesos(journey.regularFare - fare)
+        ? 'Regular ' + pesos(quote.regularFare) + ' · Discount ' + pesos(quote.regularFare - fare)
         : '';
 
     $('tripChecks').hidden = !journey;
@@ -56,7 +56,7 @@ function renderFare() {
             : journey.fareEligible === true ? 'Confirmed'
             : journey.fareEligible === false ? 'Pending' : 'Unknown';
         if (!fare) hint = 'Fare unavailable.';
-        else if (confidence === 'Estimated') hint = 'Fare may vary.';
+        else if (!straightLine && quote.confidence === 'Estimated') hint = 'Fare may vary.';
     } else if (snapshot) {
         if (origin && destination) {
             hint = origin.id === destination.id ? 'Choose two different stops.'
@@ -64,6 +64,9 @@ function renderFare() {
         } else if (origin) hint = 'Origin matched. Choose a destination.';
         else if (destination) hint = 'Destination matched. Choose an origin.';
         else hint = 'Choose two stops to see a fare.';
+    }
+    if (straightLine) {
+        hint = (hint ? hint + ' ' : '') + 'Straight-line estimate. Actual fares may be higher.';
     }
     $('tripHint').textContent = hint;
 }
