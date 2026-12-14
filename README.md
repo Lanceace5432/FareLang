@@ -135,6 +135,8 @@ Use Node.js 22.18+ for the JavaScript checks. The .NET suite uses isolated fixtu
 
 For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the owner's CSV export. The check compares every directed journey and requires missing fare evidence to stay unpriced.
 
+The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
+
 | Kanban work | Next check |
 |---|---|
 | BE-04, BE-05, BE-06 | Verify imported trips, direction, confidence and vehicle pricing through the map. |

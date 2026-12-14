@@ -1,8 +1,10 @@
-import { fetchRoutes, savedRoutes, matchJourney } from './calculator-data.js';
+import { fetchRoutes, savedRoutes, matchJourney, labelStops } from './calculator-data.js';
 
 const $ = id => document.getElementById(id);
 const source = document.body.dataset.routeSource;
 const inputs = { origin: $('locationInput'), destination: $('destinationInput') };
+const picker = $('platformPicker');
+const radiusMetres = 150;
 const points = { origin: null, destination: null };
 const pesos = amount => '₱' + amount.toFixed(2);
 const date = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
@@ -30,10 +32,11 @@ function renderFare() {
     const confidence = journey?.confidence;
     const fare = discounted ? journey?.discountedFare : journey?.regularFare;
 
-    $('originText').textContent = origin?.label ?? '—';
-    $('destText').textContent = destination?.label ?? '—';
+    $('originText').textContent = origin?.name ?? '—';
+    $('destText').textContent = destination?.name ?? '—';
+    $('routeLabel').textContent = journey ? 'Selected route · ' + journey.routeId : 'Selected route';
     $('routeText').textContent = origin && destination
-        ? (journey ? journey.routeId + ' · ' : '') + origin.label + ' → ' + destination.label
+        ? origin.label + ' → ' + destination.label
         : 'Choose two stops';
     $('distLabel').textContent = confidence ?? 'Distance';
     $('distText').textContent = distance ? distance + ' km' : '—';
@@ -100,15 +103,8 @@ document.querySelectorAll('.toggle-input').forEach(input => input.addEventListen
 
 function renderSnapshot(cached) {
     const { data, savedAt } = snapshot;
-    const counts = new Map();
-    for (const { name } of data.stops) {
-        const key = name.toLowerCase();
-        counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    stops = data.stops.map(stop => ({
-        ...stop,
-        label: counts.get(stop.name.toLowerCase()) > 1 ? stop.name + ' (' + stop.id + ')' : stop.name
-    }));
+    if (picker.open) picker.close();
+    stops = labelStops(data);
     $('stopList').replaceChildren(...stops.map(stop => new Option(stop.label, stop.label)));
     for (const [kind, input] of Object.entries(inputs)) {
         input.disabled = false;
@@ -148,7 +144,10 @@ async function refresh() {
 
 if (snapshot) renderSnapshot(true);
 $('retryRoutes').addEventListener('click', refresh);
-window.addEventListener('online', refresh);
+window.addEventListener('online', () => {
+    refresh();
+    loadMap();
+});
 window.addEventListener('offline', () => { if (snapshot) renderSnapshot(true); });
 refresh();
 
@@ -156,14 +155,37 @@ refresh();
 function selectOnMap(kind, stop) {
     inputs[kind].value = stop?.label ?? '';
     select(kind, stop);
-    if (!stop) showMessage('No stop within 150 m. Choose one from Trip details.');
+    if (!stop) showMessage('No stop within ' + radiusMetres + ' m. Choose one from Trip details.');
     else if (kind === 'origin' && !points.destination) showMessage(stop.label + ' selected. Pick a destination.');
 }
+
+// Nearby platforms can share a name and overlap at city scale. Ask the rider
+// which one they mean instead of choosing whichever marker was drawn last.
+function pickPlatform(kind, stop, point = stop) {
+    if (!stop) return selectOnMap(kind, null);
+    const nearby = stops.filter(other => other.name.toLowerCase() === stop.name.toLowerCase() &&
+        map.distance(point, other) <= radiusMetres);
+    if (nearby.length === 1) return selectOnMap(kind, stop);
+    if (!picker.showModal) return showMessage('Choose a platform under Trip details.');
+
+    $('platformPrompt').textContent = 'Choose ' + kind;
+    $('platformOptions').replaceChildren(...nearby.map(candidate => {
+        const button = document.createElement('button');
+        button.textContent = candidate.label;
+        button.addEventListener('click', () => {
+            picker.close();
+            selectOnMap(kind, candidate);
+        });
+        return button;
+    }));
+    picker.showModal();
+}
+$('cancelPlatform').addEventListener('click', () => picker.close());
 
 function nearestStop(point) {
     // This radius only resolves a map tap to a stop. It never determines the billed distance.
     let nearest = null;
-    let limit = 150;
+    let limit = radiusMetres;
     for (const stop of stops) {
         const metres = map.distance(point, stop);
         if (metres <= limit) {
@@ -180,10 +202,14 @@ function drawStops() {
     for (const stop of stops) {
         const label = document.createElement('span');
         label.textContent = stop.label;
-        L.circleMarker(stop, {
+        const marker = L.circleMarker(stop, {
             radius: 7, color: '#062a81', weight: 2, fillColor: 'white', fillOpacity: 1,
             bubblingMouseEvents: false
-        }).bindTooltip(label).on('click', () => selectOnMap(selecting, stop)).addTo(stopLayer);
+        }).bindTooltip(label).on('click', () => pickPlatform(selecting, stop)).addTo(stopLayer);
+        marker.getElement().setAttribute('aria-label', stop.label);
+    }
+    if (stops.length && !points.origin && !points.destination) {
+        map.fitBounds(stops, { padding: [40, Math.min(100, map.getSize().y / 3)], maxZoom: 15 });
     }
     $('locateBtn').disabled = !stops.length || !navigator.geolocation;
 }
@@ -202,7 +228,7 @@ function initMap() {
     pinLayer = L.layerGroup().addTo(map);
     new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(map.getContainer());
     map.on('click', event => {
-        if (stops.length) selectOnMap(selecting, nearestStop(event.latlng));
+        if (stops.length) pickPlatform(selecting, nearestStop(event.latlng), event.latlng);
     });
     $('locateBtn').addEventListener('click', () => {
         showMessage('Looking for a nearby stop…');
@@ -210,14 +236,36 @@ function initMap() {
             const point = L.latLng(position.coords.latitude, position.coords.longitude);
             const stop = nearestStop(point);
             if (stop) map.setView(stop, 15);
-            selectOnMap('origin', stop);
+            pickPlatform('origin', stop, point);
         }, () => showMessage('Could not get your location. Pick a stop instead.'), { timeout: 10000 });
     });
     drawStops();
     pointsChanged();
 }
 
-const leaflet = document.createElement('script');
-leaflet.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
-leaflet.onload = initMap;
-document.head.append(leaflet);
+// The offline shell deliberately omits map assets. Retry failed loads on reconnection.
+const leafletBase = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet';
+const stylesheet = document.createElement('link');
+stylesheet.rel = 'stylesheet';
+stylesheet.href = leafletBase + '.css';
+
+function loadMap() {
+    if (map || !navigator.onLine) return;
+    function whenReady() {
+        if (!map && window.L && stylesheet.sheet) initMap();
+    }
+    if (!stylesheet.isConnected) {
+        stylesheet.onload = whenReady;
+        stylesheet.onerror = () => stylesheet.remove();
+        document.head.append(stylesheet);
+    }
+    if (!document.getElementById('leafletScript')) {
+        const script = document.createElement('script');
+        script.id = 'leafletScript';
+        script.src = leafletBase + '.js';
+        script.onload = whenReady;
+        script.onerror = () => script.remove();
+        document.head.append(script);
+    }
+}
+loadMap();

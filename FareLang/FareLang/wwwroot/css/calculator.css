@@ -355,11 +355,46 @@ body {
     min-height: 64px;
     padding: 8px 16px;
     z-index: 1000;
+    overflow-wrap: anywhere;
 }
 
     .map-banner strong {
         font-size: 1.125rem;
+        white-space: normal;
+        cursor: auto;
+        user-select: text;
     }
+
+#platformPicker {
+    width: min(320px, 90vw);
+    border: 0;
+    border-radius: 16px;
+    color: var(--color-navy);
+    font: 700 var(--text-label) var(--font-main);
+    overflow-wrap: anywhere;
+}
+
+#platformPicker::backdrop {
+    background: #00023666;
+}
+
+#platformPicker button {
+    width: 100%;
+    margin-top: 8px;
+    min-height: 44px;
+    background: var(--field);
+    border: 1px solid var(--field-border);
+    border-radius: 8px;
+    color: var(--color-accent-blue);
+    font: inherit;
+    cursor: pointer;
+}
+
+#platformPicker > button {
+    background: none;
+    border: none;
+    color: var(--color-grey-text);
+}
 
 .map-bottom {
     position: absolute;

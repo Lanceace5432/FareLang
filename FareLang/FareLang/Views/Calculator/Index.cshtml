@@ -9,8 +9,6 @@
     <title>Calculate fare | FareLang</title>
 
     <partial name="_PublicStyles" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css"
-          media="print" onload="this.media='all'" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
 </head>
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
@@ -88,11 +86,17 @@
 
             <section class="map-wrap">
                 <div class="map-card map-banner">
-                    <small>Selected Route</small>
+                    <small id="routeLabel">Selected route</small>
                     <strong id="routeText">—</strong>
                 </div>
 
                 <div id="map"><p>Select stops under Trip details if the map is unavailable.</p></div>
+
+                <dialog id="platformPicker" aria-labelledby="platformPrompt">
+                    <strong id="platformPrompt"></strong>
+                    <div id="platformOptions"></div>
+                    <button type="button" id="cancelPlatform">Cancel</button>
+                </dialog>
 
                 <div id="mapMessage" role="status" class="map-toast" hidden></div>
                 <button id="locateBtn" type="button" class="locate-btn" disabled>
