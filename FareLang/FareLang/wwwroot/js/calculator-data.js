@@ -37,12 +37,20 @@ export function validSnapshot(data, source) {
             journey.originId === journey.destinationId || !hasText(journey.routeId) ||
             !vehicles.includes(journey.vehicle)) return false;
 
-        const { confidence, distanceKm, regularFare, discountedFare, fareEligible } = journey;
+        const { confidence, distanceKm, regularFare, discountedFare, fareEligible, isMatrixFare } = journey;
         if (fareEligible !== undefined && typeof fareEligible !== 'boolean') return false;
+        if (isMatrixFare !== undefined && typeof isMatrixFare !== 'boolean') return false;
+        if (isMatrixFare && (confidence !== 'Verified' || fareEligible !== true ||
+            (distanceKm > 4 && !Number.isInteger(distanceKm)))) return false;
         const unpriced = regularFare === null && discountedFare === null;
+        const map = journey.mapEstimate;
+        if (map != null && (source !== 'database' || confidence !== 'Not verified' ||
+            journey.vehicle !== 'Modern' || !positive(map.distanceKm) || map.distanceKm > 50 ||
+            !positive(map.regularFare) || !positive(map.discountedFare) ||
+            map.discountedFare > map.regularFare)) return false;
         if (confidence === 'Not verified') return distanceKm === null && unpriced;
         if (!['Verified', 'Estimated'].includes(confidence) ||
-            !Number.isFinite(distanceKm) || distanceKm < 1 || distanceKm > 50) return false;
+            !positive(distanceKm) || distanceKm > 50) return false;
         if (fareEligible === false) return unpriced;
         return positive(regularFare) && positive(discountedFare) && discountedFare <= regularFare;
     });
@@ -114,6 +122,13 @@ export function fareForStops(data, origin, destination, vehicle) {
     if (!origin || !destination || origin.id === destination.id) return {};
     const journey = matchJourney(data, origin.id, destination.id, vehicle);
     if (canShowFare(journey, data.source)) return { journey, quote: journey };
+
+    // Use the full mapped interval priced by the server, including offline.
+    // Only copy quote fields. Map data must never grant approval or a matrix label.
+    if (journey?.mapEstimate && journey.distanceKm == null) {
+        const { distanceKm, regularFare, discountedFare } = journey.mapEstimate;
+        return { journey, quote: { mappedKm: distanceKm, regularFare, discountedFare, confidence: 'Estimated' } };
+    }
 
     const table = data.estimateFares?.[vehicle];
     if (!table) return { journey };

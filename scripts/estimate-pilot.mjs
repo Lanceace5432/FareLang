@@ -1,4 +1,4 @@
-// Review candidates only. Map data © OpenStreetMap contributors via Para, ODbL 1.0.
+// Map estimates only. Map data © OpenStreetMap contributors via Para, ODbL 1.0.
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
@@ -106,7 +106,8 @@ async function loadPilot({ id, hash, fingerprint, stops }) {
     const distances = estimate(record.line, record.stops.map(([, x, y]) => [x, y]));
     return stops.map((stop_id, i) => ({
         route_id: 'MJ_OSM_' + id, trip_id: 'MJ_TR_' + id, stop_sequence: i + 1, stop_id,
-        stop_name: record.stops[i][3], trip_fingerprint: fingerprint, ...distances[i],
+        stop_name: record.stops[i][3], lat: record.stops[i][2], lng: record.stops[i][1],
+        trip_fingerprint: fingerprint, ...distances[i],
         confidence: 'Estimated', source, method: 'Platform projection along Para line, Haversine segments (v1)'
     }));
 }
@@ -153,12 +154,22 @@ COMMIT;`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    if (process.argv.length > 3 || (process.argv.length === 3 && process.argv[2] !== '--sql'))
-        throw new Error('Usage: node scripts/estimate-pilot.mjs [--sql]');
+    if (process.argv.length > 3 || (process.argv.length === 3 && !['--sql', '--map'].includes(process.argv[2])))
+        throw new Error('Usage: node scripts/estimate-pilot.mjs [--sql | --map]');
     const trips = await Promise.all(pilots.map(loadPilot));
     const pilot = {
         attribution: '© OpenStreetMap contributors via Para, https://www.openstreetmap.org/copyright (ODbL 1.0)',
         readings: trips.flat()
     };
-    console.log(process.argv[2] === '--sql' ? stageSql(pilot) : JSON.stringify(pilot, null, 2));
+    // Public route geometry only. No private review data, eligibility or fares.
+    if (process.argv[2] === '--map') {
+        console.log(JSON.stringify({
+            attribution: pilot.attribution,
+            trips: trips.map(rows => ({
+                routeId: rows[0].route_id, tripId: rows[0].trip_id, source: rows[0].source,
+                stops: rows.map(r => ({ id: r.stop_id, name: r.stop_name, lat: r.lat, lng: r.lng,
+                    km: r.cumulative_km }))
+            }))
+        }, null, 2));
+    } else console.log(process.argv[2] === '--sql' ? stageSql(pilot) : JSON.stringify(pilot, null, 2));
 }

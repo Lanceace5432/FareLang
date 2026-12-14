@@ -61,10 +61,10 @@ var directions = rows.GroupBy(v => v.Trip).Select(group =>
     var snapshot = RouteSnapshot.Build("preview", matrix, stops);
     var pairs = snapshot.Journeys.Select(j => new
     {
-        from = j.OriginId, to = j.DestinationId, j.DistanceKm, j.Confidence,
+        from = j.OriginId, to = j.DestinationId, j.DistanceKm, j.Confidence, j.IsMatrixFare,
         // A preview is conditional. Never change the service review to obtain a quote.
-        regular = j.DistanceKm is decimal km ? FareCalculationService.CalculateFare(rule, km) : (decimal?)null,
-        discounted = j.DistanceKm is decimal d ? FareCalculationService.CalculateFare(
+        regular = j.DistanceKm is decimal km ? FareCalculationService.CalculateRouteFare(rule, km) : (decimal?)null,
+        discounted = j.DistanceKm is decimal d ? FareCalculationService.CalculateRouteFare(
             rule, d, FareCalculationService.PassengerDiscountRate) : (decimal?)null
     }).ToArray();
     Console.WriteLine($"{group.Key} · {pairs.Count(p => p.DistanceKm != null)}/{pairs.Length} supported · " +
@@ -90,7 +90,11 @@ if (args.Length == 3)
             direction.draft ? "Not verified" : pair.Confidence,
             direction.draft ? null : pair.DistanceKm,
             !direction.draft && direction.eligible ? pair.regular : null,
-            !direction.draft && direction.eligible ? pair.discounted : null, direction.eligible);
+            !direction.draft && direction.eligible ? pair.discounted : null, direction.eligible)
+        {
+            MapEstimate = direction.draft && pair.DistanceKm is decimal km
+                ? new MapEstimate(km, pair.regular!.Value, pair.discounted!.Value) : null
+        };
         if (actual.GetValueOrDefault((pair.from, pair.to)) != expected)
             throw new InvalidDataException($"Check journey {pair.from} to {pair.to}.");
     }

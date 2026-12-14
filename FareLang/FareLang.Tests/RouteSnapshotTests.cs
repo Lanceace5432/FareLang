@@ -24,6 +24,66 @@ public sealed class RouteSnapshotTests
     private static RouteStop Stop(string id, int sequence, decimal? km, string? confidence = "Verified") =>
         new("R", "outbound", "Modern", sequence, id, id, 14.60, 121.04, km, confidence, true);
 
+    private static RouteStop[] UnreviewedPilot()
+    {
+        using var stream = typeof(RouteSnapshot).Assembly.GetManifestResourceStream("FareLang.PilotMap.json");
+        using var data = JsonDocument.Parse(stream!);
+        return data.RootElement.GetProperty("trips").EnumerateArray().SelectMany(trip =>
+            trip.GetProperty("stops").EnumerateArray().Select((s, i) => new RouteStop(
+                trip.GetProperty("routeId").GetString()!, trip.GetProperty("tripId").GetString()!, "Modern",
+                i + 1, s.GetProperty("id").GetString()!, s.GetProperty("name").GetString()!,
+                s.GetProperty("lat").GetDouble(), s.GetProperty("lng").GetDouble(),
+                null, "Not verified", false))).ToArray();
+    }
+
+    [Fact]
+    public void PilotMapPricesEveryPairWithoutChangingReviews()
+    {
+        var rows = UnreviewedPilot();
+        var pairs = RouteSnapshot.Build("database", Matrix, rows).Journeys;
+        Assert.Equal(157, pairs.Count);
+        Assert.All(pairs, j =>
+        {
+            Assert.NotNull(j.MapEstimate);
+            Assert.False(j.IsMatrixFare);
+            Assert.False(j.FareEligible);
+            Assert.Equal("Not verified", j.Confidence);
+            Assert.Null(j.RegularFare);
+            Assert.Null(j.DiscountedFare);
+            Assert.Null(j.DistanceKm);
+        });
+        Assert.Equal(36, pairs.Count(j => j.MapEstimate!.DistanceKm < 1m));
+        MapEstimate? Estimate(int i, int j) => Assert.Single(pairs, p =>
+            p.OriginId == rows[i].StopId && p.DestinationId == rows[j].StopId).MapEstimate;
+        Assert.Equal(new MapEstimate(11.997m, 36.25m, 29m), Estimate(0, 13));
+        Assert.Equal(new MapEstimate(11.473m, 35m, 28m), Estimate(14, 25));
+        Assert.Equal(new MapEstimate(.407m, 17m, 13.50m), Estimate(7, 8));
+        var next = Matrix with { Rules = new Dictionary<JeepneyType, FareRule>(Matrix.Rules)
+            { [JeepneyType.Modern] = new(21m, 3m) } };
+        Assert.Equal(21m, RouteSnapshot.Build("database", next, rows).Journeys
+            .First(j => j.MapEstimate!.DistanceKm < 1m).MapEstimate!.RegularFare);
+    }
+
+    [Fact]
+    public void MapRequiresExactUnreviewedDirectionAndYieldsToReviewedData()
+    {
+        var rows = UnreviewedPilot();
+        foreach (var change in new[] { rows[3] with { Lat = 14.65 }, rows[3] with { StopId = "changed" },
+            rows[3] with { CumulativeKm = 6m, Confidence = "Verified" } })
+        {
+            var trips = RouteSnapshot.Build("database", Matrix, [.. rows[..3], change, .. rows[4..]]);
+            Assert.Equal(66, trips.Journeys.Count(j => j.MapEstimate != null));
+        }
+        var reviewed = rows[..14].Select((s, i) => s with
+            { CumulativeKm = i, Confidence = "Verified", FareEligible = true }).ToArray();
+        Assert.All(RouteSnapshot.Build("database", Matrix, reviewed).Journeys, j =>
+        {
+            Assert.True(j.IsMatrixFare);
+            Assert.Null(j.MapEstimate);
+        });
+        Assert.All(RouteSnapshot.Build("demo", Matrix, rows).Journeys, j => Assert.Null(j.MapEstimate));
+    }
+
     [Fact]
     public void EstimateTablesUsePublishedRatesWithoutApprovingOrAddingJourneys()
     {
@@ -88,6 +148,7 @@ public sealed class RouteSnapshotTests
         var journey = Assert.Single(snapshot.Journeys);
         Assert.Equal(("A", "B", "Verified"), (journey.OriginId, journey.DestinationId, journey.Confidence));
         Assert.Equal(7m, journey.DistanceKm);
+        Assert.True(journey.IsMatrixFare);
         Assert.Equal(24.25m, journey.RegularFare);
         Assert.Equal(19.25m, journey.DiscountedFare);
     }
@@ -109,6 +170,7 @@ public sealed class RouteSnapshotTests
         Assert.Contains(Assert.Single(before.Journeys), after.Journeys);
         var inbound = Assert.Single(after.Journeys, j => j.OriginId == "B" && j.DestinationId == "A");
         Assert.Equal("Estimated", inbound.Confidence);
+        Assert.False(inbound.IsMatrixFare);
         Assert.Equal(8m, inbound.DistanceKm);
         Assert.Equal(26.50m, inbound.RegularFare);
         Assert.Equal(21.25m, inbound.DiscountedFare);
@@ -203,7 +265,10 @@ public sealed class RouteSnapshotTests
     }
 
     [Theory]
-    [InlineData(0.5, false)]
+    [InlineData(-0.5, false)]
+    [InlineData(0, false)]
+    [InlineData(0.001, true)]
+    [InlineData(0.999, true)]
     [InlineData(1, true)]
     [InlineData(50, true)]
     [InlineData(50.5, false)]
@@ -212,9 +277,52 @@ public sealed class RouteSnapshotTests
         var result = RouteSnapshot.Build("database", Matrix, [Stop("A", 1, 0), Stop("B", 2, (decimal)km)]);
         var journey = Assert.Single(result.Journeys);
         Assert.Equal(supported ? "Verified" : "Not verified", journey.Confidence);
-        Assert.Equal(supported, journey.DistanceKm.HasValue);
+        Assert.Equal(supported ? (decimal)km : (decimal?)null, journey.DistanceKm);
         Assert.Equal(supported, journey.RegularFare.HasValue);
         Assert.Equal(supported, journey.DiscountedFare.HasValue);
+    }
+
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, false)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, true)]
+    public void All157SyntheticJourneysRequireReviewedDistancesAndTheirOwnServiceApproval(
+        bool reviewed, bool outboundEligible, bool returnEligible)
+    {
+        // Fictional readings with the pilot's stop counts and one shared terminal.
+        RouteStop[] Trip(string id, bool eligible, decimal[] readings) =>
+            readings.Select((km, i) =>
+            {
+                var shared = id == "out" ? i == 0 : i == readings.Length - 1;
+                return Stop(shared ? "Hub" : id + i, i + 1, reviewed ? km : null,
+                    reviewed ? "Verified" : "Not verified") with { TripId = id, FareEligible = eligible };
+            }).ToArray();
+        var outbound = Trip("out", outboundEligible,
+            [0, .30m, .61m, .93m, 1.23m, 1.50m, 1.82m, 2.75m, 4.12m, 5.95m, 7.84m, 8.65m, 10.13m, 11.82m]);
+        var inbound = Trip("back", returnEligible,
+            [0, 4.85m, 5.83m, 6.54m, 7.15m, 7.52m, 7.79m, 8.11m, 8.38m, 8.75m, 9.05m, 10.68m]);
+
+        var snapshot = RouteSnapshot.Build("database", Matrix, [.. outbound, .. inbound]);
+        var pairs = snapshot.Journeys.ToDictionary(j => (j.OriginId, j.DestinationId));
+        Assert.Equal(25, snapshot.Stops.Count);
+        Assert.Equal(157, pairs.Count);
+        Assert.Equal(reviewed ? 36 : 0, pairs.Values.Count(j => j.DistanceKm < 1m));
+        static decimal RoundFare(decimal fare) => Math.Round(fare * 4m, MidpointRounding.AwayFromZero) / 4m;
+        foreach (var trip in new[] { outbound, inbound })
+        foreach (var from in trip)
+        foreach (var to in trip.Skip(from.Sequence))
+        {
+            var journey = pairs[(from.StopId, to.StopId)];
+            var km = to.CumulativeKm - from.CumulativeKm;
+            Assert.Equal(km, journey.DistanceKm);
+            Assert.Equal(from.Confidence, journey.Confidence);
+            Assert.Equal(from.FareEligible, journey.FareEligible);
+            Assert.Equal(from.FareEligible && km.HasValue && (km <= 4m || km % 1m == 0m), journey.IsMatrixFare);
+            decimal? subtotal = km.HasValue && from.FareEligible ? 17m + 2.4m * Math.Max(0m, km.Value - 4m) : null;
+            Assert.Equal(subtotal.HasValue ? RoundFare(subtotal.Value) : (decimal?)null, journey.RegularFare);
+            Assert.Equal(subtotal.HasValue ? RoundFare(subtotal.Value * .8m) : (decimal?)null, journey.DiscountedFare);
+        }
     }
 
     [Fact]

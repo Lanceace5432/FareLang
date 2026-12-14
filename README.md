@@ -4,7 +4,7 @@ FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Trad
 
 [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
 
-The [Lawton–PITX pilot](docs/BE-04.md) matches both mapped directions. Trip Details shows stop matching, distance confidence and fare eligibility separately. While [service and distance checks](docs/pilot-evidence-audit.md) remain open, selecting two stops gives an **Estimated fare**. Riders who know the road distance can choose **Estimate by distance**. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
+The [Lawton–PITX pilot](docs/BE-04.md) uses [mapped route distances](docs/pilot-geometry.md) for all 157 Modern journeys. Select **Modern**, **Plaza Lawton** and **PITX (arrival)** in the database-backed calculator. The mapped journey covers 11.997 km and gives a v1 estimate of ₱36.25 regular or ₱29.00 discounted. In the other direction choose **PITX (departure)**. Trip Details shows whether the distance and fare class have been independently confirmed. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
 
 Reviewers can [preview real stop selections privately](docs/pilot-review.md#preview-real-stop-selections-privately) with the draft map distances and active matrix. The [approval workflow](docs/pilot-review.md#prepare-a-first-approval) checks service and measured distance independently for each direction. The public API only prices an eligible journey with a reviewed distance in range.
 
@@ -24,13 +24,15 @@ Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance
 
 | Distance label | Evidence | What the rider sees |
 |---|---|---|
-| **Verified** | Every cumulative reading from boarding through alighting was checked against a trusted along-route source. | The matched distance and the calculated fare. |
+| **Verified** | Every cumulative reading from boarding through alighting was checked against a trusted along-route source. | The measured distance. The fare also depends on vehicle approval and the guide's coverage. |
 | **Estimated** | At least one reading is a documented estimate, with usable readings throughout the interval. | An approximate distance and a warning that the price may vary. |
 | **Not verified** | The evidence is missing, unknown, inconsistent or outside the supported range. | The route distance stays unavailable. A separate estimate uses straight-line distance. |
 
-An eligible, directed journey with a price takes priority. Otherwise the calculator estimates the fare for the selected vehicle and passenger using the matched route distance when available, or the straight-line distance between stops. The latter can understate the road distance and fare. A price estimate does not confirm service in that direction. Check the match, eligibility, matrix date and any saved-data warning separately.
+An eligible, directed journey with a price takes priority. Otherwise the calculator estimates the fare for the selected vehicle and passenger using the reviewed distance, then a **Mapped route** when available, then the straight-line distance between stops. The latter can understate the road distance and fare. A price estimate does not confirm service in that direction. Check the match, eligibility, matrix date and any saved-data warning separately.
 
-The browser looks up the nearest 0.1 km in the published rate table for estimates. Positive distances below 1 km use the first fare tier. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) still accepts 1–50 km.
+**Matrix fare** requires a verified route distance, confirmed vehicle eligibility and a fare covered directly by the guide. The first 4 km include positive rides below 1 km. Beyond 4 km, whole kilometers match guide rows. Proportional charges for fractional kilometers remain estimates even when the route distance is verified. The API exposes this distinction through `isMatrixFare`. An offline matrix fare is labeled **Saved fare**.
+
+The server prices eligible trips and mapped estimates at the full available precision. For other estimates the browser looks up the nearest 0.1 km in the published rate table. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) still accepts 1–50 km.
 
 **Report a problem** opens the [LTFRB complaint form](https://ltfrb.gov.ph/complaints/) directly. Internet is required. FareLang sends no trip details, accepts no complaint submissions and issues no references. Old `GET /Report/Create` links redirect to the same fixed address. The historical EF migrations remain so an existing installation keeps its migration history and records. The application no longer reads or writes passenger reports.
 

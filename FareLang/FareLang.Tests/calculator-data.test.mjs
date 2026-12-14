@@ -52,6 +52,27 @@ test('eligible fares take priority and pending journeys keep their own distance 
     assert.equal(unknown.distanceKm, null);
 });
 
+test('mapped fares use server precision without granting distance or vehicle approval', () => {
+    const [a,b] = snapshot.stops;
+    const mapEstimate = {distanceKm: 11.473, regularFare: 35, discountedFare: 28};
+    const row = { ...journey, fareEligible: false, confidence: 'Not verified', distanceKm: null,
+        regularFare: null, discountedFare: null, mapEstimate };
+    const data = { ...snapshot, estimateFares, journeys: [row] };
+    assert.ok(validSnapshot(data, 'database'));
+    const { journey: result, quote } = fareForStops(data, a, b, 'Modern');
+    assert.equal(result, row);
+    assert.equal(result.fareEligible, false);
+    assert.equal(result.distanceKm, null);
+    assert.deepEqual(quote, { mappedKm: 11.473, regularFare: 35, discountedFare: 28, confidence: 'Estimated' });
+    assert.ok(fareForStops(data, b, a, 'Modern').quote.straightLineKm);
+    assert.ok(fareForStops(data, a, b, 'Traditional').quote.straightLineKm);
+    for (const change of [{distanceKm: 0}, {distanceKm: 51}, {discountedFare: 36}, {regularFare: null}]) {
+        assert.equal(validSnapshot({...data, journeys: [{...row, mapEstimate: {...mapEstimate, ...change}}]},
+            'database'), false);
+    }
+    assert.equal(validSnapshot({...data, journeys: [{...journey, mapEstimate}]}, 'database'), false);
+});
+
 test('invalid selections and old snapshots never create estimates', () => {
     const data = { ...snapshot, estimateFares };
     const [a, b] = snapshot.stops;
@@ -144,6 +165,20 @@ test('a matched distance can be displayed without authorizing a fare', () => {
     }
     assert.ok(valid({ ...journey, fareEligible: true }));
     assert.ok(canShowFare({ ...journey, fareEligible: true }, 'database'));
+});
+
+test('short rides preserve reviewed kilometers and matrix fares need both approvals', () => {
+    const ride = { ...journey, distanceKm: 0.407, confidence: 'Verified', fareEligible: true,
+        regularFare: 17, discountedFare: 13.5, isMatrixFare: true };
+    const data = { ...snapshot, estimateFares, journeys: [ride] };
+    const valid = changes => validSnapshot({ ...data, journeys: [{ ...ride, ...changes }] }, 'database');
+    assert.ok(valid({}));
+    assert.equal(fareForStops(data, ...snapshot.stops, 'Modern').quote, ride);
+    for (const change of [{ distanceKm: 0 }, { distanceKm: -1 }, { confidence: 'Estimated' },
+        { distanceKm: 4.01 }, { fareEligible: undefined }, { isMatrixFare: 'true' },
+        { fareEligible: false, regularFare: null, discountedFare: null }]) assert.equal(valid(change), false);
+    assert.ok(valid({ distanceKm: 4.01, isMatrixFare: false }));
+    assert.ok(valid({ fareEligible: false, regularFare: null, discountedFare: null, isMatrixFare: false }));
 });
 
 test('legacy cached trips retain stop matching without implying fare eligibility', () => {

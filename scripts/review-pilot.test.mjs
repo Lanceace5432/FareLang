@@ -53,6 +53,9 @@ test('draft projections, mismatched totals and missing sign-off cannot become me
     for (const changes of [
         { expectedKm: 6.24 }, { independentSource: ' TRIP LOG ' }, { measurementsConfirmed: false },
         { measuredOn: '2025-02-30' }, { readingsSource: 'Map' }, { method: 'Projection' },
+        { independentSource: 'https://cualbondi.com/ph/r/w9279638/modern-jeepney-312-pitx-lawton/' },
+        { readingsSource: 'https://www.openstreetmap.org/relation/9279677#map' },
+        { independentSource: 'https://github.com/ParaOrg/Para/blob/main/public/data/osm-routes/v1/r9279638.json' },
         { expectedKm: 6, stops: common.stops.map((s, i) => ({ ...s, cumulativeKm: 30 + i * 3 })) }
     ]) assert.throws(() => prepare({ ...distance, ...changes }, 'distance'));
 });

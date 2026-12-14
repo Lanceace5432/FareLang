@@ -20,6 +20,17 @@ ORDER BY p.trip_id, p.stop_sequence;
 
 The [map projections](pilot-geometry.md) provide estimates only. Check the return gap from PITX to R. Layug in person or against operator records. The first and last mapped platforms are boarding-only and exit-only respectively. The return uses a different PITX platform.
 
+## Collect directional records
+
+Use the [records request](pilot-evidence-audit.md#request-for-current-records) and generate a printable field sheet while both pilot directions are still unpriced. This uses the same checks as the blank JSON template.
+
+```powershell
+$sheet = Join-Path $HOME 'Lawton-PITX-field-sheet.html'
+node FareLang/FareLang.Tests/check-modern-pilot.mjs https://farelang.vercel.app --field-sheet $sheet
+```
+
+Open the sheet offline. Print before entering data or use **Download draft JSON** before closing. The file includes 14 outbound and 12 return visits with no projected kilometers. Keep the raw records, observations and exported JSON private. The sheet leaves review fields blank and all confirmations false. Use the downloaded file as the worksheet for [first approval](#prepare-a-first-approval). If a stop or vehicle differs, resolve the discrepancy before review.
+
 ## Preview real stop selections privately
 
 The read-only Supabase check on 15 December 2026 found 26 draft map projections, zero independent distance sources and zero service reviews. Both route descriptions identify Modern candidates. The [evidence audit](pilot-evidence-audit.md) explains why neither direction qualifies for sign-off.
@@ -33,19 +44,19 @@ dotnet run --file scripts/PreviewPilot.cs -- $preview
 
 Open the new file locally. Select a direction, boarding platform and later stop. The page works offline without a server. It shows how the effective Modern rate would apply to the route if eligible. The tool uses a read-only transaction, the existing route matcher and fare calculation, and the complete reviewed series or a complete set of unreviewed estimates. It stops on missing or mixed data. It never grants eligibility. Keep the private HTML outside public directories and use a new filename on each run.
 
-| Draft direction | Pairs within 1–50 km | Full trip | Conditional regular / discounted at v1 |
+| Draft direction | Supported pairs (under 1 km) | Full trip | Conditional regular / discounted at v1 |
 |---|---:|---:|---:|
-| Plaza Lawton → PITX arrival | 75 / 91 | 11.997 km | ₱36.25 / ₱29.00 |
-| PITX departure → Plaza Lawton | 46 / 66 | 11.473 km | ₱35.00 / ₱28.00 |
+| Plaza Lawton → PITX arrival | 91 / 91 (16) | 11.997 km | ₱36.25 / ₱29.00 |
+| PITX departure → Plaza Lawton | 66 / 66 (20) | 11.473 km | ₱35.00 / ₱28.00 |
 
-All 36 shorter pairs have no preview price. Public route prices remain null. The public calculator may show a separate straight-line planning estimate.
+All 36 shorter pairs use the first four kilometers' minimum. The calculator prices each [mapped interval](pilot-geometry.md) in a separate `mapEstimate` object, using the published rates. The reviewed distance and approved price fields stay null. The preview's `--check` option expects the backend with mapped estimates enabled.
 
-## What remains before a fare can appear
+## What remains before a matrix fare can appear
 
 1. **BE-19 · Confirm the service.** Check each direction against dated operator records. The [PITX guide](https://pitx.ph/passengers-guide/transport/) lists multiple Lawton services. Confirm the actual operator, platforms, path and fare category for each trip. Only an active air-conditioned Modern or electric service can receive explicit approval in `farelang.trip_service_reviews`. Keep the review source, reviewer, date and expiry private.
 2. **BE-20 · Check distances.** Use the [private worksheet](BE-04.md#check-distance-evidence) for actual stop readings and an independent total in each direction. Keep the map estimates out of that worksheet. Normalize readings to zero at the first platform. Preserve the original evidence and precision. Compare the measured series against the draft and investigate differences before approval.
 3. **Review each direction separately.** Use the procedure below for initial sign-off. A documented estimate stays Estimated after review. Never approve the draft just by changing its label.
-4. **Check the published result.** Missing, expired or non-increasing readings suppress distances for the entire direction. A changed base fingerprint removes that direction from both views. The API uses the weakest confidence across the interval and only handles journeys of 1–50 km. A reviewed distance can appear without a price. Approval of the service can enable pricing for reviewed estimates too. Compare regular and discounted fares against the effective matrix in isolation before enabling either review on the shared service.
+4. **Check the published result.** Missing, expired or non-increasing readings suppress distances for the entire direction. A changed base fingerprint removes that direction from both views. The API uses the weakest confidence across the interval and supports positive journeys through 50 km. A reviewed distance can appear without a price. Approval of the service can enable pricing for reviewed estimates too. Compare regular and discounted fares against the effective matrix in isolation before enabling either review on the shared service.
 
 ## Prepare a first approval
 

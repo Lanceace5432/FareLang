@@ -2,6 +2,25 @@
 
 **15 December 2026 · BE-19 and BE-20 remain open.** The service has a documented history. The sources below do not establish today's operator, vehicle class, exact platform sequence or independently measured kilometers in either direction. Keep the 26 map readings in draft and all 157 journeys unpriced.
 
+## What the second check established
+
+The [live feed](https://farelang.vercel.app/api/routes) returned **0 of 157** journeys with verified distance and **0 of 157** with confirmed fare eligibility. All 91 outbound and 66 inbound pairs matched the pinned stop sequences. The private preview matched the public distance, eligibility and fare fields for every pair. This checks the implementation only.
+
+The supplied Traditional and Modern PDFs match the two [audited LTFRB guides](fare-matrix-audit.md) by SHA-256. All 200 amounts in the new regular and discounted columns agreed with both the test fixture and the live calculator tables at 1–50 km. The Modern title limits the class to air-conditioned modern and electric PUJs. Neither sheet specifies an operator, line, platform, service date or route mileage. A matrix effective date identifies a rate change.
+
+| Additional source | Finding | Consequence |
+|---|---|---|
+| [GIZ field survey, §3.2](https://changing-transport.org/wp-content/uploads/2019-11_GIZ_Jeepney-Modernisation_Early-Evaluation_final.pdf#page=19) and [Table A.1, NCR row 4](https://changing-transport.org/wp-content/uploads/2019-11_GIZ_Jeepney-Modernisation_Early-Evaluation_final.pdf#page=33) | The 2019 study describes onboard GPS collection and records operational Lawton–PITX service under Ecodyip Inc. (DyipKo). | The published report lacks raw readings for these platforms. Its operational flag describes 2019. |
+| [BusinessMirror, July 2018](https://businessmirror.com.ph/2018/07/20/mahindra-turns-over-100-modern-jeepneys-to-transport-group/) and [Inquirer, July 2018](https://motioncars.inquirer.net/55418/ecodyip-invests-p2b-mahindra-puvs/) | EcoDyip acquired air-conditioned diesel vehicles. | The fleet history supports an air-conditioned candidate. The brand alone cannot establish electric propulsion or a current dispatch. |
+| TRIPKO reports for [Lawton → PITX](https://www.tripko.com.ph/post/new-hm-transport-p2p-route-alabang-town-center-to-bgc) and [PITX → Lawton](https://www.tripko.com.ph/post/a-smart-ride-experience-with-dotr-1), updated July 2021 | The payment provider references both directions. | Neither report identifies the full stop sequence, cumulative readings or current fare class. |
+| Cualbondi [outbound](https://cualbondi.com/ph/r/w9279677/modern-jeepney-312-lawton-pitx/) and [return](https://cualbondi.com/ph/r/w9279638/modern-jeepney-312-pitx-lawton/) | The 12.0 and 11.4 km listings point to the same OSM relations as the two draft trips. | These are duplicate map sources. The review tool rejects the known mirror links as measurement evidence. A reviewer must still check the provenance of other sources. |
+
+### Request for current records
+
+The [PITX contact page](https://pitx.ph/contact-us/) lists customer service at customerservice@pitx.com.ph. The following request is ready to accompany the [blank field sheet](pilot-review.md#collect-directional-records). No message has been sent.
+
+> Could you confirm which operator currently runs the Plaza Lawton–PITX modern jeepney service in each direction, including any variants via Mabini? Please provide the effective date, route authority, vehicle class, applicable fare guide, boarding and arrival bays, and the authorized sequence of stops with cumulative kilometers and a separately measured end-to-end total if available. Does the southbound trip serve the U.S. Embassy and both World Trade Center stops? Which stations are served between PITX and R. Layug on the way to Lawton? If a route has changed or ceased operating, please include the date and the current alternative. We only need route and service information, with no driver or passenger details.
+
 ## BE-19 · Service and vehicle
 
 | Evidence checked | What it establishes | What remains uncertain |

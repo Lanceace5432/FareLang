@@ -9,6 +9,7 @@ const points = { origin: null, destination: null };
 const pesos = amount => '₱' + amount.toFixed(2);
 const date = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 let snapshot = savedRoutes(source);
+let saved = true;
 let loading = false;
 let selecting = 'origin';
 let stops = [];
@@ -29,6 +30,7 @@ function renderFare() {
     const distance = journey?.distanceKm;
     const confidence = journey?.confidence;
     const straightLine = quote?.straightLineKm;
+    const mapped = quote?.mappedKm;
     const fare = discounted ? quote?.discountedFare : quote?.regularFare;
 
     $('originText').textContent = origin?.name ?? '—';
@@ -37,11 +39,13 @@ function renderFare() {
     $('routeText').textContent = origin && destination
         ? origin.label + ' → ' + destination.label
         : 'Choose two stops';
-    $('distLabel').textContent = straightLine ? 'Straight line' : confidence ?? 'Distance';
+    $('distLabel').textContent = mapped ? 'Mapped route' : straightLine ? 'Straight line' : confidence ?? 'Distance';
     $('distText').textContent = straightLine
         ? (straightLine < 0.1 ? '<0.1 km' : straightLine.toFixed(1) + ' km')
-        : distance ? distance + ' km' : '—';
-    $('fareLabel').textContent = quote?.confidence === 'Estimated' ? 'ESTIMATED FARE' : 'FARE';
+        : mapped ? mapped + ' km' : distance ? distance + ' km' : '—';
+    const matrixFare = source === 'database' && quote?.isMatrixFare === true;
+    $('fareLabel').textContent = !fare ? 'FARE' : !matrixFare ? 'ESTIMATED FARE'
+        : saved ? 'SAVED FARE' : 'MATRIX FARE';
     $('fareBadge').textContent = vehicle + (discounted ? ' · Discounted' : ' · Regular');
     $('fareAmount').textContent = fare ? pesos(fare) : '—';
     $('fareBreakdown').textContent = fare && discounted
@@ -53,12 +57,16 @@ function renderFare() {
     if (journey) {
         $('distanceStatus').textContent = distance ? confidence + ' · ' + distance + ' km' : confidence;
         $('eligibilityStatus').textContent = source === 'demo' ? 'Demo only'
-            : journey.fareEligible === true ? 'Confirmed'
+            : journey.fareEligible === true ? (saved ? 'Confirmed when saved' : 'Confirmed')
             : journey.fareEligible === false ? 'Pending' : 'Unknown';
         if (!fare) hint = 'Fare unavailable.';
         else if (source === 'database' && journey.fareEligible !== true)
             hint = 'Vehicle fare class unconfirmed.';
-        else if (!straightLine && quote.confidence === 'Estimated') hint = 'Fare may vary.';
+        else if (matrixFare) hint = saved ? 'Reconnect to check the current fare.'
+            : 'Verified route distance and confirmed vehicle class.';
+        else if (confidence === 'Verified' && distance > 4 && !Number.isInteger(distance))
+            hint = 'Distance verified. The fare uses a proportional charge for the partial kilometer.';
+        else if (!straightLine) hint = 'Fare may vary.';
     } else if (snapshot) {
         if (origin && destination) {
             hint = origin.id === destination.id ? 'Choose two different stops.'
@@ -67,10 +75,14 @@ function renderFare() {
         else if (destination) hint = 'Destination matched. Choose an origin.';
         else hint = 'Choose two stops to see a fare.';
     }
-    if (straightLine) {
+    if (mapped) {
+        hint = 'Mapped route · ' + mapped + ' km. ' +
+            (journey.fareEligible ? 'Distance unverified.' : 'Vehicle fare class unconfirmed.');
+    } else if (straightLine) {
         hint = (hint ? hint + ' ' : '') + 'Straight-line estimate. Actual fares may be higher.';
     }
     $('tripHint').textContent = hint;
+    $('mapCredit').hidden = !mapped;
 }
 
 function pointsChanged() {
@@ -116,10 +128,11 @@ for (const [kind, input] of Object.entries(inputs)) {
 document.querySelectorAll('.toggle-input').forEach(input => input.addEventListener('change', renderFare));
 
 function renderStatus(cached) {
+    saved = cached;
     const { data, savedAt } = snapshot;
     const origin = data.source === 'demo' ? 'Demo fares only' : 'Published fares';
-    const saved = cached ? ' · Saved ' + date.format(savedAt) + '. May be outdated.' : '';
-    $('dataStatus').textContent = origin + ' · v' + data.version + ' effective ' + data.effectiveDate + saved;
+    const warning = cached ? ' · Saved ' + date.format(savedAt) + '. May be outdated.' : '';
+    $('dataStatus').textContent = origin + ' · v' + data.version + ' effective ' + data.effectiveDate + warning;
     $('dataStatus').toggleAttribute('data-warning', cached || data.source === 'demo');
     $('retryRoutes').hidden = !cached;
 }
@@ -158,7 +171,7 @@ async function refresh(currentFareVersion = null) {
     try {
         next = await fetchRoutes(source, 20000, currentFareVersion);
     } catch {
-        if (snapshot) renderStatus(true);
+        if (snapshot) renderSnapshot(true);
         else {
             $('dataStatus').textContent = 'Routes unavailable. Connect to load data for the first time.';
             $('retryRoutes').hidden = false;
@@ -188,13 +201,15 @@ window.addEventListener('online', () => {
     refresh();
     loadMap();
 });
-window.addEventListener('offline', () => { if (snapshot) renderStatus(true); });
+window.addEventListener('offline', () => { if (snapshot) renderSnapshot(true); });
 
 if (source === 'database') {
     function checkFares() {
         if (document.hidden || !navigator.onLine) return;
-        // A stale or missing snapshot needs a complete refresh, even on the same version.
-        refresh(snapshot && $('retryRoutes').hidden ? snapshot.data.version : null);
+        // A review can expire at Manila midnight without a new fare publication.
+        const manilaDay = time => Math.floor((time + 8 * 3600000) / 86400000);
+        const current = snapshot && !saved && manilaDay(snapshot.savedAt) === manilaDay(Date.now());
+        refresh(current ? snapshot.data.version : null);
     }
     setInterval(checkFares, 30000);
     document.addEventListener('visibilitychange', checkFares);

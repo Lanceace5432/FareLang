@@ -4,7 +4,16 @@ public sealed record PublicStop(string Id, string Name, double Lat, double Lng);
 
 public sealed record PublicJourney(
     string OriginId, string DestinationId, string Vehicle, string RouteId,
-    string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare, bool FareEligible);
+    string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare, bool FareEligible)
+{
+    public MapEstimate? MapEstimate { get; init; }
+
+    // Distance confidence and fare precision are independent. The guide lists
+    // the minimum and whole kilometers only. Fractional add-ons are estimates.
+    public bool IsMatrixFare => FareEligible && Confidence == "Verified"
+        && RegularFare.HasValue && DiscountedFare.HasValue && DistanceKm is decimal km
+        && (km <= FareCalculationService.BaseDistanceKm || decimal.IsInteger(km));
+}
 
 // Independent of route coverage and eligibility. Index i quotes (i + 1) / 10 km.
 public sealed record EstimateFareTable(decimal[] Regular, decimal[] Discounted);
@@ -33,6 +42,7 @@ public sealed record RouteSnapshot(
         foreach (var trip in trips)
         {
             var ordered = trip.OrderBy(s => s.Sequence).ToArray();
+            var mapped = source == "database" ? PilotMap.Match(ordered) : null;
             // Eligibility is a service decision for this direction. A partial
             // approval cannot authorize any segment of the trip.
             var eligible = ordered.All(s => s.FareEligible);
@@ -71,7 +81,7 @@ public sealed record RouteSnapshot(
                         continue;
 
                     var km = rank > 0 ? end.CumulativeKm - origin.CumulativeKm : null;
-                    var candidate = km is >= 1m and <= 50m ? rank : 0;
+                    var candidate = km is > 0m and <= 50m ? rank : 0;
                     var key = (origin.StopId, end.StopId, origin.Vehicle);
                     // A usable fare on this vehicle takes priority over a distance
                     // from another service. Never combine evidence between trips.
@@ -85,10 +95,13 @@ public sealed record RouteSnapshot(
                     journeys[key] = candidate == 0
                         ? new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
                             "Not verified", null, null, null, eligible)
+                        {
+                            MapEstimate = mapped == null ? null : PilotMap.Quote(rule, mapped[j] - mapped[i])
+                        }
                         : new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
                             candidate == 2 ? "Verified" : "Estimated", km,
-                            eligible ? FareCalculationService.CalculateFare(rule, km!.Value) : null,
-                            eligible ? FareCalculationService.CalculateFare(rule, km!.Value, FareCalculationService.PassengerDiscountRate) : null,
+                            eligible ? FareCalculationService.CalculateRouteFare(rule, km!.Value) : null,
+                            eligible ? FareCalculationService.CalculateRouteFare(rule, km!.Value, FareCalculationService.PassengerDiscountRate) : null,
                             eligible);
                 }
             }
@@ -112,10 +125,9 @@ public sealed record RouteSnapshot(
             var table = new EstimateFareTable(new decimal[steps], new decimal[steps]);
             for (var i = 0; i < steps; i++)
             {
-                // Sub-kilometer estimates use the first published fare tier.
-                var km = Math.Max(1m, (i + 1) / 10m);
-                table.Regular[i] = FareCalculationService.CalculateFare(rule, km);
-                table.Discounted[i] = FareCalculationService.CalculateFare(
+                var km = (i + 1) / 10m;
+                table.Regular[i] = FareCalculationService.CalculateRouteFare(rule, km);
+                table.Discounted[i] = FareCalculationService.CalculateRouteFare(
                     rule, km, FareCalculationService.PassengerDiscountRate);
             }
             tables.Add(type.ToString(), table);
