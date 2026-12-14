@@ -96,6 +96,12 @@ function renderFare() {
     }
     if (map) {
         routeLayer.clearLayers();
+        const selected = new Set(path?.stops);
+        stopLayer.eachLayer(marker => {
+            const onPath = !path || selected.has(marker.options.stopId);
+            marker.setStyle({ opacity: onPath ? 1 : 0.4, fillOpacity: onPath ? 1 : 0.5 });
+            marker.setRadius(path ? (onPath ? 5 : 4) : 7);
+        });
         if (path) {
             // Draw the casing last, behind the blue line and clickable stops.
             for (const [color, weight] of [['#124abb', 5], ['#fff', 9]]) {
@@ -330,7 +336,7 @@ function drawStops() {
         const label = document.createElement('span');
         label.textContent = stop.label;
         const marker = L.circleMarker(stop, {
-            radius: 7, color: '#062a81', weight: 2, fillColor: 'white', fillOpacity: 1,
+            stopId: stop.id, radius: 7, color: '#062a81', weight: 2, fillColor: 'white', fillOpacity: 1,
             bubblingMouseEvents: false
         }).bindTooltip(label).on('click', () => pickPlatform(selecting, stop)).addTo(stopLayer);
         marker.getElement().setAttribute('aria-label', stop.label);
@@ -344,7 +350,7 @@ function drawStops() {
 function initMap() {
     $('map').replaceChildren();
     map = L.map('map', {
-        center: [14.5995, 121.0], zoom: 12, minZoom: 11, maxZoom: 18,
+        center: [14.5995, 121.0], zoom: 12, zoomSnap: 0.25, minZoom: 11, maxZoom: 18,
         maxBounds: [[14.2, 120.8], [14.9, 121.3]], zoomControl: false
     });
     L.control.zoom({ position: 'topright' }).addTo(map);
