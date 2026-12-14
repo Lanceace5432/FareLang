@@ -64,7 +64,14 @@
                 <section class="matrix-table-card" aria-labelledby="matrix-guide">
                     <header class="matrix-guide-heading">
                         <span><img src="~/images/fare-matrix/guide.png" alt="" /></span>
-                        <div><h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2><small>Matrix version @version.VersionNumber</small></div>
+                        <div>
+                            <h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2>
+                            <small>Matrix version @version.VersionNumber</small>
+                            @if (!Environment.IsEnvironment("Frontend") && Model.MatchesAuditedGuide)
+                            {
+                                <small class="guide-verified"> · 50 rows verified against LTFRB guide</small>
+                            }
+                        </div>
                     </header>
                     <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>

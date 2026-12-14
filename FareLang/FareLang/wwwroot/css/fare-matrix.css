@@ -530,3 +530,5 @@ body {
 #routeGuide [data-confidence] { background: #eef1f4; padding: 4px 8px; font-size: .78rem; font-weight: bold; border-radius: 7px; }
 #routeGuide [data-confidence="Verified"] { background: #d8f7e5; color: #075133; }
 #routeGuide [data-confidence="Estimated"] { background: #fff0ce; color: #753c00; }
+
+.matrix-guide-heading .guide-verified { color: #155e46; font-weight: 700; }
