@@ -136,10 +136,12 @@ Check that `/api/routes` returns `source` equal to `database` and both public ma
 
 ```sh
 dotnet test FareLang/FareLang.slnx
-node --test FareLang/FareLang.Tests/calculator-data.test.mjs
+node --test FareLang/FareLang.Tests/*.test.mjs
 ```
 
 Use Node.js 22.18+ for the JavaScript checks. The .NET suite uses isolated fixtures and in-memory SQLite. It checks the PostgreSQL model without connecting to a shared database. Run the real dataset and hosting checks separately.
+
+For BE-04, [record and check distance evidence](docs/BE-04.md#check-distance-evidence) for each direction in a private worksheet. The pilot stays unpriced pending review.
 
 For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the owner's CSV export. The check compares every directed journey and requires missing fare evidence to stay unpriced.
 
