@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
+import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, journeyPath, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
 
 const journey = {
     vehicle: 'Modern', originId: 'a', destinationId: 'b', routeId: 'M',
@@ -237,4 +237,20 @@ test('network and validation failures preserve the last valid snapshot, isolated
     localStorage.setItem = () => { throw new Error('Storage disabled'); };
     network.mock.mockImplementation(async () => Response.json(snapshot));
     assert.deepEqual((await fetchRoutes('database')).data, snapshot);
+});
+
+test('paths are optional, bounded, continuous and clipped to the selected direction', () => {
+    const a = [14.618, 121.04], b = [14.620, 121.05], c = [14.63, 121.08];
+    const data = { ...snapshot, stops: [...snapshot.stops, { id: 'c', name: 'C', lat: c[0], lng: c[1] }],
+        paths: { M: { stopIds: ['a', 'b', 'c'], legs: [[a, b], [b, c]] } } };
+    assert.ok(validSnapshot(data, 'database'));
+    assert.equal(journeyPath(snapshot, journey), null);
+    assert.deepEqual(journeyPath(data, journey).line, [a, b]);
+    assert.deepEqual(journeyPath(data, { ...journey, destinationId: 'c' }).line, [a, b, c]);
+    assert.equal(journeyPath(data, { ...journey, originId: 'b', destinationId: 'a' }), null);
+    assert.equal(journeyPath(data, { ...journey, vehicle: 'Traditional' }), null);
+    for (const invalid of [{ stopIds: ['a', 'a', 'c'] }, { stopIds: ['a', 'b', 'd'] },
+        { legs: [[a, b]] }, { legs: [[a, b], [a, c]] }, { legs: [[a, b], [b, [91, 0]]] }]) {
+        assert.equal(validSnapshot({ ...data, paths: { M: { ...data.paths.M, ...invalid } } }, 'database'), false);
+    }
 });

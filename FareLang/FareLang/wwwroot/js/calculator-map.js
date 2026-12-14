@@ -1,4 +1,4 @@
-import { fetchRoutes, savedRoutes, fareForStops, labelStops } from './calculator-data.js';
+import { fetchRoutes, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
 
 const $ = id => document.getElementById(id);
 const source = document.body.dataset.routeSource;
@@ -13,7 +13,7 @@ let saved = true;
 let loading = false;
 let selecting = 'origin';
 let stops = [];
-let map, stopLayer, pinLayer, messageTimer;
+let map, routeLayer, stopLayer, pinLayer, messageTimer;
 
 function showMessage(text) {
     $('mapMessage').textContent = text;
@@ -82,11 +82,33 @@ function renderFare() {
         hint = (hint ? hint + ' ' : '') + 'Straight-line estimate. Actual fares may be higher.';
     }
     $('tripHint').textContent = hint;
-    $('mapCredit').hidden = !mapped;
+    const path = journeyPath(snapshot?.data, journey);
+    $('mapCredit').hidden = !mapped && !path;
+    const details = $('mappedStops');
+    if (details) {
+        details.hidden = !path;
+        details.querySelector('summary').textContent = path ? 'Mapped path · ' + path.stops.length + ' stops' : '';
+        details.querySelector('ol').replaceChildren(...(path?.stops ?? []).map(id => {
+            const item = document.createElement('li');
+            item.textContent = stops.find(stop => stop.id === id).label;
+            return item;
+        }));
+    }
+    if (map) {
+        routeLayer.clearLayers();
+        if (path) {
+            // Draw the casing last, behind the blue line and clickable stops.
+            for (const [color, weight] of [['#124abb', 5], ['#fff', 9]]) {
+                L.polyline(path.line, { interactive: false, color, weight, className: 'mapped-leg' })
+                    .addTo(routeLayer).bringToBack();
+            }
+        }
+    }
+    return path;
 }
 
 function pointsChanged() {
-    renderFare();
+    const path = renderFare();
     if (map) {
         pinLayer.clearLayers();
         for (const [kind, point] of Object.entries(points)) {
@@ -98,7 +120,7 @@ function pointsChanged() {
             L.marker(point, { icon, interactive: false, keyboard: false }).addTo(pinLayer);
         }
         if (points.origin && points.destination) {
-            map.fitBounds([points.origin, points.destination], {
+            map.fitBounds([points.origin, points.destination, ...(path?.line ?? [])], {
                 padding: [40, Math.min(90, map.getSize().y / 3)], maxZoom: 15
             });
         }
@@ -125,7 +147,10 @@ for (const [kind, input] of Object.entries(inputs)) {
     });
 }
 
-document.querySelectorAll('.toggle-input').forEach(input => input.addEventListener('change', renderFare));
+document.querySelectorAll('.toggle-input').forEach(input => input.addEventListener('change', () => {
+    if (input.name === 'vehicle') pointsChanged();
+    else renderFare();
+}));
 
 function renderStatus(cached) {
     saved = cached;
@@ -290,6 +315,7 @@ function initMap() {
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
     }).addTo(map);
+    routeLayer = L.layerGroup().addTo(map);
     stopLayer = L.layerGroup().addTo(map);
     pinLayer = L.layerGroup().addTo(map);
     new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(map.getContainer());

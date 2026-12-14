@@ -32,6 +32,7 @@ export function validSnapshot(data, source) {
             !Number.isFinite(stop.lng) || Math.abs(stop.lng) > 180) return false;
         ids.add(stop.id);
     }
+    if (data.paths !== undefined && !validPaths(data.paths, ids, source)) return false;
     return data.journeys.every(journey => {
         if (!ids.has(journey?.originId) || !ids.has(journey.destinationId) ||
             journey.originId === journey.destinationId || !hasText(journey.routeId) ||
@@ -54,6 +55,37 @@ export function validSnapshot(data, source) {
         if (fareEligible === false) return unpriced;
         return positive(regularFare) && positive(discountedFare) && discountedFare <= regularFare;
     });
+}
+
+function validPaths(paths, ids, source) {
+    if (!paths || typeof paths !== 'object' || Array.isArray(paths)) return false;
+    let remaining = 20000;
+    const point = p => Array.isArray(p) && p.length === 2 &&
+        Number.isFinite(p[0]) && p[0] >= 14.35 && p[0] <= 14.785 &&
+        Number.isFinite(p[1]) && p[1] >= 120.93 && p[1] <= 121.15;
+    return Object.values(paths).every(path => {
+        const { stopIds, legs } = path ?? {};
+        return source === 'database' && Array.isArray(stopIds) && stopIds.length >= 2 &&
+            stopIds.every(id => ids.has(id)) && new Set(stopIds).size === stopIds.length &&
+            Array.isArray(legs) && legs.length === stopIds.length - 1 &&
+            legs.every((leg, i) => Array.isArray(leg) && leg.length >= 2 &&
+                (remaining -= leg.length) >= 0 && leg.every(point) &&
+                (!i || leg[0].every((n, j) => n === legs[i - 1].at(-1)[j])));
+    });
+}
+
+// No straight connectors, guessed reversals or fallback to another trip.
+export function journeyPath(data, journey) {
+    if (!journey || journey.vehicle !== 'Modern' || !data?.paths ||
+        !Object.hasOwn(data.paths, journey.routeId)) return null;
+    const { stopIds, legs } = data.paths[journey.routeId];
+    const start = stopIds.indexOf(journey.originId);
+    const end = stopIds.indexOf(journey.destinationId);
+    if (start < 0 || end <= start) return null;
+    return {
+        stops: stopIds.slice(start, end + 1),
+        line: legs.slice(start, end).flatMap((leg, i) => i ? leg.slice(1) : leg)
+    };
 }
 
 // Older snapshots can still match stops. Only synthetic demo fares may be

@@ -37,6 +37,26 @@ public sealed class RouteSnapshotTests
     }
 
     [Fact]
+    public void PathsRequireTheExactDirectionAndRemainSeparateFromReviewedKilometers()
+    {
+        var rows = UnreviewedPilot();
+        Assert.Empty(RouteSnapshot.Build("demo", Matrix, rows).Paths);
+        var result = RouteSnapshot.Build("database", Matrix, rows);
+        Assert.Equal(2, result.Paths.Count);
+        foreach (var group in rows.GroupBy(r => r.RouteId))
+        {
+            var path = result.Paths[group.Key];
+            Assert.Equal(group.Select(r => r.StopId), path.StopIds);
+            Assert.Equal(group.Count() - 1, path.Legs.Length);
+            Assert.All(path.Legs, leg => Assert.True(leg.Length >= 2));
+        }
+        rows[0] = rows[0] with { Confidence = "Verified", CumulativeKm = 0m };
+        Assert.Equal(2, RouteSnapshot.Build("database", Matrix, rows).Paths.Count);
+        rows[1] = rows[1] with { Lat = 14.65 };
+        Assert.Single(RouteSnapshot.Build("database", Matrix, rows).Paths);
+    }
+
+    [Fact]
     public void PilotMapPricesEveryPairWithoutChangingReviews()
     {
         var rows = UnreviewedPilot();

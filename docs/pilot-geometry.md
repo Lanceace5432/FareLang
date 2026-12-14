@@ -59,3 +59,11 @@ if (Compare-Object (Get-Content $file) $map -SyncWindow 0) { throw 'Review chang
 5. Both directions must pass before the tool prints any readings. Each row has `confidence = Estimated`. Check the route and coordinates against independent evidence before marking any distance verified. Require separate vehicle eligibility evidence before issuing a matrix fare.
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Para](https://github.com/ParaOrg/Para/tree/6b5af128d531912a36c6cef96f601af74d0192a2/public/data/osm-routes/v1), 6 December 2026 extract, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Keep this attribution with exported map data.
+
+## BE-20 · Map the selected interval
+
+The embedded map now stores one ordered line per adjacent pair of stops. Regenerate it with the same `--map` command. The server supplies these lines once per matching direction in the public route snapshot, independently of the distance review. A changed platform, coordinate, name or sequence suppresses the entire affected path. The calculator clips to the selected forward interval and lists its stops even if the external map library is offline.
+
+Run `node --test scripts/estimate-pilot.test.mjs` to sum the displayed coordinates using the spherical law of cosines. This checks all 157 intervals against the rounded stop differences with a two-metre tolerance for rounding. Both calculations use the same mapped trace. This is a consistency test only.
+
+On 15 December 2026 the available field worksheet still contained no surveyed stop readings or independent totals. The 14 outward and 12 return projections remain estimates. The path from PITX departure to R. Layug needs a field check before service approval. Follow the [review procedure](pilot-review.md) for measured readings.
