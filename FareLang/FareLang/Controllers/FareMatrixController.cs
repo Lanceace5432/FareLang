@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace FareLang.Controllers;
 
 [AllowAnonymous]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("FareMatrix")]
 public class FareMatrixController(IFareMatrixRepository repository) : Controller
 {

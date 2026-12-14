@@ -90,6 +90,10 @@ namespace FareLang
             }
             else
             {
+                // Render mounts runtime credentials under /etc/secrets, outside the image.
+                if (builder.Configuration["FARELANG_SECRETS_DIR"] is { Length: > 0 } directory)
+                    builder.Configuration.AddKeyPerFile(directory, optional: false);
+
                 var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
                 if (string.IsNullOrWhiteSpace(connectionString))
                     throw new InvalidOperationException(
