@@ -81,6 +81,12 @@ export function estimate(line, platforms) {
     });
 }
 
+export async function loadPilotDirection(tripId) {
+    const pilot = pilots.find(p => 'MJ_TR_' + p.id === tripId);
+    if (!pilot) throw new Error('Unknown pilot trip');
+    return loadPilot(pilot);
+}
+
 async function loadPilot({ id, hash, fingerprint, stops }) {
     const source = base + '/r' + id + '.json';
     const response = await fetch(source, { signal: AbortSignal.timeout(30000) });

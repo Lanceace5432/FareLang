@@ -56,6 +56,8 @@ function renderFare() {
             : journey.fareEligible === true ? 'Confirmed'
             : journey.fareEligible === false ? 'Pending' : 'Unknown';
         if (!fare) hint = 'Fare unavailable.';
+        else if (source === 'database' && journey.fareEligible !== true)
+            hint = 'Vehicle fare class unconfirmed.';
         else if (!straightLine && quote.confidence === 'Estimated') hint = 'Fare may vary.';
     } else if (snapshot) {
         if (origin && destination) {
