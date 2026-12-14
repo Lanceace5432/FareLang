@@ -100,7 +100,7 @@ The application chooses the latest published matrix effective on the Philippine 
 
 Only air-conditioned Modern and electric PUJs belong to the current Modern fare category. Confirm eligibility before importing a new service. The project charges exact fractions beyond 4 km up to 50 km. Students, senior citizens and PWDs receive 20% off the unrounded subtotal. Round each payable amount once to the nearest ₱0.25, with ties away from zero. A 7 km Modern example gives ₱24.25 regular and ₱19.25 discounted.
 
-To provision the approved administrator, run this in PowerShell 7 with a 15–256 character password.
+To provision the project owner who reviews administrator requests, run `./scripts/Set-FareLangOwner.ps1` in PowerShell 7 or use these manual steps.
 
 ```powershell
 dotnet build FareLang/FareLang
@@ -116,6 +116,14 @@ Remove-Variable adminHash
 ```
 
 Restart the backend and open [Administrator Login](https://localhost:7044/Admin/Account/Login). Both login URLs share five attempts per minute per client IP. Sessions last up to 30 minutes and are stored in the server process. Sign-out or a restart revokes access.
+
+### Review administrator requests
+
+Apply the `AdminAccountRequests` migration with the backend setup command above. The backend needs SELECT, INSERT, UPDATE and DELETE on `farelang."AdminAccounts"`. Keep this table private to the backend. The frontend profile and deployments without owner credentials disable account requests.
+
+1. Applicants open **Request account** on the login page, enter their name, email and password, and keep the reference shown after submission. The backend stores a password hash. Each email can have one pending or approved account.
+2. Sign in as the configured owner and open **Pending requests** on `/Admin`. Verify the applicant and their reference through a trusted channel. The submitted email is self-reported. Requests and decisions appear in FareLang only.
+3. **Approve** enables sign-in with the submitted credentials and grants fare editing and publishing access. Only the configured owner can review requests. **Decline** removes the pending record and allows a fresh application. Tell the applicant the outcome directly.
 
 Use [Manage published fares](docs/fare-publication.md) from the administrator account. Draft preview, save, discard, confirmed publication, history and restore all use the authenticated backend. Form posts require anti-forgery tokens. Stale revisions return HTTP 409. The older development design preview still does not save changes.
 

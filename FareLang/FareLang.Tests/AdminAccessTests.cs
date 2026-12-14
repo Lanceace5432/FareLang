@@ -578,7 +578,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/")).StatusCode);
         var response = await _client.GetAsync("/Admin");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
-        Assert.Equal("/Admin/Account/Login", response.Headers.Location!.AbsolutePath);
+        Assert.Equal("/Admin/Account/Login", response.Headers.Location!.OriginalString);
     }
 
     [Theory]
@@ -699,28 +699,102 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Theory]
     [InlineData("/Account/Request")]
     [InlineData("/Admin/Account/Request")]
-    public async Task RequestFormValidatesLocallyAndOmitsPersonalDataFromTheUrl(string path)
+    public async Task RequestsRequireValidFormFieldsAndAntiforgery(string path)
     {
         var html = await _client.GetStringAsync(path);
-        Assert.Contains("action=\"/Admin/Account/RequestSubmitted\"", html);
-        Assert.Contains("id=\"FullName\"", html);
-        Assert.Contains("type=\"email\"", html);
-        Assert.Contains("type=\"password\"", html);
-        Assert.Contains("minlength=\"8\"", html);
-        Assert.Contains("At least 8 characters", html);
-        Assert.Matches(@"<input\b[^>]*type=""password""[^>]*pattern=""\.\{8,\}""", html);
-        Assert.Equal(3, Regex.Matches(html, @"<input\b[^>]*\brequired\b").Count);
-        Assert.DoesNotMatch(@"<input\b[^>]*\bname\s*=", html);
+        Assert.Contains("action=\"/Admin/Account/Request\" method=\"post\"", html);
+        Assert.DoesNotMatch(@"<input\b[^>]*type=""password""[^>]*(min|max)length=", html);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync(path, null)).StatusCode);
+        using var response = await Apply("new@example.test", "   ", path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("The Password field is required.", await response.Content.ReadAsStringAsync());
+        using var scope = _app.Services.CreateScope();
+        Assert.False(await scope.ServiceProvider.GetRequiredService<FareLangDbContext>().AdminAccounts.AnyAsync());
+    }
+
+    private async Task<HttpResponseMessage> Apply(string email, string password, string path = "/Admin/Account/Request")
+    {
+        return await _client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["FullName"] = "Test Applicant",
+            ["Email"] = email,
+            ["Password"] = password,
+            ["__RequestVerificationToken"] = await GetFormToken(path)
+        }));
+    }
+
+    [Fact]
+    public async Task RequestAliasesShareALimitSeparateFromOwnerLogin()
+    {
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.OK, (await Apply(Email, "")).StatusCode);
+        var blocked = await Apply(Email, _password, "/Account/Request");
+        Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+        Assert.Contains("Too many account requests", await blocked.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Redirect, (await Login(Email, _password)).StatusCode);
     }
 
     [Theory]
-    [InlineData("/Account/RequestSubmitted")]
-    [InlineData("/Admin/Account/RequestSubmitted")]
-    public async Task RequestPagesExplainManualApproval(string path)
+    [InlineData("approve", 1)]
+    [InlineData("approve", 300)]
+    [InlineData("decline", 32)]
+    public async Task OwnerControlsAccountAccessAndOnlyPendingRequestsCanChange(string decision, int length)
     {
-        var html = await _client.GetStringAsync(path);
-        Assert.Contains("Contact the FareLang project owner", html);
-        Assert.DoesNotContain("submitted a request", html);
-        Assert.DoesNotContain("type=\"password\"", html);
+        const string applicant = "user@example.test";
+        var password = new string('Ω', length);
+        using var submitted = await Apply(applicant, password);
+        Assert.Equal("/Admin/Account/RequestSubmitted", submitted.Headers.Location?.OriginalString);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(submitted, ".AspNetCore.Mvc.CookieTempDataProvider="));
+        var receipt = await _client.GetStringAsync(submitted.Headers.Location);
+        Assert.Contains("Request submitted", receipt);
+        Assert.DoesNotContain(password, receipt);
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
+        var account = await db.AdminAccounts.AsNoTracking().SingleAsync();
+        Assert.NotEqual(password, account.PasswordHash);
+        Assert.Contains(account.Id.ToString("N")[..8].ToUpperInvariant(), receipt);
+        var review = $"/Admin/Account/Requests/{account.Id}";
+        Assert.Equal(HttpStatusCode.Redirect, (await _client.PostAsync(review, null)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Apply(applicant.ToUpperInvariant(), _password)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Apply(Email, password)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Login(applicant, password)).StatusCode);
+
+        using var owner = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(owner, "FareLang.Admin="));
+        using var page = await _client.GetAsync("/Admin");
+        var dashboard = await page.Content.ReadAsStringAsync();
+        Assert.Contains(applicant, dashboard);
+        Assert.Contains($"action=\"{review}\"", dashboard);
+        Assert.DoesNotContain(account.PasswordHash, dashboard);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync(review, null)).StatusCode);
+        var token = await Token(page);
+        Task<HttpResponseMessage> Decide(string value) =>
+            _client.PostAsync(review, new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["decision"] = value,
+                ["__RequestVerificationToken"] = token
+            }));
+        Assert.Equal(HttpStatusCode.BadRequest, (await Decide("unknown")).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await Decide(decision)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Decide("decline")).StatusCode);
+        Assert.DoesNotContain(applicant, await _client.GetStringAsync("/Admin"));
+
+        using var login = await Login(applicant.ToUpperInvariant(), password);
+        if (decision == "decline")
+        {
+            Assert.Equal(HttpStatusCode.OK, login.StatusCode);
+            Assert.False(await db.AdminAccounts.AnyAsync());
+            Assert.Equal(HttpStatusCode.Redirect, (await Apply(applicant, password)).StatusCode);
+            Assert.NotEqual(account.Id, (await db.AdminAccounts.SingleAsync()).Id);
+            return;
+        }
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        var accountPage = await _client.GetStringAsync("/Admin");
+        Assert.Contains("Manage published fares", accountPage);
+        Assert.DoesNotContain("Pending requests", accountPage);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Decide("approve")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Apply(applicant, _password)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Login(applicant, _password)).StatusCode);
     }
 }
