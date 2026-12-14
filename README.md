@@ -4,7 +4,7 @@ FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Trad
 
 [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
 
-**Integration status** — `stable` starts at `main` (`3f97dd9`) and includes `F-01` (`dad2e85`). The frontend has sample trips. Live Modern jeepney coverage depends on the owner's dataset import and verification in BE-04 and BE-05.
+**Integration status** — `stable` starts at `main` (`3f97dd9`) and includes `F-01` (`dad2e85`). The frontend has sample trips. The [BE-04 development pilot](docs/BE-04.md) covers both mapped directions between Plaza Lawton and PITX. It shows no fares while vehicle eligibility and along-route distances remain unconfirmed.
 
 ## Run the frontend
 
@@ -80,10 +80,9 @@ Open [the backend](https://localhost:7044). Use a migration role for setup and a
 
 ### BE-04 and BE-05 dataset handoff
 
-1. The owner supplies the Modern jeepney dataset and records its source, review date, units and vehicle eligibility. Preserve original evidence outside the public response. Check stop IDs, order, direction and NCR coverage against known trips.
-2. Adapt [docs/route-stops.sql](docs/route-stops.sql) to the imported tables. It describes a read-only `farelang.route_stops` view. Its example source relation is a placeholder. The app never creates or modifies the transit dataset.
-3. Provide one reading per ordered stop, with explicit `Modern` or `Traditional`, consistent stop names and coordinates, cumulative **kilometers** and a confidence label. Mark unsupported readings `Not verified`. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
-4. Check the snapshot bounds of 2,000 readings and 5,000 forward pairs before deduplication. Use complete trips. A larger feed will need partitioning. Verify the view and `/api/routes` against a known journey before release.
+1. Follow the [import and verification notes](docs/BE-04.md). The owner's development import has 65 patterns and 26,971 forward pairs. The offline snapshot supports 2,000 readings and 5,000 pairs before deduplication.
+2. [docs/route-stops.sql](docs/route-stops.sql) creates a read-only `farelang.route_stops` view over two complete trips. The pilot has 26 readings and 157 pairs. The app never installs the view or changes transit data.
+3. Check the pilot against the source before expanding coverage. Keep original evidence private. Use cumulative **kilometers** along the trip and an explicit confidence label. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
 
 The matcher subtracts the boarding reading from the alighting reading on the same trip. Every intervening reading must increase. A return journey needs its own forward match. For each vehicle and stop pair the best supported journey wins, then route ID, trip ID and earliest positions break ties. The browser shows the chosen route ID.
 
