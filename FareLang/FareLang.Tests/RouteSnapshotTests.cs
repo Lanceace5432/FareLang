@@ -24,6 +24,66 @@ public sealed class RouteSnapshotTests
     private static RouteStop Stop(string id, int sequence, decimal? km, string? confidence = "Verified") =>
         new("R", "outbound", "Modern", sequence, id, id, 14.60, 121.04, km, confidence, true);
 
+    private static RouteStop[] UnreviewedPilot()
+    {
+        using var stream = typeof(RouteSnapshot).Assembly.GetManifestResourceStream("FareLang.PilotMap.json");
+        using var data = JsonDocument.Parse(stream!);
+        return data.RootElement.GetProperty("trips").EnumerateArray().SelectMany(trip =>
+            trip.GetProperty("stops").EnumerateArray().Select((s, i) => new RouteStop(
+                trip.GetProperty("routeId").GetString()!, trip.GetProperty("tripId").GetString()!, "Modern",
+                i + 1, s.GetProperty("id").GetString()!, s.GetProperty("name").GetString()!,
+                s.GetProperty("lat").GetDouble(), s.GetProperty("lng").GetDouble(),
+                null, "Not verified", false))).ToArray();
+    }
+
+    [Fact]
+    public void PilotMapPricesEveryPairWithoutChangingReviews()
+    {
+        var rows = UnreviewedPilot();
+        var pairs = RouteSnapshot.Build("database", Matrix, rows).Journeys;
+        Assert.Equal(157, pairs.Count);
+        Assert.All(pairs, j =>
+        {
+            Assert.NotNull(j.MapEstimate);
+            Assert.False(j.IsMatrixFare);
+            Assert.False(j.FareEligible);
+            Assert.Equal("Not verified", j.Confidence);
+            Assert.Null(j.RegularFare);
+            Assert.Null(j.DiscountedFare);
+            Assert.Null(j.DistanceKm);
+        });
+        Assert.Equal(36, pairs.Count(j => j.MapEstimate!.DistanceKm < 1m));
+        MapEstimate? Estimate(int i, int j) => Assert.Single(pairs, p =>
+            p.OriginId == rows[i].StopId && p.DestinationId == rows[j].StopId).MapEstimate;
+        Assert.Equal(new MapEstimate(11.997m, 36.25m, 29m), Estimate(0, 13));
+        Assert.Equal(new MapEstimate(11.473m, 35m, 28m), Estimate(14, 25));
+        Assert.Equal(new MapEstimate(.407m, 17m, 13.50m), Estimate(7, 8));
+        var next = Matrix with { Rules = new Dictionary<JeepneyType, FareRule>(Matrix.Rules)
+            { [JeepneyType.Modern] = new(21m, 3m) } };
+        Assert.Equal(21m, RouteSnapshot.Build("database", next, rows).Journeys
+            .First(j => j.MapEstimate!.DistanceKm < 1m).MapEstimate!.RegularFare);
+    }
+
+    [Fact]
+    public void MapRequiresExactUnreviewedDirectionAndYieldsToReviewedData()
+    {
+        var rows = UnreviewedPilot();
+        foreach (var change in new[] { rows[3] with { Lat = 14.65 }, rows[3] with { StopId = "changed" },
+            rows[3] with { CumulativeKm = 6m, Confidence = "Verified" } })
+        {
+            var trips = RouteSnapshot.Build("database", Matrix, [.. rows[..3], change, .. rows[4..]]);
+            Assert.Equal(66, trips.Journeys.Count(j => j.MapEstimate != null));
+        }
+        var reviewed = rows[..14].Select((s, i) => s with
+            { CumulativeKm = i, Confidence = "Verified", FareEligible = true }).ToArray();
+        Assert.All(RouteSnapshot.Build("database", Matrix, reviewed).Journeys, j =>
+        {
+            Assert.True(j.IsMatrixFare);
+            Assert.Null(j.MapEstimate);
+        });
+        Assert.All(RouteSnapshot.Build("demo", Matrix, rows).Journeys, j => Assert.Null(j.MapEstimate));
+    }
+
     [Fact]
     public void EstimateTablesUsePublishedRatesWithoutApprovingOrAddingJourneys()
     {

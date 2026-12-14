@@ -30,6 +30,7 @@ function renderFare() {
     const distance = journey?.distanceKm;
     const confidence = journey?.confidence;
     const straightLine = quote?.straightLineKm;
+    const mapped = quote?.mappedKm;
     const fare = discounted ? quote?.discountedFare : quote?.regularFare;
 
     $('originText').textContent = origin?.name ?? '—';
@@ -38,10 +39,10 @@ function renderFare() {
     $('routeText').textContent = origin && destination
         ? origin.label + ' → ' + destination.label
         : 'Choose two stops';
-    $('distLabel').textContent = straightLine ? 'Straight line' : confidence ?? 'Distance';
+    $('distLabel').textContent = mapped ? 'Mapped route' : straightLine ? 'Straight line' : confidence ?? 'Distance';
     $('distText').textContent = straightLine
         ? (straightLine < 0.1 ? '<0.1 km' : straightLine.toFixed(1) + ' km')
-        : distance ? distance + ' km' : '—';
+        : mapped ? mapped + ' km' : distance ? distance + ' km' : '—';
     const matrixFare = source === 'database' && quote?.isMatrixFare === true;
     $('fareLabel').textContent = !fare ? 'FARE' : !matrixFare ? 'ESTIMATED FARE'
         : saved ? 'SAVED FARE' : 'MATRIX FARE';
@@ -74,10 +75,14 @@ function renderFare() {
         else if (destination) hint = 'Destination matched. Choose an origin.';
         else hint = 'Choose two stops to see a fare.';
     }
-    if (straightLine) {
+    if (mapped) {
+        hint = 'Mapped route · ' + mapped + ' km. ' +
+            (journey.fareEligible ? 'Distance unverified.' : 'Vehicle fare class unconfirmed.');
+    } else if (straightLine) {
         hint = (hint ? hint + ' ' : '') + 'Straight-line estimate. Actual fares may be higher.';
     }
     $('tripHint').textContent = hint;
+    $('mapCredit').hidden = !mapped;
 }
 
 function pointsChanged() {

@@ -90,7 +90,11 @@ if (args.Length == 3)
             direction.draft ? "Not verified" : pair.Confidence,
             direction.draft ? null : pair.DistanceKm,
             !direction.draft && direction.eligible ? pair.regular : null,
-            !direction.draft && direction.eligible ? pair.discounted : null, direction.eligible);
+            !direction.draft && direction.eligible ? pair.discounted : null, direction.eligible)
+        {
+            MapEstimate = direction.draft && pair.DistanceKm is decimal km
+                ? new MapEstimate(km, pair.regular!.Value, pair.discounted!.Value) : null
+        };
         if (actual.GetValueOrDefault((pair.from, pair.to)) != expected)
             throw new InvalidDataException($"Check journey {pair.from} to {pair.to}.");
     }

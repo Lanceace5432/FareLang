@@ -6,6 +6,8 @@ public sealed record PublicJourney(
     string OriginId, string DestinationId, string Vehicle, string RouteId,
     string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare, bool FareEligible)
 {
+    public MapEstimate? MapEstimate { get; init; }
+
     // Distance confidence and fare precision are independent. The guide lists
     // the minimum and whole kilometers only. Fractional add-ons are estimates.
     public bool IsMatrixFare => FareEligible && Confidence == "Verified"
@@ -40,6 +42,7 @@ public sealed record RouteSnapshot(
         foreach (var trip in trips)
         {
             var ordered = trip.OrderBy(s => s.Sequence).ToArray();
+            var mapped = source == "database" ? PilotMap.Match(ordered) : null;
             // Eligibility is a service decision for this direction. A partial
             // approval cannot authorize any segment of the trip.
             var eligible = ordered.All(s => s.FareEligible);
@@ -92,6 +95,9 @@ public sealed record RouteSnapshot(
                     journeys[key] = candidate == 0
                         ? new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
                             "Not verified", null, null, null, eligible)
+                        {
+                            MapEstimate = mapped == null ? null : PilotMap.Quote(rule, mapped[j] - mapped[i])
+                        }
                         : new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
                             candidate == 2 ? "Verified" : "Estimated", km,
                             eligible ? FareCalculationService.CalculateRouteFare(rule, km!.Value) : null,

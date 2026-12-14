@@ -49,9 +49,9 @@ Open the new file locally. Select a direction, boarding platform and later stop.
 | Plaza Lawton → PITX arrival | 91 / 91 (16) | 11.997 km | ₱36.25 / ₱29.00 |
 | PITX departure → Plaza Lawton | 66 / 66 (20) | 11.473 km | ₱35.00 / ₱28.00 |
 
-All 36 shorter pairs use the first four kilometers' minimum in the conditional preview. The stored distance retains its precision. Public route prices remain null. The public calculator may show a separate straight-line planning estimate.
+All 36 shorter pairs use the first four kilometers' minimum. The calculator prices each [mapped interval](pilot-geometry.md) in a separate `mapEstimate` object, using the published rates. The reviewed distance and approved price fields stay null. The preview's `--check` option expects the backend with mapped estimates enabled.
 
-## What remains before a fare can appear
+## What remains before a matrix fare can appear
 
 1. **BE-19 · Confirm the service.** Check each direction against dated operator records. The [PITX guide](https://pitx.ph/passengers-guide/transport/) lists multiple Lawton services. Confirm the actual operator, platforms, path and fare category for each trip. Only an active air-conditioned Modern or electric service can receive explicit approval in `farelang.trip_service_reviews`. Keep the review source, reviewer, date and expiry private.
 2. **BE-20 · Check distances.** Use the [private worksheet](BE-04.md#check-distance-evidence) for actual stop readings and an independent total in each direction. Keep the map estimates out of that worksheet. Normalize readings to zero at the first platform. Preserve the original evidence and precision. Compare the measured series against the draft and investigate differences before approval.

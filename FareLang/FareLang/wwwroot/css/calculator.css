@@ -267,6 +267,9 @@ body {
     font-weight: 600;
 }
 
+#mapCredit:not([hidden]) { display: block; }
+#mapCredit a { color: inherit; }
+
 #dataStatus[data-warning] {
     color: #ffe8ae;
 }

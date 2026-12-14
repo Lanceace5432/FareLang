@@ -52,6 +52,27 @@ test('eligible fares take priority and pending journeys keep their own distance 
     assert.equal(unknown.distanceKm, null);
 });
 
+test('mapped fares use server precision without granting distance or vehicle approval', () => {
+    const [a,b] = snapshot.stops;
+    const mapEstimate = {distanceKm: 11.473, regularFare: 35, discountedFare: 28};
+    const row = { ...journey, fareEligible: false, confidence: 'Not verified', distanceKm: null,
+        regularFare: null, discountedFare: null, mapEstimate };
+    const data = { ...snapshot, estimateFares, journeys: [row] };
+    assert.ok(validSnapshot(data, 'database'));
+    const { journey: result, quote } = fareForStops(data, a, b, 'Modern');
+    assert.equal(result, row);
+    assert.equal(result.fareEligible, false);
+    assert.equal(result.distanceKm, null);
+    assert.deepEqual(quote, { mappedKm: 11.473, regularFare: 35, discountedFare: 28, confidence: 'Estimated' });
+    assert.ok(fareForStops(data, b, a, 'Modern').quote.straightLineKm);
+    assert.ok(fareForStops(data, a, b, 'Traditional').quote.straightLineKm);
+    for (const change of [{distanceKm: 0}, {distanceKm: 51}, {discountedFare: 36}, {regularFare: null}]) {
+        assert.equal(validSnapshot({...data, journeys: [{...row, mapEstimate: {...mapEstimate, ...change}}]},
+            'database'), false);
+    }
+    assert.equal(validSnapshot({...data, journeys: [{...journey, mapEstimate}]}, 'database'), false);
+});
+
 test('invalid selections and old snapshots never create estimates', () => {
     const data = { ...snapshot, estimateFares };
     const [a, b] = snapshot.stops;
