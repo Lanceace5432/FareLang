@@ -2,7 +2,7 @@
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var isHome = controller == "Home" && action == "Index";
-    var adminMatrix = controller == "AdminFareMatrix";
+    var adminMatrix = controller == "AdminFareMatrix" && action is "Traditional" or "EJeep" or "Edit" or "Updated";
     var modern = action == "EJeep" || ViewData["MatrixCategory"] as string == "EJeep";
     var matrixUrl = adminMatrix
         ? Url.Action(modern ? "EJeep" : "Traditional", "AdminFareMatrix")

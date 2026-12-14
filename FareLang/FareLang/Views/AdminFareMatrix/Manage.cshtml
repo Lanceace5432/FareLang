@@ -6,6 +6,7 @@
 <main class="matrix-editor fare-workspace">
     <h1>Manage fares</h1>
     <div class="matrix-editor-actions">
+        <a asp-controller="FareMatrix" asp-action="Index" class="matrix-editor-cancel">View fare matrix</a>
         <a asp-action="History" class="matrix-editor-cancel">Publication history</a>
         @if (Model.Revision.HasValue)
         {
@@ -16,10 +17,10 @@
         <input type="hidden" asp-for="Revision" />
         <section class="matrix-editor-card matrix-editor-section">
             <h2>@(Model.Revision.HasValue ? "Edit shared draft" : "Create a draft")</h2>
-            <p>Saving updates the shared draft only. Review the saved version separately to publish it.</p>
+            <p>Save your draft, then review and publish it to update the fare matrix and map.</p>
             @if (Model.LatestPublishedDate is { } last)
             {
-                <p>Choose a date after @last.ToString("d MMM yyyy"). Rates take effect at midnight in Manila.</p>
+                <p>Choose a date after @last.ToString("d MMM yyyy"). Today’s rates apply as soon as you publish. Future rates start at midnight in Manila.</p>
             }
             <div asp-validation-summary="All" role="alert"></div>
             <div class="matrix-editor-fields">

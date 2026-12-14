@@ -13,13 +13,18 @@ public sealed class RoutesController(
 {
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    public async Task<ActionResult<RouteSnapshot>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<RouteSnapshot>> Get(CancellationToken cancellationToken,
+        [FromQuery] int? currentFareVersion = null)
     {
         try
         {
-            var rows = await routes.ReadAsync(cancellationToken);
             var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
-            var matrix = matrices.GetVersionInEffect(today) ?? throw new FareMatrixUnavailableException();
+            var matrix = await matrices.GetVersionInEffectAsync(today) ?? throw new FareMatrixUnavailableException();
+            // Visible maps can check for a new publication without rebuilding every journey.
+            if (currentFareVersion == matrix.VersionNumber)
+                return NoContent();
+
+            var rows = await routes.ReadAsync(cancellationToken);
             return RouteSnapshot.Build(routes.Source, matrix, rows);
         }
         catch (Exception ex) when (ex is DbException or TimeoutException or InvalidDataException

@@ -174,6 +174,14 @@ test('network and validation failures preserve the last valid snapshot, isolated
     const saved = await fetchRoutes('database');
     assert.deepEqual(savedRoutes('database'), saved);
     assert.equal(savedRoutes('demo'), null);
+    network.mock.mockImplementation(async (url, options) => {
+        assert.equal(url, '/api/routes?currentFareVersion=1');
+        assert.equal(options.cache, 'no-store');
+        assert.equal(options.credentials, 'omit');
+        return new Response(null, { status: 204 });
+    });
+    assert.equal(await fetchRoutes('database', 20000, 1), null);
+    assert.deepEqual(savedRoutes('database'), saved);
     network.mock.mockImplementation(async () => Response.json({ ...snapshot, source: 'demo' }));
     await assert.rejects(fetchRoutes('database'), /Invalid route data/);
     network.mock.mockImplementation(async () => new Response(null, { status: 503 }));
@@ -182,6 +190,12 @@ test('network and validation failures preserve the last valid snapshot, isolated
         new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
     await assert.rejects(fetchRoutes('database', 10), { name: 'AbortError' });
     assert.deepEqual(savedRoutes('database'), saved);
+
+    const published = { ...snapshot, version: 2, estimateFares };
+    network.mock.mockImplementation(async () => Response.json(published));
+    const refreshed = await fetchRoutes('database', 20000, 1);
+    assert.deepEqual(refreshed.data, published);
+    assert.deepEqual(savedRoutes('database'), refreshed);
 
     records.set(records.keys().next().value, '{');
     assert.equal(savedRoutes('database'), null);

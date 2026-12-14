@@ -217,6 +217,8 @@ public sealed class FareMatrixDraftTests : IAsyncLifetime
             await AssertRejectedAsync(model => model.ModernBaseFare = amount);
             await AssertRejectedAsync(model => model.ModernRatePerKm = amount);
         }
+        await AssertRejectedAsync(model => model.TraditionalBaseFare = 0.15m);
+        await AssertRejectedAsync(model => model.ModernBaseFare = 0.15m);
         await AssertRejectedAsync(model => model.Source = null);
         await AssertRejectedAsync(model => model.Source = "  ");
         await AssertRejectedAsync(model => model.Source = new string('s', 501));

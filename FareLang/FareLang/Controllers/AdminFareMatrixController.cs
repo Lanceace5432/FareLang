@@ -27,7 +27,13 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
     }
 
     [HttpGet("Manage")]
-    public async Task<IActionResult> Manage() => View(await service.GetEditorAsync());
+    public async Task<IActionResult> Manage()
+    {
+        var model = await service.GetEditorAsync();
+        if (!model.Revision.HasValue && model.LatestPublishedDate < service.Today)
+            model.EffectiveDate = service.Today;
+        return View(model);
+    }
 
     [HttpGet("History")]
     public async Task<IActionResult> History()

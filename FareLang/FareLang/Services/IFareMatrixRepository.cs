@@ -6,5 +6,8 @@
 
         FareMatrixVersion? GetVersionInEffect(
             DateOnly date);
+
+        Task<FareMatrixVersion?> GetVersionInEffectAsync(DateOnly date) =>
+            Task.FromResult(GetVersionInEffect(date));
     }
 }

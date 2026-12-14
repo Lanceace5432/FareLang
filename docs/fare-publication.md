@@ -1,6 +1,6 @@
 # BE-09 and BE-10 · Fare administration
 
-**Scope** · The site reads effective rates from the published version with the latest applicable Manila date. Drafts share one slot across administrators. The public preview uses read-only credentials. Test publication on an isolated writable database with disposable credentials.
+**Scope** · The site reads effective rates from the published version with the latest applicable Manila date. Drafts share one slot across administrators. Test publication on an isolated writable database with disposable credentials.
 
 ## Before deploying
 
@@ -10,10 +10,11 @@
 
 ## Use the administrator pages
 
-- Sign in at `/Admin` and select **Manage published fares**. Enter both vehicle rates, a source, a change note and an effective date after all published or scheduled versions.
+- Sign in and select **Edit fare matrix** on either vehicle’s fare board, or choose **Manage published fares** from `/Admin`. Review both vehicle rates and enter a source, change note and effective date after all published or scheduled versions.
 - **Compare rates** shows the current and proposed regular and discounted fares at 4, 7 and 10 km. Use **Save draft** and reopen the editor to confirm persistence. Changes in another session invalidate the previous revision.
 - **Review saved draft** displays the stored values. Unsaved edits cannot be published. Check the confirmation box only after validating the source, all rates and the date. **Publish saved rates** permanently promotes this draft and saves the signed-in identity and UTC timestamp in one database transaction. A date that has already arrived in Manila activates the rates immediately.
-- **Publication history** separates scheduled, effective and superseded versions. **Restore into a new draft** copies the selected publication's rates and source. Choose a new date and state the reason. An existing draft must be completed or discarded first. Restoring by itself leaves the effective rates unchanged.
+- In **Publication history**, use **Check map fares** to see the effective version in the calculator. Online maps check every 30 seconds while visible and when the rider returns to the tab. A new effective version recalculates the selected trip and updates the saved fares for offline use. Offline maps show the saved version until they reconnect.
+- **Restore into a new draft** copies the selected publication's rates and source. Choose a new date and state the reason. An existing draft must be completed or discarded first. Restoring by itself leaves the effective rates unchanged.
 
 ## Release checks
 
