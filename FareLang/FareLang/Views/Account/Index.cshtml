@@ -1,3 +1,4 @@
+@model IReadOnlyList<PendingAdminRequest>?
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Environment
 @{
     Layout = "_AdminAccountLayout";
@@ -10,6 +11,32 @@
     @if (Environment.IsDevelopment())
     {
         <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Traditional">Preview guide design</a></p>
+    }
+    @if (Model != null)
+    {
+        <section class="admin-requests" aria-labelledby="requests-title">
+            <h2 id="requests-title">Pending requests (@Model.Count)</h2>
+            @if (TempData["ReviewMessage"] is string message)
+            {
+                <p role="status">@message</p>
+            }
+            @if (Model.Count > 0)
+            {
+                <p>Verify the reference with the applicant through a trusted channel. Approval lets them edit and publish fares.</p>
+            }
+            @foreach (var request in Model)
+            {
+                <article>
+                    <h3><bdi>@request.FullName</bdi></h3>
+                    <bdi>@request.Email</bdi>
+                    <p>@request.RequestedAtUtc.ToString("dd MMM yyyy HH:mm") UTC · <strong>@PendingAdminRequest.Reference(request.Id)</strong></p>
+                    <form asp-action="Review" asp-route-id="@request.Id" method="post">
+                        <button class="login-submit" name="decision" value="approve">Approve</button>
+                        <button class="login-submit decline-request" name="decision" value="decline">Decline</button>
+                    </form>
+                </article>
+            }
+        </section>
     }
     <form method="post" action="@Url.Content("~/Admin/Account/Logout")">
         @Html.AntiForgeryToken()

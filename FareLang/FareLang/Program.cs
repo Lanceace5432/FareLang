@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using FareLang.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 namespace FareLang
@@ -39,7 +40,7 @@ namespace FareLang
         {
             builder.Services.AddControllersWithViews(options =>
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-            builder.Services.AddSingleton<AdminCredentials>();
+            builder.Services.AddScoped<AdminCredentials>();
             builder.Services.AddMemoryCache();
             builder.Services.AddSingleton<ITicketStore, AdminTicketStore>();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -53,6 +54,12 @@ namespace FareLang
                         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
                     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                     options.SlidingExpiration = false;
+                    // Keep the browser on the public HTTPS origin behind Vercel and Render.
+                    options.Events.OnRedirectToLogin = context =>
+                    {
+                        context.Response.Redirect(context.Request.PathBase + context.Options.LoginPath);
+                        return Task.CompletedTask;
+                    };
                     options.Events.OnRedirectToAccessDenied = context =>
                     {
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -67,18 +74,24 @@ namespace FareLang
 
             builder.Services.AddRateLimiter(options =>
             {
-                options.AddPolicy("AdminLogin", context => RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(1)
-                    }));
+                foreach (var policy in new[] { "AdminLogin", "AccountRequest" })
+                {
+                    options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1)
+                        }));
+                }
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    await context.HttpContext.Response.WriteAsync(
-                        "Too many sign-in attempts. Try again in one minute.", cancellationToken);
+                    var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
+                    var message = policy?.PolicyName == "AccountRequest"
+                        ? "Too many account requests. Try again in one minute."
+                        : "Too many sign-in attempts. Try again in one minute.";
+                    await context.HttpContext.Response.WriteAsync(message, cancellationToken);
                 };
             });
 

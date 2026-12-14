@@ -6,9 +6,13 @@ public sealed record PublicJourney(
     string OriginId, string DestinationId, string Vehicle, string RouteId,
     string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare, bool FareEligible);
 
+// Independent of route coverage and eligibility. Index i quotes (i + 1) / 10 km.
+public sealed record EstimateFareTable(decimal[] Regular, decimal[] Discounted);
+
 public sealed record RouteSnapshot(
     string Source, int Version, DateOnly EffectiveDate,
-    IReadOnlyCollection<PublicStop> Stops, IReadOnlyCollection<PublicJourney> Journeys)
+    IReadOnlyCollection<PublicStop> Stops, IReadOnlyCollection<PublicJourney> Journeys,
+    IReadOnlyDictionary<string, EstimateFareTable> EstimateFares)
 {
     public const int MaxReadings = 2_000;
     private const int MaxPairs = 5_000;
@@ -87,7 +91,31 @@ public sealed record RouteSnapshot(
 
         if (journeys.Count == 0)
             throw new InvalidDataException("No connected stops are available.");
-        return new(source, matrix.VersionNumber, matrix.EffectiveDate, stops.Values, journeys.Values);
+        return new(source, matrix.VersionNumber, matrix.EffectiveDate, stops.Values, journeys.Values,
+            BuildEstimateFares(matrix));
+    }
+
+    private static Dictionary<string, EstimateFareTable> BuildEstimateFares(FareMatrixVersion matrix)
+    {
+        const int steps = 50 * 10;
+        var tables = new Dictionary<string, EstimateFareTable>();
+        foreach (var type in Enum.GetValues<JeepneyType>())
+        {
+            if (!matrix.Rules.TryGetValue(type, out var rule) || rule == null)
+                throw new InvalidFareRuleException();
+
+            var table = new EstimateFareTable(new decimal[steps], new decimal[steps]);
+            for (var i = 0; i < steps; i++)
+            {
+                // Sub-kilometer estimates use the first published fare tier.
+                var km = Math.Max(1m, (i + 1) / 10m);
+                table.Regular[i] = FareCalculationService.CalculateFare(rule, km);
+                table.Discounted[i] = FareCalculationService.CalculateFare(
+                    rule, km, FareCalculationService.PassengerDiscountRate);
+            }
+            tables.Add(type.ToString(), table);
+        }
+        return tables;
     }
 
     private static int Rank(string? confidence) => confidence switch

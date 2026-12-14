@@ -23,6 +23,13 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
             assert.equal(await text('fareAmount'), '—');
             assert.equal(await text('fareBreakdown'), '');
         };
+        const estimate = async (km, amount) => {
+            assert.equal(await text('fareLabel'), 'ESTIMATED FARE');
+            assert.equal(await text('fareAmount'), amount);
+            assert.equal(await text('distLabel'), 'Straight line');
+            assert.equal(await text('distText'), km.toFixed(1) + ' km');
+            assert.match(await text('tripHint'), /Straight-line/);
+        };
         const source = pilot ? 'database' : 'demo';
         const readSnapshot = () => page.evaluate(source =>
             JSON.parse(localStorage.getItem('farelang.routes.v1.' + source)), source);
@@ -55,12 +62,17 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
             assert.ok((await text('routeLabel')).includes(route));
             assert.equal(await text('routeText'), from + ' → ' + to);
             assert.ok(await page.locator('#routeText').evaluate(el => el.scrollWidth <= el.clientWidth));
-            assert.equal(await text('distLabel'), pilot ? 'Not verified' : 'Estimated');
             assert.ok(await page.locator('#tripChecks').isVisible());
             assert.equal(await text('distanceStatus'), pilot ? 'Not verified' : 'Estimated · 10 km');
             assert.equal(await text('eligibilityStatus'), pilot ? 'Pending' : 'Demo only');
-            assert.equal(await text('tripHint'), pilot ? 'Fare unavailable.' : 'Fare may vary.');
-            if (pilot) return unavailable();
+            if (pilot) {
+                await estimate(9.6, '₱24.25');
+                assert.equal(await text('fareBreakdown'), 'Regular ₱30.50 · Discount ₱6.25');
+                return;
+            }
+            assert.equal(await text('distLabel'), 'Estimated');
+            assert.equal(await text('distText'), '10 km');
+            assert.equal(await text('tripHint'), 'Fare may vary.');
             assert.equal(await text('fareAmount'), '₱25.00');
             assert.equal(await text('fareBreakdown'), 'Regular ₱31.50 · Discount ₱6.50');
         };
@@ -70,6 +82,8 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
             await toggle();
             await select(from, to);
             await page.check('#vehicleModern');
+            await estimate(9.6, '₱30.50');
+            await page.check('#passengerDiscounted');
             await checkQuote();
         } else {
             await page.waitForSelector('#locateBtn:enabled');
@@ -82,30 +96,35 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
             await page.locator('#map [aria-label="' + from + '"]').click();
             await page.locator('#map [aria-label="' + to + '"]').click();
             if (pilot) await page.getByRole('button', { name: to, exact: true }).click();
-            assert.equal(await text('fareAmount'), pilot ? '—' : '₱31.50');
+            assert.equal(await text('fareAmount'), pilot ? '₱30.50' : '₱31.50');
             assert.match(await text('dataStatus'), /v1 effective 2026-09-28/);
             await toggle();
             await page.check('#passengerDiscounted');
             await checkQuote();
             assert.equal(await page.locator('.complaint a').getAttribute('href'), 'https://ltfrb.gov.ph/complaints/');
             await select(to, from);
-            await unavailable();
+            if (pilot) await estimate(9.6, '₱24.25');
+            else await estimate(7.7, '₱20.75');
             assert.ok(await page.locator('#tripChecks').isHidden());
             assert.match(await text('tripHint'), /No matching modern trip/);
             if (pilot) {
                 await select('PITX (departure)', from);
                 assert.match(await text('routeLabel'), /MJ_OSM_9279638/);
-                assert.equal(await text('distLabel'), 'Not verified');
-                await unavailable();
+                await estimate(9.5, '₱24.25');
                 await page.check('#vehicleTraditional');
                 assert.match(await text('tripHint'), /No matching traditional trip/);
-                await unavailable();
+                await estimate(9.5, '₱20.00');
             } else {
                 await select(from, 'Divisoria');
-                assert.equal(await text('distLabel'), 'Not verified');
-                await unavailable();
+                assert.equal(await text('distanceStatus'), 'Not verified');
+                await estimate(9, '₱23.25');
             }
         }
+        await page.fill('#destinationInput', '');
+        await unavailable();
+        await select(from, from);
+        await unavailable();
+        assert.match(await text('tripHint'), /different stops/);
 
         const liveStatus = await text('dataStatus');
         await context.setOffline(true);

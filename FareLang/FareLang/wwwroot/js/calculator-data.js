@@ -2,6 +2,15 @@
 const key = source => 'farelang.routes.v1.' + source;
 const hasText = value => typeof value === 'string' && value.trim().length > 0;
 const positive = value => Number.isFinite(value) && value > 0;
+const vehicles = ['Traditional', 'Modern'];
+const maxTenths = 500;
+
+function validEstimateTable(table) {
+    const validColumn = column => Array.isArray(column) && column.length === maxTenths &&
+        column.every((fare, i) => positive(fare) && (!i || fare >= column[i - 1]));
+    return validColumn(table?.regular) && validColumn(table?.discounted) &&
+        table.discounted.every((fare, i) => fare <= table.regular[i]);
+}
 
 export function validSnapshot(data, source) {
     if (!['demo', 'database'].includes(source) || data?.source !== source ||
@@ -11,6 +20,10 @@ export function validSnapshot(data, source) {
         new Date(data.effectiveDate).toISOString().slice(0, 10) !== data.effectiveDate ||
         !Array.isArray(data.stops) || !data.stops.length ||
         !Array.isArray(data.journeys) || !data.journeys.length) return false;
+
+    // Saved snapshots from before automatic estimates still support route lookup.
+    if (data.estimateFares !== undefined &&
+        !vehicles.every(vehicle => validEstimateTable(data.estimateFares?.[vehicle]))) return false;
 
     const ids = new Set();
     for (const stop of data.stops) {
@@ -22,7 +35,7 @@ export function validSnapshot(data, source) {
     return data.journeys.every(journey => {
         if (!ids.has(journey?.originId) || !ids.has(journey.destinationId) ||
             journey.originId === journey.destinationId || !hasText(journey.routeId) ||
-            !['Traditional', 'Modern'].includes(journey.vehicle)) return false;
+            !vehicles.includes(journey.vehicle)) return false;
 
         const { confidence, distanceKm, regularFare, discountedFare, fareEligible } = journey;
         if (fareEligible !== undefined && typeof fareEligible !== 'boolean') return false;
@@ -82,6 +95,39 @@ export async function fetchRoutes(source, timeout = 20000) {
 export function matchJourney(data, originId, destinationId, vehicle) {
     return data.journeys.find(journey => journey.originId === originId &&
         journey.destinationId === destinationId && journey.vehicle === vehicle);
+}
+
+// Great-circle separation is only a planning estimate. It cannot establish a
+// route, its direction, or its fare distance. Works without Leaflet offline.
+function straightLineKm(a, b) {
+    const radians = Math.PI / 180;
+    const h = Math.sin((b.lat - a.lat) * radians / 2) ** 2 +
+        Math.cos(a.lat * radians) * Math.cos(b.lat * radians) *
+        Math.sin((b.lng - a.lng) * radians / 2) ** 2;
+    return 2 * 6371.0088 * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+export function fareForStops(data, origin, destination, vehicle) {
+    if (!origin || !destination || origin.id === destination.id) return {};
+    const journey = matchJourney(data, origin.id, destination.id, vehicle);
+    if (canShowFare(journey, data.source)) return { journey, quote: journey };
+
+    const table = data.estimateFares?.[vehicle];
+    if (!table) return { journey };
+    const km = journey?.distanceKm ?? straightLineKm(origin, destination);
+    if (!positive(km) || km > maxTenths / 10) return { journey };
+
+    // The server prices each tenth of a kilometer, starting at 0.1 km.
+    const tenths = Math.max(1, Math.round(km * 10));
+    return {
+        journey,
+        quote: {
+            regularFare: table.regular[tenths - 1],
+            discountedFare: table.discounted[tenths - 1],
+            confidence: 'Estimated',
+            straightLineKm: journey?.distanceKm == null ? km : null
+        }
+    };
 }
 
 function groupBy(items, keyFor) {

@@ -19,11 +19,13 @@ namespace FareLang.Data
             => Set<FareRuleEntity>();
 
         public DbSet<FarePublication> FarePublications => Set<FarePublication>();
+        public DbSet<AdminAccount> AdminAccounts => Set<AdminAccount>();
 
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("farelang");
+            modelBuilder.Entity<AdminAccount>().HasIndex(a => a.NormalizedEmail).IsUnique();
 
             var versions = modelBuilder.Entity<FareMatrixVersionEntity>();
             var publications = modelBuilder.Entity<FarePublication>();

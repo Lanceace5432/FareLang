@@ -4,7 +4,7 @@ FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Trad
 
 [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
 
-The [Lawton–PITX pilot](docs/BE-04.md) matches both mapped directions. Trip Details shows stop matching, distance confidence and fare eligibility separately. [Service and distance checks](docs/pilot-evidence-audit.md) remain open. Riders who know the distance can choose **Estimate by distance**. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
+The [Lawton–PITX pilot](docs/BE-04.md) matches both mapped directions. Trip Details shows stop matching, distance confidence and fare eligibility separately. While [service and distance checks](docs/pilot-evidence-audit.md) remain open, selecting two stops gives an **Estimated fare**. Riders who know the road distance can choose **Estimate by distance**. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
 
 ## Run the frontend
 
@@ -16,7 +16,7 @@ dotnet run --project FareLang/FareLang --launch-profile frontend
 
 Open [the calculator](http://localhost:5020/Calculator). The first launch profile is `frontend`, so a plain `dotnet run --project FareLang/FareLang` also works. This profile uses the `Frontend` environment, in-memory rates and synthetic journeys. It skips .NET User Secrets and database registration, ignores backend credentials and disables administrator sign-in. A first build may require internet to restore packages.
 
-Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance is 10 km and the sample fare is ₱25.00. Switch the destination to **Divisoria** to see an unverified trip with no price. These are interface fixtures. Do not use them to check a real fare.
+Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance is 10 km and the sample fare is ₱25.00. Switch the destination to **Divisoria** to see a straight-line estimate for a trip with unverified route distance. These are interface fixtures. Do not use them to check a real fare.
 
 ## Understand a result
 
@@ -24,9 +24,11 @@ Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance
 |---|---|---|
 | **Verified** | Every cumulative reading from boarding through alighting was checked against a trusted along-route source. | The matched distance and the calculated fare. |
 | **Estimated** | At least one reading is a documented estimate, with usable readings throughout the interval. | An approximate distance and a warning that the price may vary. |
-| **Not verified** | The evidence is missing, unknown, inconsistent or outside the supported range. | No fare or invented distance. |
+| **Not verified** | The evidence is missing, unknown, inconsistent or outside the supported range. | The route distance stays unavailable. A separate estimate uses straight-line distance. |
 
-A trip in the wrong direction or on a different service has no matching fare. A verified distance describes route evidence only. Both prices stay hidden until the service has confirmed eligibility. Check the matrix date and any saved-data warning separately. The manual [fare quote](http://localhost:5020/FareQuote) treats the distance you enter as an estimate.
+An eligible, directed journey with a price takes priority. Otherwise the calculator estimates the fare for the selected vehicle and passenger using the matched route distance when available, or the straight-line distance between stops. The latter can understate the road distance and fare. A price estimate does not confirm service in that direction. Check the match, eligibility, matrix date and any saved-data warning separately.
+
+The browser looks up the nearest 0.1 km in the published rate table for estimates. Positive distances below 1 km use the first fare tier. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) still accepts 1–50 km.
 
 **Report a problem** opens the [LTFRB complaint form](https://ltfrb.gov.ph/complaints/) directly. Internet is required. FareLang sends no trip details, accepts no complaint submissions and issues no references. Old `GET /Report/Create` links redirect to the same fixed address. The historical EF migrations remain so an existing installation keeps its migration history and records. The application no longer reads or writes passenger reports.
 
@@ -45,7 +47,7 @@ flowchart LR
 | Component | Responsibility |
 |---|---|
 | `Views/Calculator`, `wwwroot/js/calculator-*.js` | Select a stop by name, tap a marker or match a map point to a stop within 150 m. Geolocation requires a user action. The radius is only for stop selection. |
-| `GET /api/routes` | Return public stops and directed journeys, including vehicle, route ID, confidence, km, regular and discounted fares, matrix version and effective date. No client-supplied price or distance enters this calculation. |
+| `GET /api/routes` | Return public stops, directed journeys and separate `estimateFares` tables for each vehicle from the same published matrix. Each table contains regular and discounted prices for 0.1–50 km. The browser can estimate offline without sending stop selections to the server. |
 | `Services/RouteData.cs`, `Services/RouteSnapshot.cs` | Read demo data or the PostgreSQL view and price matching stop pairs. The backend returns HTTP 503 when the view or published data is unavailable. |
 | `Services/FareCalculationService.cs` | Apply the same calculation to route results, manual quotes, public matrices and draft previews. |
 | `/FareMatrix/Traditional`, `/FareMatrix/EJeep` | Show the effective published matrix for 1–50 km. Drafts and future rates stay hidden. |
@@ -98,7 +100,7 @@ The application chooses the latest published matrix effective on the Philippine 
 
 Only air-conditioned Modern and electric PUJs belong to the current Modern fare category. Confirm eligibility before importing a new service. The project charges exact fractions beyond 4 km up to 50 km. Students, senior citizens and PWDs receive 20% off the unrounded subtotal. Round each payable amount once to the nearest ₱0.25, with ties away from zero. A 7 km Modern example gives ₱24.25 regular and ₱19.25 discounted.
 
-To provision the approved administrator, run this in PowerShell 7 with a 15–256 character password.
+To provision the project owner who reviews administrator requests, run `./scripts/Set-FareLangOwner.ps1` in PowerShell 7 or use these manual steps.
 
 ```powershell
 dotnet build FareLang/FareLang
@@ -114,6 +116,14 @@ Remove-Variable adminHash
 ```
 
 Restart the backend and open [Administrator Login](https://localhost:7044/Admin/Account/Login). Both login URLs share five attempts per minute per client IP. Sessions last up to 30 minutes and are stored in the server process. Sign-out or a restart revokes access.
+
+### Review administrator requests
+
+Apply the `AdminAccountRequests` migration with the backend setup command above. The backend needs SELECT, INSERT, UPDATE and DELETE on `farelang."AdminAccounts"`. Keep this table private to the backend. The frontend profile and deployments without owner credentials disable account requests.
+
+1. Applicants open **Request account** on the login page, enter their name, email and password, and keep the reference shown after submission. The backend stores a password hash. Each email can have one pending or approved account.
+2. Sign in as the configured owner and open **Pending requests** on `/Admin`. Verify the applicant and their reference through a trusted channel. The submitted email is self-reported. Requests and decisions appear in FareLang only.
+3. **Approve** enables sign-in with the submitted credentials and grants fare editing and publishing access. Only the configured owner can review requests. **Decline** removes the pending record and allows a fresh application. Tell the applicant the outcome directly.
 
 Use [Manage published fares](docs/fare-publication.md) from the administrator account. Draft preview, save, discard, confirmed publication, history and restore all use the authenticated backend. Form posts require anti-forgery tokens. Stale revisions return HTTP 409. The older development design preview still does not save changes.
 

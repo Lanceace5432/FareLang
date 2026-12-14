@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using FareLang.Data;
 using FareLang.Services;
 using Microsoft.AspNetCore.Builder;
@@ -22,6 +23,34 @@ public sealed class RouteSnapshotTests
 
     private static RouteStop Stop(string id, int sequence, decimal? km, string? confidence = "Verified") =>
         new("R", "outbound", "Modern", sequence, id, id, 14.60, 121.04, km, confidence, true);
+
+    [Fact]
+    public void EstimateTablesUsePublishedRatesWithoutApprovingOrAddingJourneys()
+    {
+        var matrix = Matrix with
+        {
+            Rules = new Dictionary<JeepneyType, FareRule>(Matrix.Rules)
+            {
+                [JeepneyType.Traditional] = new(15.25m, 1.25m)
+            }
+        };
+        var snapshot = RouteSnapshot.Build("database", matrix, [
+            Stop("A", 1, null) with { FareEligible = false }, Stop("B", 2, null)
+        ]);
+        var trip = Assert.Single(snapshot.Journeys);
+        Assert.False(trip.FareEligible);
+        Assert.Null(trip.RegularFare);
+        Assert.Null(trip.DiscountedFare);
+
+        var table = snapshot.EstimateFares["Traditional"];
+        Assert.Equal(15.25m, table.Regular[0]); // 0.1 km
+        Assert.Equal(12.25m, table.Discounted[3]); // 0.4 km
+        Assert.Equal(15.25m, table.Regular[39]); // 4 km
+        Assert.Equal(15.50m, table.Regular[40]); // 4.1 km
+        Assert.Equal(12.25m, table.Discounted[40]); // Discount before rounding
+        Assert.Equal(72.75m, table.Regular[499]); // 50 km
+        Assert.Equal(58.25m, table.Discounted[499]);
+    }
 
     [Theory]
     [InlineData("Estimated")]
@@ -239,6 +268,16 @@ public sealed class RouteSnapshotTests
         var text = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("private-trip", text);
         Assert.Contains("\"distanceKm\":7", text);
+        using var json = JsonDocument.Parse(text);
+        var estimates = json.RootElement.GetProperty("estimateFares");
+        foreach (var vehicle in new[] { "Traditional", "Modern" })
+        {
+            var table = estimates.GetProperty(vehicle);
+            Assert.Equal(500, table.GetProperty("regular").GetArrayLength());
+            Assert.Equal(500, table.GetProperty("discounted").GetArrayLength());
+        }
+        Assert.Equal(14m, estimates.GetProperty("Traditional").GetProperty("regular")[3].GetDecimal());
+        Assert.Equal(13.50m, estimates.GetProperty("Modern").GetProperty("discounted")[3].GetDecimal());
         var snapshot = await response.Content.ReadFromJsonAsync<RouteSnapshot>();
         Assert.Equal("database", snapshot!.Source);
         Assert.Equal(4, snapshot.Version);
