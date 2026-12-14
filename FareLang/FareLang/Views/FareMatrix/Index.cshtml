@@ -49,6 +49,10 @@
                     <a class="matrix-edit" asp-controller="AdminFareMatrix" asp-action="Edit"
                        asp-route-category="@(Model.IsModern ? "EJeep" : "Traditional")">Edit matrices</a>
                 }
+                else if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
+                {
+                    <a class="matrix-edit" asp-controller="AdminFareMatrix" asp-action="Manage">Edit fare matrix</a>
+                }
             </div>
             @if (Model.Version is not { } version)
             {

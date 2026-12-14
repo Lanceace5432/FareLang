@@ -147,11 +147,15 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
             [JeepneyType.Traditional] = new(model.TraditionalBaseFare!.Value, model.TraditionalRatePerKm!.Value),
             [JeepneyType.Modern] = new(model.ModernBaseFare!.Value, model.ModernRatePerKm!.Value)
         };
-        // Reject rates that would overflow the calculator on the longest supported trip.
+        // The map requires positive prices throughout both fare tables.
         foreach (var rule in rules.Values)
         {
             try
             {
+                var minimum = FareCalculationService.CalculateFare(rule, FareCalculationService.BaseDistanceKm,
+                    FareCalculationService.PassengerDiscountRate);
+                if (minimum <= 0)
+                    throw new ValidationException("Increase the base fare so the discounted fare rounds above zero.");
                 FareCalculationService.CalculateFare(rule, 50m);
             }
             catch (InvalidFareRuleException ex)

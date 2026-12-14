@@ -137,7 +137,26 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("href=\"/FareMatrix/EJeep\"", html);
         Assert.Matches(@"<a\b(?=[^>]*aria-current=""page"")(?=[^>]*aria-label=""LTFRB matrix"")[^>]*>", html);
         Assert.DoesNotContain("Edit matrices", html);
+        Assert.DoesNotContain("class=\"matrix-edit\"", html);
+        Assert.DoesNotContain($"{Editor}/Manage", html);
         Assert.DoesNotContain("class=\"account-name\"", html);
+    }
+
+    [Fact]
+    public async Task SignedInAdminCanOpenTheSharedFareEditorFromEachPublicMatrix()
+    {
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        foreach (var path in new[] { "/FareMatrix", "/FareMatrix/Traditional", "/FareMatrix/EJeep" })
+        {
+            var html = await _client.GetStringAsync(path);
+            Assert.Contains($"href=\"{Editor}/Manage\">Edit fare matrix</a>", html);
+            Assert.DoesNotContain($"{Editor}/Edit", html);
+        }
+        var editor = await _client.GetStringAsync($"{Editor}/Manage");
+        Assert.Contains("name=\"TraditionalBaseFare\"", editor);
+        Assert.Contains("name=\"ModernBaseFare\"", editor);
+        Assert.Contains("href=\"/FareMatrix\" aria-current=\"page\" aria-label=\"LTFRB matrix\"", editor);
     }
 
     [Theory]
@@ -432,6 +451,65 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task MapRefreshUsesOnlyEffectivePublicationsForJourneysAndEstimates()
+    {
+        await using var rows = _connection.CreateCommand();
+        rows.CommandText = """
+            ATTACH DATABASE ':memory:' AS farelang;
+            CREATE VIEW farelang.reviewed_route_stops AS
+            SELECT 'M' route_id, 'trip' trip_id, 'Modern' vehicle, 1 stop_sequence, 'A' stop_id,
+                   'Start' stop_name, 14.60 latitude, 121.04 longitude, 0 cumulative_km,
+                   'Verified' confidence, 1 fare_eligible
+            UNION ALL
+            SELECT 'M', 'trip', 'Modern', 2, 'B', 'End', 14.61, 121.04, 7, 'Verified', 1;
+            """;
+        await rows.ExecuteNonQueryAsync();
+        using var rider = _app.GetTestClient();
+        rider.BaseAddress = _client.BaseAddress;
+        var initial = await rider.GetFromJsonAsync<RouteSnapshot>("/api/routes");
+        Assert.Equal(1, initial!.Version);
+        Assert.Equal(24.25m, Assert.Single(initial.Journeys).RegularFare);
+
+        var form = await PrepareDraftSubmission();
+        async Task SaveAndPublish(DateOnly effectiveDate, int currentVersion)
+        {
+            form["EffectiveDate"] = effectiveDate.ToString("yyyy-MM-dd");
+            using var save = await _client.PostAsync($"{Editor}/Save", new FormUrlEncodedContent(form));
+            Assert.Equal(HttpStatusCode.Redirect, save.StatusCode);
+            using var unchanged = await rider.GetAsync($"/api/routes?currentFareVersion={currentVersion}");
+            Assert.Equal(HttpStatusCode.NoContent, unchanged.StatusCode);
+            Assert.True(unchanged.Headers.CacheControl?.NoStore);
+            using var publish = await _client.PostAsync($"{Editor}/Publish", new FormUrlEncodedContent(
+                new Dictionary<string, string>
+                {
+                    ["__RequestVerificationToken"] = form["__RequestVerificationToken"],
+                    ["revision"] = (await GetDraft()).Revision!.Value.ToString(),
+                    ["confirmed"] = "true"
+                }));
+            Assert.Equal(HttpStatusCode.Redirect, publish.StatusCode);
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        await SaveAndPublish(today, initial.Version);
+        var updated = await rider.GetFromJsonAsync<RouteSnapshot>("/api/routes?currentFareVersion=1");
+        Assert.Equal(2, updated!.Version);
+        var trip = Assert.Single(updated.Journeys);
+        Assert.Equal(29m, trip.RegularFare);
+        Assert.Equal(23.25m, trip.DiscountedFare);
+        Assert.Equal(trip.RegularFare, updated.EstimateFares["Modern"].Regular[69]);
+        Assert.Equal(trip.DiscountedFare, updated.EstimateFares["Modern"].Discounted[69]);
+        Assert.Equal(22m, updated.EstimateFares["Traditional"].Regular[69]);
+        Assert.Equal(17.50m, updated.EstimateFares["Traditional"].Discounted[69]);
+        var board = WebUtility.HtmlDecode(await rider.GetStringAsync("/FareMatrix/EJeep"));
+        Assert.Contains("<th scope=\"row\">7</th><td>₱29.00</td><td>₱23.25</td>", board);
+
+        form["ModernBaseFare"] = "25";
+        await SaveAndPublish(today.AddDays(2), updated.Version);
+        using var scheduled = await rider.GetAsync("/api/routes?currentFareVersion=2");
+        Assert.Equal(HttpStatusCode.NoContent, scheduled.StatusCode);
+    }
+
+    [Fact]
     public async Task AdminPublishesOnlySavedRevisionAndRestoresWithoutChangingPublicRates()
     {
         var form = await PrepareDraftSubmission();
@@ -642,6 +720,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
     {
         var session = await _client.PostAsync("/test/commuter", null);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(session, "FareLang.Admin="));
+        Assert.DoesNotContain("class=\"matrix-edit\"", await _client.GetStringAsync("/FareMatrix"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync($"{Editor}/Manage")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync("/Admin")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsync("/Account/Logout", null)).StatusCode);
     }

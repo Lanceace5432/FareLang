@@ -8,7 +8,11 @@
 }
 <main class="matrix-editor fare-workspace">
     <h1>Publication history</h1>
-    <div class="matrix-editor-actions"><a asp-action="Manage" class="matrix-editor-cancel">Manage fares</a></div>
+    <div class="matrix-editor-actions">
+        <a asp-action="Manage" class="matrix-editor-cancel">Manage fares</a>
+        <a asp-controller="FareMatrix" asp-action="Index" class="matrix-editor-cancel">View fare matrix</a>
+        <a asp-controller="Calculator" asp-action="Index" class="matrix-editor-primary">Check map fares</a>
+    </div>
     @if (editor.Revision.HasValue)
     {
         <p>Finish or discard the current draft before restoring another version.</p>

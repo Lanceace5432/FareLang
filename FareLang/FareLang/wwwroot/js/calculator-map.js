@@ -115,10 +115,29 @@ for (const [kind, input] of Object.entries(inputs)) {
 
 document.querySelectorAll('.toggle-input').forEach(input => input.addEventListener('change', renderFare));
 
-function renderSnapshot(cached) {
+function renderStatus(cached) {
     const { data, savedAt } = snapshot;
+    const origin = data.source === 'demo' ? 'Demo fares only' : 'Published fares';
+    const saved = cached ? ' · Saved ' + date.format(savedAt) + '. May be outdated.' : '';
+    $('dataStatus').textContent = origin + ' · v' + data.version + ' effective ' + data.effectiveDate + saved;
+    $('dataStatus').toggleAttribute('data-warning', cached || data.source === 'demo');
+    $('retryRoutes').hidden = !cached;
+}
+
+function renderSnapshot(cached) {
+    renderStatus(cached);
+    const nextStops = labelStops(snapshot.data);
+    // A fare-only change should leave the viewport, pins and open platform picker alone.
+    if (nextStops.length === stops.length && nextStops.every((stop, index) => {
+        const previous = stops[index];
+        return stop.id === previous.id && stop.label === previous.label && stop.name === previous.name &&
+            stop.lat === previous.lat && stop.lng === previous.lng;
+    })) {
+        renderFare();
+        return;
+    }
     if (picker.open) picker.close();
-    stops = labelStops(data);
+    stops = nextStops;
     $('stopList').replaceChildren(...stops.map(stop => new Option(stop.label, stop.label)));
     for (const [kind, input] of Object.entries(inputs)) {
         input.disabled = false;
@@ -127,37 +146,37 @@ function renderSnapshot(cached) {
             input.value = points[kind]?.label ?? '';
         }
     }
-    const origin = data.source === 'demo' ? 'Demo fares only' : 'Published fares';
-    const saved = cached ? ' · Saved ' + date.format(savedAt) + '. May be outdated.' : '';
-    $('dataStatus').textContent = origin + ' · v' + data.version + ' effective ' + data.effectiveDate + saved;
-    $('dataStatus').toggleAttribute('data-warning', cached || data.source === 'demo');
-    $('retryRoutes').hidden = !cached;
     drawStops();
     pointsChanged();
 }
 
-async function refresh() {
+async function refresh(currentFareVersion = null) {
     if (loading) return;
     loading = true;
     $('retryRoutes').disabled = true;
-    let cached = false;
+    let next;
     try {
-        snapshot = await fetchRoutes(source);
+        next = await fetchRoutes(source, 20000, currentFareVersion);
     } catch {
-        cached = true;
+        if (snapshot) renderStatus(true);
+        else {
+            $('dataStatus').textContent = 'Routes unavailable. Connect to load data for the first time.';
+            $('retryRoutes').hidden = false;
+            renderFare();
+        }
+        return;
+    } finally {
+        loading = false;
+        $('retryRoutes').disabled = false;
     }
-    loading = false;
-    $('retryRoutes').disabled = false;
-    if (snapshot) renderSnapshot(cached);
-    else {
-        $('dataStatus').textContent = 'Routes unavailable. Connect to load data for the first time.';
-        $('retryRoutes').hidden = false;
-        renderFare();
+    if (next) {
+        snapshot = next;
+        renderSnapshot(!navigator.onLine);
     }
 }
 
 if (snapshot) renderSnapshot(true);
-$('retryRoutes').addEventListener('click', refresh);
+$('retryRoutes').addEventListener('click', () => refresh());
 function updateManualQuote() {
     const link = $('manualQuote');
     if (link) link.hidden = !navigator.onLine;
@@ -169,7 +188,18 @@ window.addEventListener('online', () => {
     refresh();
     loadMap();
 });
-window.addEventListener('offline', () => { if (snapshot) renderSnapshot(true); });
+window.addEventListener('offline', () => { if (snapshot) renderStatus(true); });
+
+if (source === 'database') {
+    function checkFares() {
+        if (document.hidden || !navigator.onLine) return;
+        // A stale or missing snapshot needs a complete refresh, even on the same version.
+        refresh(snapshot && $('retryRoutes').hidden ? snapshot.data.version : null);
+    }
+    setInterval(checkFares, 30000);
+    document.addEventListener('visibilitychange', checkFares);
+    window.addEventListener('pageshow', event => { if (event.persisted) checkFares(); });
+}
 refresh();
 
 // Leaflet is optional. Stop selection and pricing work even when the CDN is unreachable.
