@@ -10,6 +10,7 @@
 
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
 </head>
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
@@ -42,6 +43,7 @@
                            placeholder="Choose a stop" />
 
                     <datalist id="stopList"></datalist>
+                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
 
                     <div class="fare-card">
                         <div class="fare-label" id="fareLabel">FARE</div>
@@ -132,6 +134,8 @@
 
     </div>
 
+    <partial name="_Coverage" />
+    <script type="module" src="~/js/coverage.js" asp-append-version="true"></script>
     <script>
         const sheet = document.querySelector('.left-col');
         const sheetToggle = document.getElementById('sheetToggle');
