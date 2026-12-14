@@ -1,0 +1,18 @@
+@model ReportReceipt
+@{
+    ViewData["Title"] = "Report status";
+}
+<div class="col-lg-7 mx-auto py-4">
+    <h1 class="fw-bold">Report status</h1>
+    @if (Model == null)
+    {
+        <p>We couldn’t find that reference. Check the number and try again.</p>
+    }
+    else
+    {
+        <p class="fs-5"><strong>@Model.Status</strong> in FareLang. No email has been sent.</p>
+        <p>Keep this reference to check your report later.</p>
+        <p class="font-monospace text-break border rounded p-3">@Model.Reference</p>
+    }
+    <a asp-action="Create">Return to reports</a>
+</div>

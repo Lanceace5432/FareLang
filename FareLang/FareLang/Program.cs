@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using FareLang.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 namespace FareLang
@@ -33,6 +34,8 @@ namespace FareLang
         {
             builder.Services.AddControllersWithViews(options =>
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+            builder.Services.AddScoped<TicketRepository>();
+            builder.Services.AddScoped<ReportTicketService>();
             builder.Services.AddSingleton<AdminCredentials>();
             builder.Services.AddMemoryCache();
             builder.Services.AddSingleton<ITicketStore, AdminTicketStore>();
@@ -58,8 +61,21 @@ namespace FareLang
             builder.Services.AddAuthorization(options =>
                 options.AddPolicy("AdminOnly", policy => policy.RequireAuthenticatedUser()
                     .RequireRole(AdminCredentials.Role)));
+            var limits = builder.Configuration.GetSection("ReportRateLimit");
+            var permitLimit = limits.GetValue("MaxSubmissions", 5);
+            var windowMinutes = limits.GetValue("WindowMinutes", 60);
+            if (permitLimit <= 0 || windowMinutes <= 0)
+                throw new InvalidOperationException("Report rate limits must be positive.");
+
             builder.Services.AddRateLimiter(options =>
             {
+                options.AddPolicy("ReportSubmission", context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = permitLimit,
+                        Window = TimeSpan.FromMinutes(windowMinutes)
+                    }));
                 options.AddPolicy("AdminLogin", context => RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
@@ -67,11 +83,14 @@ namespace FareLang
                         PermitLimit = 5,
                         Window = TimeSpan.FromMinutes(1)
                     }));
+                options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-                    await context.HttpContext.Response.WriteAsync(
-                        "Too many sign-in attempts. Try again in one minute.", cancellationToken);
+                    var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
+                    var message = policy?.PolicyName == "AdminLogin"
+                        ? "Too many sign-in attempts. Try again in one minute."
+                        : "Report limit reached. Please try again later.";
+                    await context.HttpContext.Response.WriteAsync(message, cancellationToken);
                 };
             });
 

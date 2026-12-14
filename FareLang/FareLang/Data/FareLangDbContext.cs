@@ -18,10 +18,15 @@ namespace FareLang.Data
         public DbSet<FareRuleEntity> FareRules
             => Set<FareRuleEntity>();
 
+        public DbSet<ReportTicketEntity> ReportTickets => Set<ReportTicketEntity>();
+
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("farelang");
+
+            modelBuilder.Entity<ReportTicketEntity>()
+                .Property(t => t.Status).HasConversion<string>();
 
             var versions = modelBuilder.Entity<FareMatrixVersionEntity>();
             versions.HasIndex(v => v.VersionNumber).IsUnique();

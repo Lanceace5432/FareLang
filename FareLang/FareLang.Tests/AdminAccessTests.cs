@@ -277,6 +277,27 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task AnonymousReportLimitIsIndependentOfAdministratorLogin()
+    {
+        const string path = "/Report/Create";
+        var token = await GetFormToken(path);
+        for (var i = 0; i < 5; i++)
+        {
+            // A missing consent flag exercises validation without saving a ticket.
+            using var response = await _client.PostAsync(path, new FormUrlEncodedContent(
+                new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("Please give consent", await response.Content.ReadAsStringAsync());
+        }
+
+        using var limited = await _client.PostAsync(path, null);
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Contains("Report limit reached", await limited.Content.ReadAsStringAsync());
+        using var login = await Login(Email, _password);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+    }
+
+    [Fact]
     public async Task LandingPageExposesNamedMobileLinksToPublicToolsAndAdminLogin()
     {
         var html = await _client.GetStringAsync("/");
@@ -341,7 +362,9 @@ public sealed class AdminAccessTests : IAsyncLifetime
             Assert.DoesNotContain(_password, html);
             Assert.DoesNotContain("wrong-password", html);
         }
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await Login(Email, _password, "/Account/Login")).StatusCode);
+        using var limited = await Login(Email, _password, "/Account/Login");
+        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
+        Assert.Contains("Too many sign-in attempts", await limited.Content.ReadAsStringAsync());
     }
 
     [Theory]
