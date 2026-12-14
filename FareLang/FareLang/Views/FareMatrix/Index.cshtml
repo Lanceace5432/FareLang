@@ -27,7 +27,7 @@
                 <div class="matrix-banner-copy">
                     <span class="matrix-badge">@(Environment.IsEnvironment("Frontend") ? "Demo" : "FareLang")</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p>Regular and discounted fares for journeys from 1 to 50 km.</p>
+                    <p>@(Model.IsModern ? "Air-conditioned modern and electric jeepneys only · 1 to 50 km." : "Regular and discounted fares for journeys from 1 to 50 km.")</p>
                 </div>
                 <div class="matrix-art" aria-hidden="true">
                     <picture>

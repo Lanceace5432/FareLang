@@ -1,4 +1,4 @@
-import { fetchRoutes, savedRoutes, matchJourney, labelStops } from './calculator-data.js';
+import { fetchRoutes, savedRoutes, matchJourney, labelStops, canShowFare } from './calculator-data.js';
 
 const $ = id => document.getElementById(id);
 const source = document.body.dataset.routeSource;
@@ -30,7 +30,8 @@ function renderFare() {
         matchJourney(snapshot.data, origin.id, destination.id, vehicle);
     const distance = journey?.distanceKm;
     const confidence = journey?.confidence;
-    const fare = discounted ? journey?.discountedFare : journey?.regularFare;
+    const fare = canShowFare(journey, source)
+        ? (discounted ? journey.discountedFare : journey.regularFare) : null;
 
     $('originText').textContent = origin?.name ?? '—';
     $('destText').textContent = destination?.name ?? '—';
@@ -40,23 +41,31 @@ function renderFare() {
         : 'Choose two stops';
     $('distLabel').textContent = confidence ?? 'Distance';
     $('distText').textContent = distance ? distance + ' km' : '—';
-    $('fareLabel').textContent = confidence === 'Estimated' ? 'ESTIMATED FARE' : 'FARE';
+    $('fareLabel').textContent = fare && confidence === 'Estimated' ? 'ESTIMATED FARE' : 'FARE';
     $('fareBadge').textContent = vehicle + (discounted ? ' · Discounted' : ' · Regular');
     $('fareAmount').textContent = fare ? pesos(fare) : '—';
     $('fareBreakdown').textContent = fare && discounted
         ? 'Regular ' + pesos(journey.regularFare) + ' · Discount ' + pesos(journey.regularFare - fare)
         : '';
 
-    let status = 'Choose two stops to see a fare.';
-    if (!snapshot) status = '';
-    else if (origin && destination) {
-        if (origin.id === destination.id) status = 'Choose two different stops.';
-        else if (!journey) status = 'No matching ' + vehicle.toLowerCase() + ' trip in this direction.';
-        else if (confidence === 'Not verified') status = 'Not verified · No usable distance for this trip. Fare unavailable.';
-        else if (confidence === 'Estimated') status = 'Estimated ' + distance + ' km · Fare may vary.';
-        else status = 'Verified distance · ' + distance + ' km along this route.';
+    $('tripChecks').hidden = !journey;
+    let hint = '';
+    if (journey) {
+        $('distanceStatus').textContent = distance ? confidence + ' · ' + distance + ' km' : confidence;
+        $('eligibilityStatus').textContent = source === 'demo' ? 'Demo only'
+            : journey.fareEligible === true ? 'Confirmed'
+            : journey.fareEligible === false ? 'Pending' : 'Unknown';
+        if (!fare) hint = 'Fare unavailable.';
+        else if (confidence === 'Estimated') hint = 'Fare may vary.';
+    } else if (snapshot) {
+        if (origin && destination) {
+            hint = origin.id === destination.id ? 'Choose two different stops.'
+                : 'No matching ' + vehicle.toLowerCase() + ' trip in this direction.';
+        } else if (origin) hint = 'Origin matched. Choose a destination.';
+        else if (destination) hint = 'Destination matched. Choose an origin.';
+        else hint = 'Choose two stops to see a fare.';
     }
-    $('distanceStatus').textContent = status;
+    $('tripHint').textContent = hint;
 }
 
 function pointsChanged() {
@@ -144,6 +153,13 @@ async function refresh() {
 
 if (snapshot) renderSnapshot(true);
 $('retryRoutes').addEventListener('click', refresh);
+function updateManualQuote() {
+    const link = $('manualQuote');
+    if (link) link.hidden = !navigator.onLine;
+}
+updateManualQuote();
+window.addEventListener('offline', updateManualQuote);
+window.addEventListener('online', updateManualQuote);
 window.addEventListener('online', () => {
     refresh();
     loadMap();

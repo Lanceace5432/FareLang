@@ -56,8 +56,11 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
             assert.equal(await text('routeText'), from + ' → ' + to);
             assert.ok(await page.locator('#routeText').evaluate(el => el.scrollWidth <= el.clientWidth));
             assert.equal(await text('distLabel'), pilot ? 'Not verified' : 'Estimated');
+            assert.ok(await page.locator('#tripChecks').isVisible());
+            assert.equal(await text('distanceStatus'), pilot ? 'Not verified' : 'Estimated · 10 km');
+            assert.equal(await text('eligibilityStatus'), pilot ? 'Pending' : 'Demo only');
+            assert.equal(await text('tripHint'), pilot ? 'Fare unavailable.' : 'Fare may vary.');
             if (pilot) return unavailable();
-            assert.match(await text('distanceStatus'), /Estimated 10 km.*Fare may vary/);
             assert.equal(await text('fareAmount'), '₱25.00');
             assert.equal(await text('fareBreakdown'), 'Regular ₱31.50 · Discount ₱6.50');
         };
@@ -87,14 +90,15 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
             assert.equal(await page.locator('.complaint a').getAttribute('href'), 'https://ltfrb.gov.ph/complaints/');
             await select(to, from);
             await unavailable();
-            assert.match(await text('distanceStatus'), /No matching modern trip/);
+            assert.ok(await page.locator('#tripChecks').isHidden());
+            assert.match(await text('tripHint'), /No matching modern trip/);
             if (pilot) {
                 await select('PITX (departure)', from);
                 assert.match(await text('routeLabel'), /MJ_OSM_9279638/);
                 assert.equal(await text('distLabel'), 'Not verified');
                 await unavailable();
                 await page.check('#vehicleTraditional');
-                assert.match(await text('distanceStatus'), /No matching traditional trip/);
+                assert.match(await text('tripHint'), /No matching traditional trip/);
                 await unavailable();
             } else {
                 await select(from, 'Divisoria');
@@ -120,7 +124,9 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
         await page.check('#vehicleModern');
         await page.check('#passengerDiscounted');
         await checkQuote();
+        if (!preview) assert.equal(await page.locator('#manualQuote').isVisible(), false);
         const refreshed = await liveSnapshot(() => context.setOffline(false));
+        if (!preview) await page.waitForSelector('#manualQuote:not([hidden])', { state: 'attached' });
         assert.ok(refreshed.savedAt > initial.savedAt, 'Reconnection must replace the saved snapshot');
         if (!preview) await page.waitForSelector('#map .leaflet-interactive');
         await checkQuote();

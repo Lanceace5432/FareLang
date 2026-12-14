@@ -153,6 +153,17 @@ html:has(.matrix-editor-page) {
 
 .matrix-editor-cancel { color: var(--color-navy); }
 .matrix-editor-cancel:hover { background: var(--color-cream); }
+.fare-workspace { overflow-wrap: anywhere; }
+.fare-workspace .matrix-editor-actions { flex-wrap: wrap; margin-top: 16px; }
+.fare-workspace :is(.matrix-editor-card, .matrix-editor-fields, details) { margin-top: 16px; }
+.fare-workspace .matrix-editor-form > .matrix-editor-card { margin-top: 0; }
+.fare-workspace .rate-grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
+.fare-workspace summary { cursor: pointer; font-weight: 700; }
+.fare-workspace .validation-summary-errors { color: #982323; }
+.comparison-scroll { overflow: auto; margin-top: 12px; }
+.comparison-scroll table { width: 100%; white-space: nowrap; border-collapse: collapse; }
+.comparison-scroll :is(td, th) { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--color-card-border); }
+.comparison-scroll th:first-child { text-align: left; }
 .matrix-editor-primary { color: white; background: var(--color-navy); }
 .matrix-editor-primary:hover { background: var(--color-accent-blue); }
 

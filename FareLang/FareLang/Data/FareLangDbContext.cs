@@ -18,12 +18,18 @@ namespace FareLang.Data
         public DbSet<FareRuleEntity> FareRules
             => Set<FareRuleEntity>();
 
+        public DbSet<FarePublication> FarePublications => Set<FarePublication>();
+
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
             modelBuilder.HasDefaultSchema("farelang");
 
             var versions = modelBuilder.Entity<FareMatrixVersionEntity>();
+            var publications = modelBuilder.Entity<FarePublication>();
+            publications.HasKey(p => p.VersionId);
+            publications.HasOne<FareMatrixVersionEntity>().WithOne()
+                .HasForeignKey<FarePublication>(p => p.VersionId).OnDelete(DeleteBehavior.Restrict);
             versions.HasIndex(v => v.VersionNumber).IsUnique();
             versions.HasIndex(v => v.Status)
                 .IsUnique()

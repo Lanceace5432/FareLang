@@ -169,7 +169,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
         var account = await _client.GetStringAsync("/Admin");
         Assert.DoesNotContain($"href=\"{Editor}\"", account);
         Assert.DoesNotContain($"href=\"{Editor}/Traditional\"", account);
-        Assert.Equal("/Admin", (await _client.GetAsync(Editor)).Headers.Location?.OriginalString);
+        Assert.Contains($"href=\"{Editor}/Manage\"", account);
+        Assert.Equal($"{Editor}/Manage", (await _client.GetAsync(Editor)).Headers.Location?.OriginalString);
     }
 
     [Fact]
@@ -182,7 +183,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.DoesNotContain($"href=\"{Editor}\"", account);
         Assert.DoesNotContain("draft", account, StringComparison.OrdinalIgnoreCase);
         Assert.Contains($"href=\"{Editor}/Traditional\"", account);
-        Assert.Equal($"{Editor}/Traditional", (await _client.GetAsync(Editor)).Headers.Location?.OriginalString);
+        Assert.Equal($"{Editor}/Manage", (await _client.GetAsync(Editor)).Headers.Location?.OriginalString);
         foreach (var route in new[] { "Traditional", "EJeep" })
         {
             var html = await _client.GetStringAsync($"/Admin/FareMatrix/{route}");
@@ -430,6 +431,43 @@ public sealed class AdminAccessTests : IAsyncLifetime
         return Assert.IsType<FareMatrixDraftModel>(await response.Content.ReadFromJsonAsync<FareMatrixDraftModel>());
     }
 
+    [Fact]
+    public async Task AdminPublishesOnlySavedRevisionAndRestoresWithoutChangingPublicRates()
+    {
+        var form = await PrepareDraftSubmission();
+        Task<HttpResponseMessage> Post(string action) =>
+            _client.PostAsync($"{Editor}/{action}", new FormUrlEncodedContent(form));
+        Assert.Contains("Create a draft", await _client.GetStringAsync(Editor + "/Manage"));
+        Assert.Equal(HttpStatusCode.Redirect, (await Post("Save")).StatusCode);
+        Assert.Contains("Review saved draft", await _client.GetStringAsync(Editor + "/Review"));
+        var revision = (await GetDraft()).Revision!.Value;
+        form["revision"] = revision.ToString();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post("Publish")).StatusCode);
+        form["confirmed"] = "true";
+        form["ModernBaseFare"] = "99";
+        form["PublishedBy"] = "forged";
+        Assert.Equal(HttpStatusCode.Redirect, (await Post("Publish")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post("Publish")).StatusCode);
+        var history = await _client.GetStringAsync(Editor + "/History");
+        Assert.Contains("Version 2 · Effective", history);
+        Assert.Contains("Version 1 · Superseded", history);
+        Assert.Contains(Email, history);
+        Assert.DoesNotContain("forged", history);
+        var live = await GetDraft();
+        Assert.Null(live.Revision);
+        Assert.Equal(20m, live.Current!.Rules[JeepneyType.Modern].BaseFare);
+        form["versionNumber"] = "1";
+        form["note"] = "Reconsider rates";
+        form["EffectiveDate"] = "2030-01-01";
+        Assert.Equal(HttpStatusCode.Redirect, (await Post("Restore")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post("Restore")).StatusCode);
+        var restored = await GetDraft();
+        Assert.NotNull(restored.Revision);
+        Assert.Equal(17m, restored.ModernBaseFare);
+        Assert.Equal(2, restored.Current!.VersionNumber);
+        Assert.Contains("Restored from v1", restored.ChangeNote);
+    }
+
     private async Task<Dictionary<string, string>> PrepareDraftSubmission()
     {
         using var login = await Login(Email, _password);
@@ -452,7 +490,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Fact]
     public async Task DraftRoutesRequireAdminAndEveryPostRequiresAntiforgery()
     {
-        string[] actions = ["Preview", "Save", "Discard"];
+        string[] actions = ["Preview", "Save", "Discard", "Publish", "Restore"];
         Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor)).StatusCode);
         foreach (var action in actions)
             Assert.Equal(HttpStatusCode.Redirect, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
@@ -543,15 +581,20 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Equal("/Admin/Account/Login", response.Headers.Location!.AbsolutePath);
     }
 
-    [Fact]
-    public async Task CalculatorLinksDirectlyToTheLtfrbComplaintForm()
+    [Theory]
+    [InlineData("/Calculator")]
+    [InlineData("/Calculator/Offline")]
+    [InlineData("/FareQuote")]
+    public async Task ReportingRequiresNoFareSubmission(string path)
     {
-        AssertExternalReportLink(await _client.GetStringAsync("/Calculator"));
+        AssertExternalReportLink(await _client.GetStringAsync(path));
     }
 
     private static void AssertExternalReportLink(string html)
     {
         Assert.Contains("href=\"https://ltfrb.gov.ph/complaints/\" rel=\"noreferrer\"", html);
+        Assert.Contains("aria-describedby=\"reportHint\"", html);
+        Assert.Contains("The LTFRB site requires internet access.", html);
         Assert.DoesNotContain("/Report/", html);
         Assert.DoesNotContain("TripDetails", html);
     }

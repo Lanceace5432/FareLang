@@ -17,15 +17,62 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
     [HttpGet("")]
     public async Task<IActionResult> Index()
     {
-        // Keep draft data available to admin clients without exposing a second editor in the browser.
+        // Retain the draft JSON contract for administrator clients.
         var accepted = Request.GetTypedHeaders().Accept;
         if (accepted?.Any(type => type.Quality != 0 &&
             type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)) == true)
             return Json(await service.GetEditorAsync());
 
-        return environment.IsDevelopment()
-            ? RedirectToAction(nameof(Traditional))
-            : RedirectToAction(nameof(AccountController.Index), "Account");
+        return RedirectToAction(nameof(Manage));
+    }
+
+    [HttpGet("Manage")]
+    public async Task<IActionResult> Manage() => View(await service.GetEditorAsync());
+
+    [HttpGet("History")]
+    public async Task<IActionResult> History()
+    {
+        var editor = await service.GetEditorAsync();
+        ViewData["Today"] = service.Today;
+        ViewData["Editor"] = editor;
+        return View(await service.HistoryAsync());
+    }
+
+    [HttpGet("Review")]
+    public async Task<IActionResult> Review()
+    {
+        var model = await service.GetEditorAsync();
+        if (model.Revision == null) return RedirectToAction(nameof(Manage));
+        try
+        {
+            await service.PreviewAsync(model);
+            return View(model);
+        }
+        catch (DbUpdateConcurrencyException) { return StaleDraft(); }
+        catch (ValidationException ex) { return BadRequest(ex.Message); }
+    }
+
+    [HttpPost("Publish")]
+    public Task<IActionResult> Publish([FromForm] Guid revision, [FromForm] bool confirmed) =>
+        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(History));
+
+    [HttpPost("Restore")]
+    public Task<IActionResult> Restore([FromForm] int versionNumber, [FromForm] DateOnly effectiveDate,
+        [FromForm] string note) =>
+        ApplyAsync(actor => service.RestoreAsync(versionNumber, effectiveDate, note, actor), nameof(Manage));
+
+    private async Task<IActionResult> ApplyAsync(Func<string, Task> change, string next)
+    {
+        var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(actor)) return Forbid();
+        if (!ModelState.IsValid) return ValidationProblem(ModelState);
+        try
+        {
+            await change(actor);
+            return RedirectToAction(next);
+        }
+        catch (DbUpdateConcurrencyException) { return StaleDraft(); }
+        catch (ValidationException ex) { return BadRequest(ex.Message); }
     }
 
     [HttpPost("Preview")]
@@ -38,8 +85,14 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
 
     private async Task<IActionResult> HandleFormAsync(FareMatrixDraftModel model, bool save)
     {
+        bool browser = Request.GetTypedHeaders().Accept?.Any(t =>
+            t.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase) && t.Quality != 0) == true;
         if (!ModelState.IsValid)
-            return ValidationProblem(ModelState);
+        {
+            if (!browser) return ValidationProblem(ModelState);
+            await service.LoadContextAsync(model);
+            return View(nameof(Manage), model);
+        }
 
         try
         {
@@ -49,11 +102,11 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
                 if (string.IsNullOrWhiteSpace(creator))
                     return Forbid();
                 await service.SaveAsync(model, creator);
-                return RedirectToAction(nameof(Index));
+                return RedirectToAction(nameof(Manage));
             }
 
             await service.PreviewAsync(model);
-            return Json(model);
+            return browser ? View(nameof(Manage), model) : Json(model);
         }
         catch (ValidationException ex)
         {
@@ -67,7 +120,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
         {
             return StaleDraft();
         }
-        return ValidationProblem(ModelState);
+        return browser ? View(nameof(Manage), model) : ValidationProblem(ModelState);
     }
 
     [HttpPost("Discard")]
@@ -78,7 +131,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
         try
         {
             await service.DiscardAsync(revision);
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Manage));
         }
         catch (DbUpdateConcurrencyException)
         {

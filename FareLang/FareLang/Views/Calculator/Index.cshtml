@@ -48,7 +48,19 @@
                         <span class="badge" id="fareBadge">Traditional · Regular</span>
                         <div class="fare-amount" id="fareAmount" aria-live="polite">—</div>
                         <small id="fareBreakdown"></small>
-                        <small id="distanceStatus" role="status">Choose two stops to see a fare.</small>
+                        <div class="trip-status" role="status" aria-atomic="true">
+                            <dl id="tripChecks" hidden>
+                                <dt>Stops &amp; direction</dt>
+                                <dd>Matched</dd>
+                                <dt>Distance</dt>
+                                <dd id="distanceStatus"></dd>
+                                <dt>Fare eligibility</dt>
+                                <dd id="eligibilityStatus"></dd>
+                            </dl>
+                            <small id="tripHint">Choose two stops to see a fare.</small>
+                            <a id="manualQuote" class="manual-quote" asp-controller="FareQuote" asp-action="Index"
+                               hidden="@(ViewData["Offline"] is true)">Estimate by distance</a>
+                        </div>
                         <hr />
                         <small id="dataStatus" role="status">Loading routes…</small>
                         <button type="button" id="retryRoutes" hidden>Refresh routes</button>
@@ -79,7 +91,8 @@
                     </div>
 
                     <p class="complaint">
-                        <a href="@ExternalLinks.LtfrbComplaints" rel="noreferrer">Report a problem to LTFRB</a>
+                        <a href="@ExternalLinks.LtfrbComplaints" rel="noreferrer" aria-describedby="reportHint">Report a problem to LTFRB</a>
+                        <small id="reportHint">The LTFRB site requires internet access.</small>
                     </p>
                 </aside>
             </div>

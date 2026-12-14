@@ -6,9 +6,10 @@
 <main class="login-card" aria-labelledby="account-title">
     <h1 id="account-title">Administrator account</h1>
     <p class="login-subtitle">Signed in as @User.Identity?.Name</p>
+    <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Manage">Manage published fares</a></p>
     @if (Environment.IsDevelopment())
     {
-        <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Traditional">Edit fare matrices</a></p>
+        <p class="login-request"><a asp-controller="AdminFareMatrix" asp-action="Traditional">Preview guide design</a></p>
     }
     <form method="post" action="@Url.Content("~/Admin/Account/Logout")">
         @Html.AntiForgeryToken()

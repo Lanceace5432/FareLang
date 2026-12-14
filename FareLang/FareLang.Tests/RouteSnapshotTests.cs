@@ -21,7 +21,32 @@ public sealed class RouteSnapshotTests
         });
 
     private static RouteStop Stop(string id, int sequence, decimal? km, string? confidence = "Verified") =>
-        new("R", "outbound", "Modern", sequence, id, id, 14.60, 121.04, km, confidence);
+        new("R", "outbound", "Modern", sequence, id, id, 14.60, 121.04, km, confidence, true);
+
+    [Theory]
+    [InlineData("Estimated")]
+    [InlineData("Verified")]
+    public void DistanceAloneCannotAuthorizeAnyFareOnAPartiallyApprovedTrip(string confidence)
+    {
+        var snapshot = RouteSnapshot.Build("database", Matrix, [
+            Stop("A", 1, 0, confidence), Stop("B", 2, 4, confidence),
+            Stop("C", 3, 7, confidence) with { FareEligible = false },
+            Stop("C", 1, 0) with { TripId = "return" }, Stop("A", 2, 8) with { TripId = "return" }
+        ]);
+        var outbound = snapshot.Journeys.Where(j => j.OriginId != "C").ToArray();
+        Assert.Equal(3, outbound.Length);
+        Assert.All(outbound, j =>
+        {
+            Assert.Equal(confidence, j.Confidence);
+            Assert.NotNull(j.DistanceKm);
+            Assert.False(j.FareEligible);
+            Assert.Null(j.RegularFare);
+            Assert.Null(j.DiscountedFare);
+        });
+        var inbound = Assert.Single(snapshot.Journeys, j => j.OriginId == "C");
+        Assert.True(inbound.FareEligible);
+        Assert.Equal(26.50m, inbound.RegularFare);
+    }
 
     [Fact]
     public void MatchIsDirectionalAndNeverJoinsSeparateTrips()
@@ -200,12 +225,13 @@ public sealed class RouteSnapshotTests
         await using var command = connection.CreateCommand();
         command.CommandText = """
             ATTACH DATABASE ':memory:' AS farelang;
-            CREATE TABLE farelang.route_stops (
+            CREATE TABLE farelang.reviewed_route_stops (
                 route_id TEXT, trip_id TEXT, vehicle TEXT, stop_sequence INTEGER, stop_id TEXT,
-                stop_name TEXT, latitude REAL, longitude REAL, cumulative_km NUMERIC, confidence TEXT);
-            INSERT INTO farelang.route_stops VALUES
-                ('M', 'private-trip', 'Modern', 2, 'B', 'End', 14.61, 121.04, 7, 'Verified'),
-                ('M', 'private-trip', 'Modern', 1, 'A', 'Start', 14.60, 121.04, 0, 'Verified');
+                stop_name TEXT, latitude REAL, longitude REAL, cumulative_km NUMERIC, confidence TEXT,
+                fare_eligible INTEGER NOT NULL);
+            INSERT INTO farelang.reviewed_route_stops VALUES
+                ('M', 'private-trip', 'Modern', 2, 'B', 'End', 14.61, 121.04, 7, 'Verified', 1),
+                ('M', 'private-trip', 'Modern', 1, 'A', 'Start', 14.60, 121.04, 0, 'Verified', 1);
             """;
         await command.ExecuteNonQueryAsync();
         using var response = await client.GetAsync("/api/routes?distanceKm=2&regularFare=0");
@@ -217,6 +243,14 @@ public sealed class RouteSnapshotTests
         Assert.Equal("database", snapshot!.Source);
         Assert.Equal(4, snapshot.Version);
         Assert.Equal(24.25m, Assert.Single(snapshot.Journeys).RegularFare);
+        command.CommandText = "UPDATE farelang.reviewed_route_stops SET fare_eligible = 0";
+        await command.ExecuteNonQueryAsync();
+        var pending = await client.GetFromJsonAsync<RouteSnapshot>("/api/routes");
+        var journey = Assert.Single(pending!.Journeys);
+        Assert.False(journey.FareEligible);
+        Assert.Equal(7m, journey.DistanceKm);
+        Assert.Null(journey.RegularFare);
+        Assert.Null(journey.DiscountedFare);
     }
 
     private static WebApplication CreateHost(SqliteConnection? connection)

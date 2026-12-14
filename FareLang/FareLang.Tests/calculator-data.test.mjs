@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops } from '../FareLang/wwwroot/js/calculator-data.js';
+import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, canShowFare } from '../FareLang/wwwroot/js/calculator-data.js';
 
 const journey = {
     vehicle: 'Modern', originId: 'a', destinationId: 'b', routeId: 'M',
@@ -64,6 +64,36 @@ test('distance confidence and fares must agree before displaying or saving', () 
     ]) assert.equal(valid(changes), false);
     assert.equal(validSnapshot({ ...snapshot, effectiveDate: '2026-02-31' }, 'database'), false);
     assert.equal(validSnapshot({ ...snapshot, stops: [...snapshot.stops, ...snapshot.stops] }, 'database'), false);
+});
+
+test('a matched distance can be displayed without authorizing a fare', () => {
+    const valid = row => validSnapshot({ ...snapshot, journeys: [row] }, 'database');
+    const pending = { ...journey, fareEligible: false, regularFare: null, discountedFare: null };
+    for (const confidence of ['Estimated', 'Verified']) {
+        const row = { ...pending, confidence };
+        assert.ok(valid(row));
+        assert.equal(canShowFare(row, 'database'), false);
+        assert.equal(valid({ ...row, regularFare: 31.50 }), false);
+        assert.equal(valid({ ...row, fareEligible: true }), false);
+    }
+    const noReading = { ...pending, confidence: 'Not verified', distanceKm: null, fareEligible: true };
+    assert.ok(valid(noReading));
+    assert.equal(canShowFare(noReading, 'database'), false);
+    for (const fareEligible of [false, 'true', 1, null]) {
+        const row = { ...journey, fareEligible };
+        assert.equal(valid(row), false);
+        assert.equal(canShowFare(row, 'database'), false);
+    }
+    assert.ok(valid({ ...journey, fareEligible: true }));
+    assert.ok(canShowFare({ ...journey, fareEligible: true }, 'database'));
+});
+
+test('legacy cached trips retain stop matching without implying fare eligibility', () => {
+    assert.ok(validSnapshot(snapshot, 'database'));
+    assert.equal(canShowFare(journey, 'database'), false);
+    assert.equal(canShowFare(journey, 'demo'), true);
+    assert.equal(canShowFare({ ...journey, fareEligible: false }, 'demo'), false);
+    assert.equal(canShowFare(undefined, 'demo'), false);
 });
 
 test('network and validation failures preserve the last valid snapshot, isolated by source', async t => {

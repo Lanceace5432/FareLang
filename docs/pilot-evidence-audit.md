@@ -1,0 +1,32 @@
+# Lawton–PITX evidence review
+
+**15 December 2026 · BE-19 and BE-20 remain open.** The service has a documented history. The sources below do not establish today's operator, vehicle class, exact platform sequence or independently measured kilometers in either direction. Keep the 26 map readings in draft and all 157 journeys unpriced.
+
+## BE-19 · Service and vehicle
+
+| Evidence checked | What it establishes | What remains uncertain |
+|---|---|---|
+| [PITX transport page](https://pitx.ph/passengers-guide/transport/) and [directions to PITX](https://pitx.ph/passengers-guide/transport/how-to-get-to-pitx/), accessed 15 December 2026 | PITX lists DyipKo as a modern jeepney serving Lawton via Mabini. The gate table mentions both DyipKo and Cher for Lawton at Gate 7. | The listing has no clear effective date. A gate number alone cannot identify either mapped platform. |
+| [PITX Routes Guide](https://pitx.ph/routes-guide/), accessed 15 December 2026 | The guide lists modern jeepney departures at Gates 7 and 8. The displayed route list contains no Lawton entry. | This discrepancy needs a dated dispatch record. Absence from the list alone cannot establish cancellation. |
+| [BusinessMirror, 2 July 2020](https://businessmirror.com.ph/2020/07/02/commuting-safely-in-the-time-of-covid-19/) and [TRIPKO, updated 14 July 2021](https://www.tripko.com.ph/post/a-smart-ride-experience-with-dotr-1) | The first report associates EcoDyip with DyipKo vehicles on PITX–Lawton. The payment provider documents a DyipKo ride from PITX to Lawton. | The map's EcoDyip name and PITX's DyipKo name are historically consistent. Neither source identifies the current franchise holder or today's vehicles. |
+| [LTFRB Metro Manila route list, July 2022, page 5](https://ltfrb.gov.ph/wp-content/uploads/2022/07/Metro-Manila-End-of-SCP-3-Operations_List-of-Routes.pdf#page=5) | Row 30 includes PITX–Lawton in the service contracting program's historical list. | It supplies no current dispatch confirmation, platform mileage or direction-specific schedule. |
+| LTFRB general guides for [air-conditioned](https://ltfrb.gov.ph/wp-content/uploads/2024/11/Fare-Guide_Modernized-Aircon-Provisional-Fare-Increase_08Oct2023.pdf) and [non-air-conditioned](https://ltfrb.gov.ph/wp-content/uploads/2024/11/Fare-Guide_Modernized-Non-Aircon-Provisional-Fare-Increase_08Oct2023.pdf) modern and electric vehicles, effective 8 October 2023 | LTFRB has distinguished vehicle categories within modern services. | A generic Modern label cannot identify the applicable category. These historical guides cannot authorize current fares. |
+
+**Needed for approval.** Obtain dated dispatch or operator records for each direction, including route authority, current operator, actual path, boarding and alighting points and applicable vehicle class. Reconcile the vehicle with a current authorized fare matrix. Record evidence links, reviewer, effective date and expiry in the [private review workflow](pilot-review.md). Check separately for mixed fleets or variants.
+
+## BE-20 · Platforms and distance
+
+The [outbound](https://github.com/ParaOrg/Para/blob/6b5af128d531912a36c6cef96f601af74d0192a2/public/data/osm-routes/v1/r9279677.json) and [return](https://github.com/ParaOrg/Para/blob/6b5af128d531912a36c6cef96f601af74d0192a2/public/data/osm-routes/v1/r9279638.json) records both identify EcoDyip, reference 3207 and vehicle kind jeepney. The two records were last edited on 11 September 2026 and extracted on 6 December 2026. Those dates describe the map. Neither is a service inspection date.
+
+| Trip | Boarding → alighting | Draft estimate | Priority field check |
+|---|---|---:|---|
+| MJ_TR_9279677 · 14 visits | Plaza Lawton `S_91CCE5D094CE` → PITX `S_1ED20FFCC505` | 11.997 km | Confirm the outbound alignment via U.S. Embassy and World Trade Center. The PITX label “via Mabini” alone cannot identify this path. |
+| MJ_TR_9279638 · 12 visits | PITX `S_20A62E9B0A1B` → Plaza Lawton `S_91CCE5D094CE` | 11.473 km | The first mapped leg reaches R. Layug after an estimated 6.391 km. Check for omitted stops or a different path before accepting the sequence. Several later stops are on Mabini. |
+
+The platform IDs and order match the [owner's import](BE-04.md). The two PITX IDs differ. The [map projections](pilot-geometry.md) and imported stop coordinates share a source, so they cannot independently verify each other. The full return line is 11.474 km before trimming terminal offsets. Neither value is a measured fare distance.
+
+The local reports dated 13 December 2026 also lack pilot mileage. The ZIP estimates connect historical `LTFRB_PUJ` stops by straight lines. The sample CSV and Google route workbook's example evidence concern trip 725698, a different service. No independent stop-by-stop readings or directional totals for the pilot were found in those files or the public sources reviewed.
+
+**Needed for approval.** Obtain a dated operator mileage sheet or surveyed route trace with a reading at each actual platform. Keep the original readings and an independent end-to-end measurement for each direction. Normalize each series to zero at boarding, check all intermediate readings for increasing distance, then compare the final reading against the independent total. Investigate discrepancies and any missing or changed stops before updating the trip fingerprint or approving evidence. Do not interpolate missing visits from the draft.
+
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via Para, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

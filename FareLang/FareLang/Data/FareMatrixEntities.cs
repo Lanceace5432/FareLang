@@ -3,6 +3,13 @@ using FareLang.Services;
 
 namespace FareLang.Data
 {
+    public sealed class FarePublication
+    {
+        public int VersionId { get; set; }
+        public required string PublishedBy { get; set; }
+        public DateTime PublishedAtUtc { get; set; }
+    }
+
     public class FareMatrixVersionEntity
     {
         public int Id { get; set; }

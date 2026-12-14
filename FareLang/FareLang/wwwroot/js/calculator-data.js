@@ -24,14 +24,22 @@ export function validSnapshot(data, source) {
             journey.originId === journey.destinationId || !hasText(journey.routeId) ||
             !['Traditional', 'Modern'].includes(journey.vehicle)) return false;
 
-        const { confidence, distanceKm, regularFare, discountedFare } = journey;
-        if (confidence === 'Not verified') {
-            return distanceKm === null && regularFare === null && discountedFare === null;
-        }
-        return ['Verified', 'Estimated'].includes(confidence) &&
-            Number.isFinite(distanceKm) && distanceKm >= 1 && distanceKm <= 50 &&
-            positive(regularFare) && positive(discountedFare) && discountedFare <= regularFare;
+        const { confidence, distanceKm, regularFare, discountedFare, fareEligible } = journey;
+        if (fareEligible !== undefined && typeof fareEligible !== 'boolean') return false;
+        const unpriced = regularFare === null && discountedFare === null;
+        if (confidence === 'Not verified') return distanceKm === null && unpriced;
+        if (!['Verified', 'Estimated'].includes(confidence) ||
+            !Number.isFinite(distanceKm) || distanceKm < 1 || distanceKm > 50) return false;
+        if (fareEligible === false) return unpriced;
+        return positive(regularFare) && positive(discountedFare) && discountedFare <= regularFare;
     });
+}
+
+// Older snapshots can still match stops. Only synthetic demo fares may be
+// shown without an explicit eligibility decision from the backend.
+export function canShowFare(journey, source) {
+    if (!journey || journey.confidence === 'Not verified') return false;
+    return journey.fareEligible === true || (source === 'demo' && journey.fareEligible === undefined);
 }
 
 export function savedRoutes(source) {
@@ -46,7 +54,9 @@ export function savedRoutes(source) {
     return null;
 }
 
-export async function fetchRoutes(source, timeout = 5000) {
+// Let a cold database connection finish. A cached snapshot is already visible
+// while this runs, and an offline network failure still returns immediately.
+export async function fetchRoutes(source, timeout = 20000) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeout);
     try {

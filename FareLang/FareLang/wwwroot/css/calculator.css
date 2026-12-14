@@ -239,7 +239,30 @@ body {
     overflow-wrap: anywhere;
 }
 
-#distanceStatus {
+.trip-status {
+    grid-column: 1 / -1;
+    font-size: var(--text-small);
+    line-height: 1.45;
+}
+
+#tripChecks:not([hidden]) {
+    display: grid;
+    grid-template-columns: fit-content(48%) minmax(0, 1fr);
+    gap: 2px 8px;
+    margin: 6px 0 0;
+    color: #e5ecff;
+    overflow-wrap: anywhere;
+}
+
+#tripChecks dd {
+    margin: 0;
+    text-align: right;
+    text-wrap: balance;
+    font-weight: 700;
+    color: #fff;
+}
+
+#tripHint {
     color: #fff;
     font-weight: 600;
 }
@@ -803,4 +826,13 @@ body {
             scroll-behavior: auto;
         }
     }
+}
+.fare-card .manual-quote:not([hidden]) {
+    display: inline-block;
+    margin-top: 5px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }

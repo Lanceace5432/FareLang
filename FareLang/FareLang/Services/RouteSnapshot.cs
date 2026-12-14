@@ -4,7 +4,7 @@ public sealed record PublicStop(string Id, string Name, double Lat, double Lng);
 
 public sealed record PublicJourney(
     string OriginId, string DestinationId, string Vehicle, string RouteId,
-    string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare);
+    string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare, bool FareEligible);
 
 public sealed record RouteSnapshot(
     string Source, int Version, DateOnly EffectiveDate,
@@ -29,6 +29,9 @@ public sealed record RouteSnapshot(
         foreach (var trip in trips)
         {
             var ordered = trip.OrderBy(s => s.Sequence).ToArray();
+            // Eligibility is a service decision for this direction. A partial
+            // approval cannot authorize any segment of the trip.
+            var eligible = ordered.All(s => s.FareEligible);
             remaining -= ordered.Length * (ordered.Length - 1) / 2;
             if (remaining < 0)
                 throw new InvalidDataException("The route view exceeds the journey limit.");
@@ -72,11 +75,12 @@ public sealed record RouteSnapshot(
 
                     journeys[key] = candidate == 0
                         ? new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
-                            "Not verified", null, null, null)
+                            "Not verified", null, null, null, eligible)
                         : new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
                             candidate == 2 ? "Verified" : "Estimated", km,
-                            FareCalculationService.CalculateFare(rule, km!.Value),
-                            FareCalculationService.CalculateFare(rule, km.Value, FareCalculationService.PassengerDiscountRate));
+                            eligible ? FareCalculationService.CalculateFare(rule, km!.Value) : null,
+                            eligible ? FareCalculationService.CalculateFare(rule, km!.Value, FareCalculationService.PassengerDiscountRate) : null,
+                            eligible);
                 }
             }
         }

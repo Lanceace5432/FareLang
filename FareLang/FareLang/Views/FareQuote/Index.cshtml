@@ -1,83 +1,94 @@
 @model FareLang.Models.FareQuotePageModel
 @using FareLang.Services
-
+@inject IWebHostEnvironment Environment
 @{
-    ViewData["Title"] = "Jeepney fare quote";
+    Layout = null;
+    var demo = Environment.IsEnvironment("Frontend");
+    var matrixPath = Model.Quote?.JeepneyType == JeepneyType.Modern ? "~/FareMatrix/EJeep" : "~/FareMatrix/Traditional";
 }
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Jeepney fare quote | FareLang</title>
+    <partial name="_PublicStyles" />
+    <link rel="stylesheet" href="~/css/fare-quote.css" asp-append-version="true" />
+</head>
+<body>
+    <partial name="_PublicNavigation" />
+    <main class="quote-page">
+        <section class="quote-entry" aria-labelledby="quote-title">
+            <h1 id="quote-title">Jeepney fare quote</h1>
+            <p>Enter the distance along your route for a manual estimate, or <a asp-controller="Calculator" asp-action="Index">choose stops on the map</a>.</p>
+            <form asp-controller="FareQuote" asp-action="Calculate" asp-fragment="fare-result" method="post">
+                @Html.AntiForgeryToken()
+                <div asp-validation-summary="ModelOnly" role="alert"></div>
 
-<h1>Jeepney fare quote</h1>
+                <label asp-for="Type">Jeepney type</label>
+                <select asp-for="Type" asp-items="Html.GetEnumSelectList<JeepneyType>()"
+                        aria-describedby="vehicle-help vehicle-error" required>
+                    <option value="">Select a jeepney type</option>
+                </select>
+                <span asp-validation-for="Type" id="vehicle-error"></span>
+                <small id="vehicle-help">Choose Modern only for an eligible air-conditioned modern jeepney or electric jeepney.</small>
 
-<form asp-controller="FareQuote"
-      asp-action="Calculate"
-      method="post">
+                <label asp-for="PassengerType">Passenger type</label>
+                <select asp-for="PassengerType" asp-items="Html.GetEnumSelectList<PassengerType>()"
+                        aria-describedby="passenger-error" required>
+                    <option value="">Select a passenger type</option>
+                </select>
+                <span asp-validation-for="PassengerType" id="passenger-error"></span>
 
-    @Html.AntiForgeryToken()
-
-    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-
-    <label asp-for="Type">Jeepney type</label>
-    <select asp-for="Type"
-            asp-items="Html.GetEnumSelectList<JeepneyType>()"
-            required>
-        <option value="">Select a jeepney type</option>
-    </select>
-    <span asp-validation-for="Type" class="text-danger"></span>
-
-    <label asp-for="PassengerType">Passenger type</label>
-    <select asp-for="PassengerType"
-            asp-items="Html.GetEnumSelectList<PassengerType>()"
-            required>
-        <option value="">Select a passenger type</option>
-    </select>
-    <span asp-validation-for="PassengerType" class="text-danger"></span>
-
-    <label asp-for="DistanceKm">Distance (km)</label>
-    <input asp-for="DistanceKm"
-           type="number"
-           step="any"
-           min="1"
-           max="50"
-           aria-describedby="distance-help"
-           required />
-    <span asp-validation-for="DistanceKm" class="text-danger"></span>
-
-    <small id="distance-help">
-        Enter 1 to 50 km. Fractional distances such as 4.5 km are accepted. Manual distances are estimates.
-    </small>
-
-    <button type="submit">
-        Calculate Fare
-    </button>
-</form>
-
-@if (Model.Quote is { } quote)
-{
-    <h2>Fare breakdown</h2>
-    <p>Estimated · You entered the distance. Check the posted fare matrix before paying.</p>
-
-    <p>
-        @quote.JeepneyType jeepney · @Html.DisplayFor(m => m.Quote!.PassengerType) · @quote.DistanceKm km
-    </p>
-
-    <table class="table table-sm w-auto" aria-label="Fare breakdown">
-        <tbody>
-            <tr>
-                <th scope="row">Regular fare</th>
-                <td class="text-end">₱@quote.RegularFare.ToString("0.00")</td>
-            </tr>
-            <tr>
-                <th scope="row">Discount (@quote.DiscountPercentage.ToString("0")%)</th>
-                <td class="text-end">₱@quote.DiscountAmount.ToString("0.00")</td>
-            </tr>
-            <tr>
-                <th scope="row">Final fare</th>
-                <td class="text-end"><strong>₱@quote.FinalFare.ToString("0.00")</strong></td>
-            </tr>
-        </tbody>
-    </table>
-
-    <p>
-        Matrix version @quote.FareMatrixVersion · Effective @quote.FareMatrixEffectiveDate.ToString("MMMM d, yyyy")
-    </p>
-    <a class="btn btn-outline-dark" href="@ExternalLinks.LtfrbComplaints" rel="noreferrer">Report a problem to LTFRB</a>
-}
+                <label asp-for="DistanceKm">Distance (km)</label>
+                <input asp-for="DistanceKm" type="number" inputmode="decimal" step="any" min="1" max="50"
+                       aria-describedby="distance-help distance-error" required />
+                <span asp-validation-for="DistanceKm" id="distance-error"></span>
+                <small id="distance-help">Enter 1 to 50 km. Decimal values such as 4.5 are accepted.</small>
+                <button type="submit">Calculate fare</button>
+            </form>
+        </section>
+        <div class="quote-details">
+            <section class="quote-result" aria-labelledby="breakdown-title">
+                @if (demo)
+                {
+                    <strong class="demo">Demo fares only</strong>
+                }
+                <h2 id="breakdown-title">Fare breakdown</h2>
+                @if (Model.Quote is { } quote)
+                {
+                    <p id="fare-result" tabindex="-1">@quote.JeepneyType jeepney · @Html.DisplayFor(m => m.Quote!.PassengerType) · @quote.DistanceKm km</p>
+                    <table aria-label="Fare breakdown">
+                        <tbody>
+                            <tr>
+                                <th scope="row">Regular fare</th>
+                                <td>₱@quote.RegularFare.ToString("0.00")</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Discount (@quote.DiscountPercentage.ToString("0")%)</th>
+                                <td>₱@quote.DiscountAmount.ToString("0.00")</td>
+                            </tr>
+                            <tr>
+                                <th scope="row">Final fare</th>
+                                <td><strong>₱@quote.FinalFare.ToString("0.00")</strong></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p>Estimated · You entered the distance. Check the posted fare matrix before paying.</p>
+                    <small>Matrix version @quote.FareMatrixVersion · Effective @quote.FareMatrixEffectiveDate.ToString("MMMM d, yyyy")</small>
+                }
+                else
+                {
+                    <p>Choose a vehicle and passenger type, then enter the distance to see the regular fare, discount and total.</p>
+                    <p>Manual distances are estimates. Check the fare matrix posted in your jeepney before paying.</p>
+                }
+                <a href="@Url.Content(matrixPath)">View fare matrix</a>
+            </section>
+            <section class="quote-report" aria-label="Reporting">
+                <a href="@ExternalLinks.LtfrbComplaints" rel="noreferrer" aria-describedby="reportHint">Report a problem to LTFRB</a>
+                <small id="reportHint">The LTFRB site requires internet access. FareLang does not send your trip details.</small>
+            </section>
+        </div>
+    </main>
+</body>
+</html>

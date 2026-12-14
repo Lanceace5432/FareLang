@@ -4,7 +4,7 @@ FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Trad
 
 [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
 
-**Integration status** — `stable` starts at `main` (`3f97dd9`) and includes `F-01` (`dad2e85`). The frontend has sample trips. The [BE-04 development pilot](docs/BE-04.md) covers both mapped directions between Plaza Lawton and PITX. It shows no fares while vehicle eligibility and along-route distances remain unconfirmed.
+The [Lawton–PITX pilot](docs/BE-04.md) matches both mapped directions. Trip Details shows stop matching, distance confidence and fare eligibility separately. [Service and distance checks](docs/pilot-evidence-audit.md) remain open. Riders who know the distance can choose **Estimate by distance**. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
 
 ## Run the frontend
 
@@ -26,7 +26,7 @@ Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance
 | **Estimated** | At least one reading is a documented estimate, with usable readings throughout the interval. | An approximate distance and a warning that the price may vary. |
 | **Not verified** | The evidence is missing, unknown, inconsistent or outside the supported range. | No fare or invented distance. |
 
-A trip in the wrong direction or on a different service has no matching fare. A verified distance describes route evidence only. Check the matrix date and any saved-data warning separately. The manual [fare quote](http://localhost:5020/FareQuote) treats the distance you enter as an estimate.
+A trip in the wrong direction or on a different service has no matching fare. A verified distance describes route evidence only. Both prices stay hidden until the service has confirmed eligibility. Check the matrix date and any saved-data warning separately. The manual [fare quote](http://localhost:5020/FareQuote) treats the distance you enter as an estimate.
 
 **Report a problem** opens the [LTFRB complaint form](https://ltfrb.gov.ph/complaints/) directly. Internet is required. FareLang sends no trip details, accepts no complaint submissions and issues no references. Old `GET /Report/Create` links redirect to the same fixed address. The historical EF migrations remain so an existing installation keeps its migration history and records. The application no longer reads or writes passenger reports.
 
@@ -82,7 +82,8 @@ Open [the backend](https://localhost:7044). Use a migration role for setup and a
 
 1. Follow the [import and verification notes](docs/BE-04.md). The owner's development import has 65 patterns and 26,971 forward pairs. The offline snapshot supports 2,000 readings and 5,000 pairs before deduplication.
 2. [docs/route-stops.sql](docs/route-stops.sql) creates a read-only `farelang.route_stops` view over two complete trips. The pilot has 26 readings and 157 pairs. The app never installs the view or changes transit data.
-3. Check the pilot against the source before expanding coverage. Keep original evidence private. Use cumulative **kilometers** along the trip and an explicit confidence label. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
+3. For this revision, apply [the review migration](docs/pilot-distance-review.sql) once after BE-04. The backend reads `farelang.reviewed_route_stops`. The old view stays unpriced for existing deployments. Follow the [pilot review guide](docs/pilot-review.md) to stage estimates and check access.
+4. Check the pilot against the source before expanding coverage. Keep original evidence private. Use cumulative **kilometers** along the trip and an explicit confidence label. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
 
 The matcher subtracts the boarding reading from the alighting reading on the same trip. Every intervening reading must increase. A return journey needs its own forward match. For each vehicle and stop pair the best supported journey wins, then route ID, trip ID and earliest positions break ties. The browser shows the chosen route ID.
 
@@ -114,13 +115,13 @@ Remove-Variable adminHash
 
 Restart the backend and open [Administrator Login](https://localhost:7044/Admin/Account/Login). Both login URLs share five attempts per minute per client IP. Sessions last up to 30 minutes and are stored in the server process. Sign-out or a restart revokes access.
 
-The BE-09 draft endpoints under `/Admin/FareMatrix` support an authenticated JSON read and form POSTs to `Preview`, `Save` and `Discard` with anti-forgery checks. Stale revisions return HTTP 409. The development editor is a visual preview. Confirmed publication, history and restore remain BE-10 work.
+Use [Manage published fares](docs/fare-publication.md) from the administrator account. Draft preview, save, discard, confirmed publication, history and restore all use the authenticated backend. Form posts require anti-forgery tokens. Stale revisions return HTTP 409. The older development design preview still does not save changes.
 
 ## Host the ASP.NET backend on Render
 
 Create a Docker web service from the repository root. Select the same Git revision as the Vercel preview. The [Dockerfile](Dockerfile) publishes the .NET 10 application, runs it as a non-root user, and listens on Render's `PORT`. Use `/` as the health check. Startup does not migrate or seed the database.
 
-For a public read-only preview, grant the runtime database role schema usage and SELECT on `farelang."FareMatrixVersions"`, `farelang."FareRules"` and `farelang.route_stops`. Leave the administrator settings unset. Set `FARELANG_SECRETS_DIR=/etc/secrets` and mount the connection string as a Render secret file named `ConnectionStrings__FareLangDb`. If the connection uses a custom root certificate, mount it separately and use its container path, such as `/etc/secrets/supabase.crt`, with `SSL Mode=VerifyFull`.
+For a public read-only preview, grant the runtime database role schema usage and SELECT on `farelang."FareMatrixVersions"`, `farelang."FareRules"` and `farelang.reviewed_route_stops`. Leave the administrator settings unset. Set `FARELANG_SECRETS_DIR=/etc/secrets` and mount the connection string as a Render secret file named `ConnectionStrings__FareLangDb`. If the connection uses a custom root certificate, mount it separately and use its container path, such as `/etc/secrets/supabase.crt`, with `SSL Mode=VerifyFull`.
 
 Check that `/api/routes` returns `source` equal to `database` and both public matrices show the expected publication. Set the Vercel preview branch's `FARELANG_BACKEND_ORIGIN` to the Render HTTPS origin and redeploy. Keep database credentials on Render.
 

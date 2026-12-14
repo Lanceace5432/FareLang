@@ -74,6 +74,23 @@ namespace FareLang.Migrations
                     b.ToTable("FareMatrixVersions", "farelang");
                 });
 
+            modelBuilder.Entity("FareLang.Data.FarePublication", b =>
+                {
+                    b.Property<int>("VersionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PublishedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("VersionId");
+
+                    b.ToTable("FarePublications", "farelang");
+                });
+
             modelBuilder.Entity("FareLang.Data.FareRuleEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -100,6 +117,15 @@ namespace FareLang.Migrations
                         .IsUnique();
 
                     b.ToTable("FareRules", "farelang");
+                });
+
+            modelBuilder.Entity("FareLang.Data.FarePublication", b =>
+                {
+                    b.HasOne("FareLang.Data.FareMatrixVersionEntity", null)
+                        .WithOne()
+                        .HasForeignKey("FareLang.Data.FarePublication", "VersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FareLang.Data.FareRuleEntity", b =>

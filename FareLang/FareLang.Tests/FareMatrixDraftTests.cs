@@ -256,4 +256,36 @@ public sealed class FareMatrixDraftTests : IAsyncLifetime
         await Assert.ThrowsAsync<ValidationException>(() => _service.PreviewAsync(form));
         await Assert.ThrowsAsync<ValidationException>(() => _service.SaveAsync(form, Creator));
     }
+
+    private sealed class TestClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Instant { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Instant;
+    }
+
+    [Fact]
+    public async Task ManilaMidnightActivatesExactlyOneRevisionAndPreservesThePreviousMatrix()
+    {
+        var clock = new TestClock(new DateTimeOffset(2029, 12, 31, 15, 59, 59, TimeSpan.Zero));
+        var repo = new FareMatrixRepository(_db);
+        var service = new FareMatrixService(repo, clock);
+        await service.SaveAsync(Proposal(), Creator);
+        var saved = await service.GetEditorAsync();
+        var revision = saved.Revision!.Value;
+        var options = new DbContextOptionsBuilder<FareLangDbContext>().UseSqlite(_connection).Options;
+        await using var staleDb = new FareLangDbContext(options);
+        var stale = new FareMatrixService(new FareMatrixRepository(staleDb), clock);
+        Assert.Equal(revision, (await stale.GetEditorAsync()).Revision);
+        await service.PublishAsync(revision, true, Creator);
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.PublishAsync(revision, true, Creator));
+        var history = await service.HistoryAsync();
+        Assert.Equal(2, history.Count);
+        Assert.Equal("Scheduled", history[0].State(service.Today, 1));
+        Assert.Equal(1, (await service.GetEditorAsync()).Current!.VersionNumber);
+        Assert.Equal(clock.Instant.UtcDateTime, history[0].PublishedAtUtc);
+        clock.Instant = clock.Instant.AddSeconds(1);
+        Assert.Equal(2, (await service.GetEditorAsync()).Current!.VersionNumber);
+        Assert.Equal(17m, history[1].Version.Rules[JeepneyType.Modern].BaseFare);
+        Assert.Single(await _db.FarePublications.ToListAsync());
+    }
 }
