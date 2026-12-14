@@ -106,3 +106,19 @@ $sql | Set-Content -Encoding utf8NoBOM (Join-Path $env:TEMP 'FareLang-BE18-draft
 
 4. Review and run the generated SQL once in the isolated database. A duplicate, changed trip or unexpected public reading aborts insertion. Check 14 outbound and 12 return drafts with the query above. Run the [CSV comparison](BE-05.md) and [browser checks](BE-06.md) before any approval. They expect all 157 journeys to stay unpriced.
 5. For an application rollback, redeploy the previous build against the unchanged original view. Keep the evidence tables private and preserve review records.
+
+## Directional service records · BE-19
+
+The [PITX directory](https://pitx.ph/passengers-guide/transport/) checked on 15 December 2026 lists DyipKo via Mabini and also mentions Cher at Gate 7. The [route guide](https://pitx.ph/routes-guide/) and the EcoDyip map labels do not identify a vehicle on a dated run. The date above records the desk check only. Neither direction has an approval date or expiry. No public fare eligibility was granted.
+
+Use a fresh field sheet, or add the fields below to an existing private worksheet. Leave unknowns blank. The service SQL generator requires a dated dispatch or operator record in `serviceSource` and keeps the following supporting notes in the private service review. Never include passenger or driver personal data.
+
+| Field | Evidence to preserve |
+|---|---|
+| authorityRecord | Permit or route authority and its direction |
+| operatorResolution | Compare dispatch and authority with EcoDyip, DyipKo and Cher. Identify any separate variant. |
+| platformEvidence | Match all visits. Distinguish PITX arrival S_1ED20FFCC505 via the Embassy and World Trade Center from departure S_20A62E9B0A1B toward Mabini. |
+| classEvidence | Vehicle inspection or fleet record and posted fare guide for the actual class |
+| returnGapEvidence | Return only. Record whether the mapped 6.391 km to R. Layug omits any platform. If it does, correct the route before review. |
+
+Only a reviewer with the original records can confirm these fields. Supply the reviewer, review date, exclusive expiry and sign-offs as described above. The calculator flags the unresolved platforms while eligibility is pending.

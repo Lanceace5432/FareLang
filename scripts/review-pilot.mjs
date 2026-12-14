@@ -28,7 +28,19 @@ export function prepareReview(rows, sheet, scope) {
         for (const key of ['serviceActive', 'operatorAndPlatformsConfirmed', 'fareClassConfirmed',
             ...(tripId === 'MJ_TR_9279638' ? ['returnGapConfirmed'] : [])])
             assert.equal(t[key], true, 'Missing confirmation for ' + key);
-        return { ...review, operator: t.operator, vehicleClass: t.vehicleClass, source: t.serviceSource };
+        // A terminal directory or a mirror of the mapped relation alone cannot
+        // attest dispatch, vehicle class or the current franchise.
+        const referenceOnly = /(?:pitx\.ph\/(?:passengers-guide|routes-guide)|openstreetmap\.org\/relation|osm-routes\/v1|cualbondi\.com\/ph\/r)/i;
+        assert.ok(!referenceOnly.test(t.serviceSource) && t.serviceSource.trim() !== rows[0].source,
+            'Supply a dated service record. Keep general references in the reconciliation notes.');
+        const evidence = {};
+        for (const field of ['authorityRecord', 'operatorResolution', 'platformEvidence', 'classEvidence',
+            ...(tripId === 'MJ_TR_9279638' ? ['returnGapEvidence'] : [])]) {
+            assert.ok(typeof t[field] === 'string' && t[field].trim(), 'Supply ' + field);
+            evidence[field] = t[field].trim();
+        }
+        return { ...review, operator: t.operator.trim(), vehicleClass: t.vehicleClass,
+            source: t.serviceSource.trim(), evidence };
     }
 
     assert.equal(t.measurementsConfirmed, true, 'Check the original measurements and independent total.');
@@ -71,7 +83,8 @@ export function reviewSql(review) {
         (route_id, trip_id, trip_fingerprint, operator_name, vehicle_class, service_active,
          fare_eligible, source, reviewed_by, reviewed_at, valid_until)
     VALUES (rid, tid, fp, r->>'operator', r->>'vehicleClass', true, true,
-            (r->>'source') || ' (dated ' || (r->>'observed') || ')', r->>'reviewedBy', reviewed, expiry);
+            (r->>'source') || ' (dated ' || (r->>'observed') || ') ' || (r->'evidence')::text,
+            r->>'reviewedBy', reviewed, expiry);
     IF (SELECT count(*) FROM farelang.reviewed_route_stops
         WHERE route_id = rid AND trip_id = tid AND fare_eligible) <> n
     THEN RAISE EXCEPTION 'Service eligibility check failed'; END IF;`;

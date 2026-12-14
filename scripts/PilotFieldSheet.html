@@ -53,6 +53,11 @@ Identify any variants or missing stops in the source notes.</p>
 <option>Other or mixed</option></select></label>
 <label>Service record and notes<input name="serviceSource"></label>
 <label>Service record date<input name="serviceDatedOn" type="date"></label>
+<label>Route authority or permit reference<input name="authorityRecord"></label>
+<label>How operator names and variants were reconciled<input name="operatorResolution"></label>
+<label>Boarding, alighting and alignment evidence<input name="platformEvidence"></label>
+<label>Vehicle class and applicable posted matrix<input name="classEvidence"></label>
+<label>PITX to R. Layug stop check (return only)<input name="returnGapEvidence"></label>
 <label>Original mileage record<input name="readingsSource"></label>
 <label>Measurement date<input name="measuredOn" type="date"></label>
 <label>Measurement method<input name="method"></label>
@@ -78,6 +83,7 @@ for (const trip of sheet.trips) {
     section.querySelector('.check').textContent = back
         ? 'Check the PITX departure bay and any missing stops before R. Layug. Confirm the Mabini alignment and actual terminus.'
         : 'Check the U.S. Embassy and World Trade Center alignment and the PITX arrival bay.';
+    if (!back) section.querySelector('[name="returnGapEvidence"]').closest('label').remove();
     for (const field of section.querySelectorAll('[name]')) {
         field.oninput = () => {
             trip[field.name] = field.type === 'number' ? read(field) : field.value.trim();
