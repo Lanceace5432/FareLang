@@ -116,6 +116,14 @@ Restart the backend and open [Administrator Login](https://localhost:7044/Admin/
 
 The BE-09 draft endpoints under `/Admin/FareMatrix` support an authenticated JSON read and form POSTs to `Preview`, `Save` and `Discard` with anti-forgery checks. Stale revisions return HTTP 409. The development editor is a visual preview. Confirmed publication, history and restore remain BE-10 work.
 
+## Host the ASP.NET backend on Render
+
+Create a Docker web service from the repository root. Select the same Git revision as the Vercel preview. The [Dockerfile](Dockerfile) publishes the .NET 10 application, runs it as a non-root user, and listens on Render's `PORT`. Use `/` as the health check. Startup does not migrate or seed the database.
+
+For a public read-only preview, grant the runtime database role schema usage and SELECT on `farelang."FareMatrixVersions"`, `farelang."FareRules"` and `farelang.route_stops`. Leave the administrator settings unset. Set `FARELANG_SECRETS_DIR=/etc/secrets` and mount the connection string as a Render secret file named `ConnectionStrings__FareLangDb`. If the connection uses a custom root certificate, mount it separately and use its container path, such as `/etc/secrets/supabase.crt`, with `SSL Mode=VerifyFull`.
+
+Check that `/api/routes` returns `source` equal to `database` and both public matrices show the expected publication. Set the Vercel preview branch's `FARELANG_BACKEND_ORIGIN` to the Render HTTPS origin and redeploy. Keep database credentials on Render.
+
 ## Deploy with Vercel
 
 1. Publish the ASP.NET Core application with `dotnet publish FareLang/FareLang -c Release`. Host it on a .NET 10 service with an HTTPS origin and `ASPNETCORE_ENVIRONMENT=Production`. Use a single instance while admin sessions are process-local.
