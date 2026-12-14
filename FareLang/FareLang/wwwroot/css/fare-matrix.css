@@ -266,6 +266,7 @@ body {
     font-size: .875rem;
 }
 .matrix-note img { width: 36px; }
+.matrix-note p { overflow-wrap: anywhere; }
 
 .matrix-table-card caption { display: none; }
 
