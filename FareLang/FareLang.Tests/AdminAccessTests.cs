@@ -673,6 +673,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("href=\"https://ltfrb.gov.ph/complaints/\" rel=\"noreferrer\"", html);
         Assert.Contains("aria-describedby=\"reportHint\"", html);
         Assert.Contains("The LTFRB site requires internet access.", html);
+        Assert.Contains("FareLang does not send your trip details.", html);
+        Assert.Contains("call LTFRB at <strong>1342</strong>", html);
         Assert.DoesNotContain("/Report/", html);
         Assert.DoesNotContain("TripDetails", html);
     }
