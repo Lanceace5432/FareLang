@@ -137,10 +137,13 @@ For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the ow
 
 The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
 
+For BE-08, run the backend with the `https` profile and open [Traditional](https://localhost:7044/FareMatrix/Traditional) and [Modern](https://localhost:7044/FareMatrix/EJeep) while signed out. Compare the 7 km row with a [student quote](https://localhost:7044/FareQuote) for each vehicle. The regular and final amounts, version and effective date must agree. For the initial publication, expect ₱20.00 and ₱16.00 for Traditional, and ₱24.25 and ₱19.25 for Modern. The source comes from the publication. A plain citation displays as text, and an HTTPS URL without embedded credentials enables the source link.
+
 | Kanban work | Next check |
 |---|---|
 | BE-04, BE-05, BE-06 | Verify imported trips, direction, confidence and vehicle pricing through the map. |
-| BE-08, BE-09, BE-10 | Review published rates and drafts, then finish confirmed publication and restore. |
+| BE-08 | Repeat the matrix and quote comparison after each publication. |
+| BE-09, BE-10 | Review drafts, then finish confirmed publication and restore. |
 | BE-11, BE-12 | Verify the direct LTFRB handoff on mobile and desktop. |
 | BE-13, BE-14, BE-15, BE-16 | Check the frontend profile, Vercel preview, stable integration and offline recovery. |
 

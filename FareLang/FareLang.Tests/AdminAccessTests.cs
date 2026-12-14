@@ -215,14 +215,14 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("Traditional", "Traditional Jeepney", "15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF", "16.00")]
-    [InlineData("EJeep", "Modern Jeepney", "1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO", "19.25")]
-    public async Task FareMatrixUsesPublishedGuideAndDiscounts(string route, string vehicle, string guide, string sevenKm)
+    [InlineData("Traditional", "Traditional Jeepney", "20.00", "16.00")]
+    [InlineData("EJeep", "Modern Jeepney", "24.25", "19.25")]
+    public async Task FareMatrixUsesPublishedGuideAndDiscounts(string route, string vehicle, string regular, string discounted)
     {
         var html = await _client.GetStringAsync($"/FareMatrix/{route}");
         Assert.Contains($"<caption>FareLang · {vehicle} fare matrix</caption>", html);
         Assert.Contains("datetime=\"2020-01-01\"", html);
-        Assert.Contains($"₱{sevenKm}</td></tr>", WebUtility.HtmlDecode(html));
+        Assert.Contains($"<th scope=\"row\">7</th><td>₱{regular}</td><td>₱{discounted}</td>", WebUtility.HtmlDecode(html));
         Assert.Contains("<th scope=\"row\">50</th>", html);
         Assert.Contains("PUJ GENERAL FARE GUIDE", html);
         Assert.Contains("Matrix version 1", html);
@@ -231,8 +231,92 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("Student / Senior / PWD (₱)", html);
         Assert.DoesNotContain("preview", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("window.print()", html);
-        Assert.Contains($"https://drive.google.com/file/d/{guide}/view", html);
-        Assert.Contains("View LTFRB fare guide", html);
+        Assert.Contains("Source · LTFRB PUJ Fare Guides", html);
+        Assert.DoesNotContain("drive.google.com", html);
+        Assert.DoesNotContain("View fare source", html);
+    }
+
+    [Theory]
+    [InlineData("Traditional", JeepneyType.Traditional, 27.50, 22.00)]
+    [InlineData("EJeep", JeepneyType.Modern, 30.25, 24.25)]
+    public async Task PublicMatrixAndQuoteUseOnlyTheEffectivePublication(
+        string route, JeepneyType type, double regular, double discounted)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        const string source = "https://example.test/guide";
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
+        db.FareMatrixVersions.AddRange(
+            new FareMatrixVersionEntity
+            {
+                VersionNumber = 2, EffectiveDate = today, Status = FareMatrixStatus.Published,
+                Source = source, ChangeNote = "Internal note",
+                Rules =
+                [
+                    new() { JeepneyType = JeepneyType.Traditional, BaseFare = 20m, RatePerKm = 2.50m },
+                    new() { JeepneyType = JeepneyType.Modern, BaseFare = 23m, RatePerKm = 2.40m }
+                ]
+            },
+            new FareMatrixVersionEntity
+            {
+                VersionNumber = 3, EffectiveDate = today.AddDays(1),
+                Status = FareMatrixStatus.Published, Source = "Future guide"
+            },
+            new FareMatrixVersionEntity
+            {
+                VersionNumber = 4, EffectiveDate = today,
+                Status = FareMatrixStatus.Draft, Source = "Draft guide"
+            });
+        await db.SaveChangesAsync();
+
+        using var response = await _client.GetAsync($"/FareMatrix/{route}");
+        response.EnsureSuccessStatusCode();
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("Matrix version 2", html);
+        Assert.Contains($"datetime=\"{today:yyyy-MM-dd}\"", html);
+        Assert.Contains($"href=\"{source}\"", html);
+        Assert.DoesNotContain("Future guide", html);
+        Assert.DoesNotContain("Draft guide", html);
+        Assert.DoesNotContain("Internal note", html);
+        Assert.Equal(50, Regex.Matches(html, "<th scope=\"row\">").Count);
+        Assert.Contains(FormattableString.Invariant(
+            $"<th scope=\"row\">7</th><td>₱{regular:0.00}</td><td>₱{discounted:0.00}</td>"), html);
+
+        using var quote = await _client.PostAsync("/FareQuote/Calculate", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = await GetFormToken("/FareQuote"),
+                ["Type"] = type.ToString(), ["PassengerType"] = "Student", ["DistanceKm"] = "7"
+            }));
+        quote.EnsureSuccessStatusCode();
+        var breakdown = await quote.Content.ReadAsStringAsync();
+        Assert.Contains("Matrix version 2", breakdown);
+        Assert.Contains($"₱{regular:0.00}</td>", breakdown);
+        Assert.Contains($"<strong>₱{discounted:0.00}</strong>", breakdown);
+    }
+
+    [Theory]
+    [InlineData("/FareMatrix")]
+    [InlineData("/FareMatrix/Traditional")]
+    [InlineData("/FareMatrix/EJeep")]
+    public async Task PublicMatrixRejectsWritesAndDoesNotInventMissingFares(string path)
+    {
+        using var post = await _client.PostAsync(path, null);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, post.StatusCode);
+
+        using var scope = _app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
+        (await db.FareMatrixVersions.SingleAsync()).Status = FareMatrixStatus.Draft;
+        await db.SaveChangesAsync();
+
+        using var response = await _client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("fare matrix is temporarily unavailable", html);
+        Assert.DoesNotContain("<table", html);
+        Assert.DoesNotContain("Matrix version", html);
+        Assert.DoesNotContain("LTFRB PUJ Fare Guides", html);
     }
 
     [Theory]
