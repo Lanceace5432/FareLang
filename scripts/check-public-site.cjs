@@ -17,6 +17,12 @@ async function assess(browser, mobile) {
     async function open(path) {
         const res = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 60000 });
         assert.equal(res.status(), 200, path);
+        // DOMContentLoaded can precede the CDN's stylesheet responses. Check
+        // the rendered layout only once every first-party stylesheet is ready.
+        await page.waitForFunction(() => {
+            const links = [...document.querySelectorAll('link[rel="stylesheet"][href^="/css/"]')];
+            return links.length > 0 && links.every(link => link.sheet !== null);
+        });
         await page.evaluate(() => document.fonts.ready);
         const widths = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
         assert.ok(widths[0] <= widths[1] + 1, path + ' overflows ' + widths);
