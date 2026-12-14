@@ -1,7 +1,7 @@
 @model FareLang.Models.FareMatrixEditModel?
 @{
     Layout = "_EditorLayout";
-    ViewData["Title"] = Model == null ? "Fare Matrix" : "Changes Saved";
+    ViewData["Title"] = Model == null ? "Fare Matrix" : "Fare preview";
     ViewData["MatrixCategory"] = Model?.Category;
     var isModern = Model?.Category == "EJeep";
 }
@@ -11,7 +11,7 @@
         @if (Model != null)
         {
             <img src="~/images/admin-login/request-success.png" width="76" height="76" alt="" />
-            <h1 id="update-title">Changes Saved</h1>
+            <h1 id="update-title">Fare preview</h1>
             <p>@(isModern ? "Modern" : "Traditional") Jeepney · @Model.EffectiveDate?.ToString("MMM d, yyyy")</p>
             <dl>
                 <div><dt>Minimum Fare</dt><dd>₱@Model.MinimumFare?.ToString("0.00")</dd></div>
@@ -22,7 +22,7 @@
                     <div><dt>Supporting LTFRB Issuance</dt><dd>@Model.Reference</dd></div>
                 }
             </dl>
-            <p>Your changes have been applied to live fare calculations.</p>
+            <p>Live fares and saved drafts are unchanged.</p>
         }
         else
         {

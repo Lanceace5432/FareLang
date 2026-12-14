@@ -2,13 +2,17 @@ using Microsoft.AspNetCore.Identity;
 
 namespace FareLang.Services;
 
-public sealed class AdminCredentials(IConfiguration configuration, ILogger<AdminCredentials> logger)
+public sealed class AdminCredentials(IConfiguration configuration, ILogger<AdminCredentials> logger,
+    IWebHostEnvironment environment)
 {
     public const string Role = "Administrator";
     private static readonly PasswordHasher<string> Hasher = new();
 
     public string? Authenticate(string email, string password)
     {
+        if (environment.IsEnvironment("Frontend"))
+            return null;
+
         var approvedEmail = configuration["Admin:Email"]?.Trim();
         var hash = configuration["Admin:PasswordHash"];
         if (string.IsNullOrWhiteSpace(approvedEmail) || string.IsNullOrWhiteSpace(hash))

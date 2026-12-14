@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using FareLang.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 namespace FareLang
@@ -18,13 +17,19 @@ namespace FareLang
                 return;
             }
 
-            var builder = WebApplication.CreateBuilder(args);
-            var app = CreateApp(builder);
+            var migrate = args is ["--migrate"];
+            var builder = WebApplication.CreateBuilder(migrate ? [] : args);
+            await using var app = CreateApp(builder);
 
-            using (var scope = app.Services.CreateScope())
+            // Only the backend setup command may apply migrations or seed rates.
+            if (migrate)
             {
+                if (app.Environment.IsEnvironment("Frontend"))
+                    throw new InvalidOperationException("Use a backend profile for migrations.");
+                await using var scope = app.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
                 await db.Database.MigrateAsync();
+                return;
             }
 
             await app.RunAsync();
@@ -34,8 +39,6 @@ namespace FareLang
         {
             builder.Services.AddControllersWithViews(options =>
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-            builder.Services.AddScoped<TicketRepository>();
-            builder.Services.AddScoped<ReportTicketService>();
             builder.Services.AddSingleton<AdminCredentials>();
             builder.Services.AddMemoryCache();
             builder.Services.AddSingleton<ITicketStore, AdminTicketStore>();
@@ -61,21 +64,9 @@ namespace FareLang
             builder.Services.AddAuthorization(options =>
                 options.AddPolicy("AdminOnly", policy => policy.RequireAuthenticatedUser()
                     .RequireRole(AdminCredentials.Role)));
-            var limits = builder.Configuration.GetSection("ReportRateLimit");
-            var permitLimit = limits.GetValue("MaxSubmissions", 5);
-            var windowMinutes = limits.GetValue("WindowMinutes", 60);
-            if (permitLimit <= 0 || windowMinutes <= 0)
-                throw new InvalidOperationException("Report rate limits must be positive.");
 
             builder.Services.AddRateLimiter(options =>
             {
-                options.AddPolicy("ReportSubmission", context => RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(windowMinutes)
-                    }));
                 options.AddPolicy("AdminLogin", context => RateLimitPartition.GetFixedWindowLimiter(
                     context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
                     _ => new FixedWindowRateLimiterOptions
@@ -86,44 +77,51 @@ namespace FareLang
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
-                    var message = policy?.PolicyName == "AdminLogin"
-                        ? "Too many sign-in attempts. Try again in one minute."
-                        : "Report limit reached. Please try again later.";
-                    await context.HttpContext.Response.WriteAsync(message, cancellationToken);
+                    await context.HttpContext.Response.WriteAsync(
+                        "Too many sign-in attempts. Try again in one minute.", cancellationToken);
                 };
             });
 
-            var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
-            if (string.IsNullOrWhiteSpace(connectionString))
-                throw new InvalidOperationException(
-                    "Set ConnectionStrings:FareLangDb to your Supabase PostgreSQL connection string.");
+            var frontend = builder.Environment.IsEnvironment("Frontend");
+            if (frontend)
+            {
+                // A factory avoids DI supplying an empty IEnumerable in place of the fixture.
+                builder.Services.AddSingleton<IFareMatrixRepository>(_ => new InMemoryFareMatrixRepository());
+            }
+            else
+            {
+                var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
+                if (string.IsNullOrWhiteSpace(connectionString))
+                    throw new InvalidOperationException(
+                        "Set ConnectionStrings:FareLangDb on the backend or use the frontend launch profile.");
 
-            builder.Services.AddDbContext<FareLangDbContext>(options => options
-                .UseNpgsql(connectionString, postgres =>
-                    postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
-                .UseAsyncSeeding((context, _, _) =>
-                    FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
-                .UseSeeding((context, _) =>
-                    FareMatrixSeeder.Seed((FareLangDbContext)context)));
-
-            builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
-            builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
-            builder.Services.AddScoped<FareMatrixService>();
+                builder.Services.AddDbContext<FareLangDbContext>(options => options
+                    .UseNpgsql(connectionString, postgres =>
+                        postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
+                    .UseAsyncSeeding((context, _, _) =>
+                        FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
+                    .UseSeeding((context, _) =>
+                        FareMatrixSeeder.Seed((FareLangDbContext)context)));
+                builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
+                builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
+                builder.Services.AddScoped<FareMatrixService>();
+            }
+            builder.Services.AddRouteData(frontend);
             builder.Services.AddScoped<FareCalculationService>();
 
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
-            if (!app.Environment.IsDevelopment())
+            if (!app.Environment.IsDevelopment() && !frontend)
             {
                 app.UseExceptionHandler("/Home/Error");
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
-            app.UseHttpsRedirection();
-            if (app.Environment.IsDevelopment())
+            if (!frontend)
+                app.UseHttpsRedirection();
+            if (app.Environment.IsDevelopment() || frontend)
             {
                 // Serve live wwwroot files before routing to precompressed build assets.
                 app.UseStaticFiles();

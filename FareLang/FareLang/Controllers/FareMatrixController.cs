@@ -1,4 +1,5 @@
 using FareLang.Models;
+using FareLang.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,12 +7,20 @@ namespace FareLang.Controllers;
 
 [AllowAnonymous]
 [Route("FareMatrix")]
-public class FareMatrixController : Controller
+public class FareMatrixController(IFareMatrixRepository repository) : Controller
 {
     [HttpGet("")]
     [HttpGet("Traditional")]
-    public IActionResult Index() => View(new FareMatrixPageModel(IsModern: false));
+    public IActionResult Index() => Guide(false);
 
     [HttpGet("EJeep")]
-    public IActionResult EJeep() => View("Index", new FareMatrixPageModel(IsModern: true));
+    public IActionResult EJeep() => Guide(true);
+
+    private IActionResult Guide(bool modern)
+    {
+        var model = FareMatrixPageModel.Load(repository, modern);
+        if (model.Version is null)
+            Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        return View("Index", model);
+    }
 }

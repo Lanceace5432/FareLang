@@ -2,7 +2,7 @@
     var section = ViewContext.RouteData.Values["controller"]?.ToString();
     var isHome = section == "Home" && ViewContext.RouteData.Values["action"]?.ToString() == "Index";
     var isMatrix = section is "FareMatrix" or "AdminFareMatrix";
-    var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
+    var isAdmin = ViewData["Offline"] is not true && User.IsInRole(FareLang.Services.AdminCredentials.Role);
     var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
     var displayName = User.FindFirst("name")?.Value ?? User.Identity?.Name;
     var label = string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName.Split('@')[0].Trim();

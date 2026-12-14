@@ -42,7 +42,7 @@
     <span asp-validation-for="DistanceKm" class="text-danger"></span>
 
     <small id="distance-help">
-        Enter 1 to 50 km. Fractional distances such as 4.5 km are accepted.
+        Enter 1 to 50 km. Fractional distances such as 4.5 km are accepted. Manual distances are estimates.
     </small>
 
     <button type="submit">
@@ -53,6 +53,7 @@
 @if (Model.Quote is { } quote)
 {
     <h2>Fare breakdown</h2>
+    <p>Estimated · You entered the distance. Check the posted fare matrix before paying.</p>
 
     <p>
         @quote.JeepneyType jeepney · @Html.DisplayFor(m => m.Quote!.PassengerType) · @quote.DistanceKm km
@@ -78,9 +79,5 @@
     <p>
         Matrix version @quote.FareMatrixVersion · Effective @quote.FareMatrixEffectiveDate.ToString("MMMM d, yyyy")
     </p>
-    <form asp-controller="Report" asp-action="FromQuote" method="post">
-        <input type="hidden" name="TripDetails"
-               value="@quote.JeepneyType jeepney · @quote.PassengerType · @quote.DistanceKm km · Regular ₱@quote.RegularFare.ToString("0.00") · Final ₱@quote.FinalFare.ToString("0.00") · Matrix v@quote.FareMatrixVersion" />
-        <button type="submit" class="btn btn-outline-dark">Report a problem with this fare</button>
-    </form>
+    <a class="btn btn-outline-dark" href="@ExternalLinks.LtfrbComplaints" rel="noreferrer">Report a problem to LTFRB</a>
 }

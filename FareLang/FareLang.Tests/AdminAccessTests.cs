@@ -215,27 +215,29 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("Traditional", "Traditional Jeepney", "Traditional-PUJ")]
-    [InlineData("EJeep", "Modern Jeepney", "Modernized-Non-Aircon")]
-    public async Task FareMatrixShowsGuideLabelsAndVehicleSpecificPdf(string route, string vehicle, string guide)
+    [InlineData("Traditional", "Traditional Jeepney", "15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF", "16.00")]
+    [InlineData("EJeep", "Modern Jeepney", "1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO", "19.25")]
+    public async Task FareMatrixUsesPublishedGuideAndDiscounts(string route, string vehicle, string guide, string sevenKm)
     {
         var html = await _client.GetStringAsync($"/FareMatrix/{route}");
         Assert.Contains($"<caption>FareLang · {vehicle} fare matrix</caption>", html);
-        Assert.Contains("Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.", html);
+        Assert.Contains("datetime=\"2020-01-01\"", html);
+        Assert.Contains($"₱{sevenKm}</td></tr>", WebUtility.HtmlDecode(html));
+        Assert.Contains("<th scope=\"row\">50</th>", html);
         Assert.Contains("PUJ GENERAL FARE GUIDE", html);
-        Assert.Contains("Matrix ID: PUJ-001", html);
+        Assert.Contains("Matrix version 1", html);
         Assert.Contains("Distance (kilometers)", html);
         Assert.Contains("Regular Fare (₱)", html);
         Assert.Contains("Student / Senior / PWD (₱)", html);
         Assert.DoesNotContain("preview", html, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("window.print()", html);
-        Assert.Contains($"Fare-Guide_{guide}-Provisional-Fare-Increase_08Oct2023.pdf", html);
-        Assert.Contains("View LTFRB Fare Matrix PDF", html);
+        Assert.Contains($"https://drive.google.com/file/d/{guide}/view", html);
+        Assert.Contains("View LTFRB fare guide", html);
     }
 
     [Theory]
     [InlineData("Traditional", "Traditional Jeepney", "14", "2")]
-    [InlineData("EJeep", "Modern Jeepney", "17", "2.5")]
+    [InlineData("EJeep", "Modern Jeepney", "17", "2.4")]
     public async Task AdministratorCanReviewSelectedMatrixChanges(string category, string vehicle, string minimum, string extra)
     {
         _app.Environment.EnvironmentName = "Development";
@@ -266,10 +268,10 @@ public sealed class AdminAccessTests : IAsyncLifetime
             }));
         response.EnsureSuccessStatusCode();
         var confirmation = await response.Content.ReadAsStringAsync();
-        Assert.Contains("Changes Saved", confirmation);
+        Assert.Contains("Fare preview", confirmation);
         Assert.Contains(vehicle, confirmation);
         Assert.Contains("Sample issuance", confirmation);
-        Assert.DoesNotContain("preview", confirmation, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Live fares and saved drafts are unchanged.", confirmation);
         Assert.Matches($"href=\"/Admin/FareMatrix/{category}\">View Fare Matrix</a>", confirmation);
     }
 
@@ -293,7 +295,6 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [InlineData("/Calculator")]
     [InlineData("/FareQuote")]
     [InlineData("/Home/Privacy")]
-    [InlineData("/Report/Create")]
     public async Task PublicPagesIncludeMobileHomeNavigation(string path)
     {
         var html = await _client.GetStringAsync(path);
@@ -333,6 +334,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("Fare breakdown", html);
         Assert.Contains("Matrix version 1", html);
         Assert.Contains("₱" + 19.25m.ToString("0.00"), html);
+        AssertExternalReportLink(html);
     }
 
     private async Task<FareMatrixDraftModel> GetDraft()
@@ -458,24 +460,36 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task AnonymousReportLimitIsIndependentOfAdministratorLogin()
+    public async Task CalculatorLinksDirectlyToTheLtfrbComplaintForm()
     {
-        const string path = "/Report/Create";
-        var token = await GetFormToken(path);
-        for (var i = 0; i < 5; i++)
-        {
-            // A missing consent flag exercises validation without saving a ticket.
-            using var response = await _client.PostAsync(path, new FormUrlEncodedContent(
-                new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
-            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-            Assert.Contains("Please give consent", await response.Content.ReadAsStringAsync());
-        }
+        AssertExternalReportLink(await _client.GetStringAsync("/Calculator"));
+    }
 
-        using var limited = await _client.PostAsync(path, null);
-        Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
-        Assert.Contains("Report limit reached", await limited.Content.ReadAsStringAsync());
-        using var login = await Login(Email, _password);
-        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+    private static void AssertExternalReportLink(string html)
+    {
+        Assert.Contains("href=\"https://ltfrb.gov.ph/complaints/\" rel=\"noreferrer\"", html);
+        Assert.DoesNotContain("/Report/", html);
+        Assert.DoesNotContain("TripDetails", html);
+    }
+
+    [Fact]
+    public async Task LegacyReportLinkRedirectsWithoutForwardingTripDetails()
+    {
+        using var response = await _client.GetAsync("/Report/Create?tripDetails=private");
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal("https://ltfrb.gov.ph/complaints/", response.Headers.Location?.AbsoluteUri);
+        Assert.Equal("no-referrer", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
+    }
+
+    [Fact]
+    public async Task PassengerReportSubmissionAndTrackingAreUnavailable()
+    {
+        using var create = await _client.PostAsync("/Report/Create", null);
+        using var fromQuote = await _client.PostAsync("/Report/FromQuote", null);
+        using var status = await _client.GetAsync("/Report/Status");
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, create.StatusCode);
+        Assert.Contains(fromQuote.StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        Assert.Equal(HttpStatusCode.NotFound, status.StatusCode);
     }
 
     [Fact]

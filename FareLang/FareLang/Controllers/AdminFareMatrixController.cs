@@ -11,7 +11,8 @@ namespace FareLang.Controllers;
 [Authorize(Policy = "AdminOnly")]
 [Route("Admin/FareMatrix")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminFareMatrixController(FareMatrixService service, IWebHostEnvironment environment) : Controller
+public sealed class AdminFareMatrixController(FareMatrixService service, IWebHostEnvironment environment,
+    IFareMatrixRepository repository) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -102,13 +103,17 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
         if (!environment.IsDevelopment()) return NotFound();
 
         var isModern = category == "EJeep";
+        var published = FareMatrixPageModel.Load(repository, isModern, admin: true).Version;
+        if (published is null)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, "Published fares are unavailable.");
+        var rule = published.Rules[isModern ? JeepneyType.Modern : JeepneyType.Traditional];
         var model = new FareMatrixEditModel
         {
             Category = isModern ? "EJeep" : "Traditional",
-            EffectiveDate = new DateOnly(2026, 9, 28),
-            MinimumFare = isModern ? 17m : 14m,
-            BaseDistance = 4m,
-            ExtraPerKilometer = isModern ? 2.5m : 2m
+            EffectiveDate = published.EffectiveDate,
+            MinimumFare = rule.BaseFare,
+            BaseDistance = FareCalculationService.BaseDistanceKm,
+            ExtraPerKilometer = rule.RatePerKm
         };
 
         return View(model);
@@ -134,6 +139,6 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
             return NotFound();
         }
 
-        return View("~/Views/FareMatrix/Index.cshtml", new FareMatrixPageModel(isModern, IsAdminPreview: true));
+        return View("~/Views/FareMatrix/Index.cshtml", FareMatrixPageModel.Load(repository, isModern, admin: true));
     }
 }

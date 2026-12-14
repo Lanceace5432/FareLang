@@ -1,0 +1,107 @@
+namespace FareLang.Services;
+
+public sealed record PublicStop(string Id, string Name, double Lat, double Lng);
+
+public sealed record PublicJourney(
+    string OriginId, string DestinationId, string Vehicle, string RouteId,
+    string Confidence, decimal? DistanceKm, decimal? RegularFare, decimal? DiscountedFare);
+
+public sealed record RouteSnapshot(
+    string Source, int Version, DateOnly EffectiveDate,
+    IReadOnlyCollection<PublicStop> Stops, IReadOnlyCollection<PublicJourney> Journeys)
+{
+    public const int MaxReadings = 2_000;
+    private const int MaxPairs = 5_000;
+
+    public static RouteSnapshot Build(string source, FareMatrixVersion matrix, IReadOnlyList<RouteStop> rows)
+    {
+        if (matrix.Status != FareMatrixStatus.Published)
+            throw new FareMatrixUnavailableException();
+        if (rows.Count is 0 or > MaxReadings)
+            throw new InvalidDataException("The route view is empty or exceeds the stop limit.");
+
+        var stops = new Dictionary<string, PublicStop>();
+        var journeys = new Dictionary<(string Origin, string Destination, string Vehicle), PublicJourney>();
+        var remaining = MaxPairs;
+        var trips = rows.GroupBy(s => (s.RouteId, s.TripId))
+            .OrderBy(g => g.Key.RouteId, StringComparer.Ordinal)
+            .ThenBy(g => g.Key.TripId, StringComparer.Ordinal);
+        foreach (var trip in trips)
+        {
+            var ordered = trip.OrderBy(s => s.Sequence).ToArray();
+            remaining -= ordered.Length * (ordered.Length - 1) / 2;
+            if (remaining < 0)
+                throw new InvalidDataException("The route view exceeds the journey limit.");
+
+            var type = ordered[0].Vehicle switch
+            {
+                "Traditional" => JeepneyType.Traditional,
+                "Modern" => JeepneyType.Modern,
+                _ => throw new InvalidDataException("Unknown jeepney type.")
+            };
+            if (!matrix.Rules.TryGetValue(type, out var rule) || rule == null)
+                throw new InvalidFareRuleException();
+
+            for (var i = 0; i < ordered.Length; i++)
+            {
+                var origin = ordered[i];
+                if (origin.Vehicle != ordered[0].Vehicle || origin.Sequence < 0 ||
+                    (i > 0 && origin.Sequence == ordered[i - 1].Sequence))
+                    throw new InvalidDataException("Trip vehicle or stop sequence is inconsistent.");
+                AddStop(stops, origin);
+
+                // Every reading on the interval must support its confidence. A
+                // missing reading, unknown label or backwards step breaks the chain.
+                var rank = Rank(origin.Confidence);
+                for (var j = i + 1; j < ordered.Length; j++)
+                {
+                    var end = ordered[j];
+                    rank = Math.Min(rank, Rank(end.Confidence));
+                    if (ordered[j - 1].CumulativeKm is not >= 0m ||
+                        end.CumulativeKm is null || end.CumulativeKm <= ordered[j - 1].CumulativeKm)
+                        rank = 0;
+                    if (origin.StopId == end.StopId)
+                        continue;
+
+                    var km = rank > 0 ? end.CumulativeKm - origin.CumulativeKm : null;
+                    var candidate = km is >= 1m and <= 50m ? rank : 0;
+                    var key = (origin.StopId, end.StopId, origin.Vehicle);
+                    // Stable tie break by route, trip and earliest forward pair.
+                    if (journeys.TryGetValue(key, out var existing) && Rank(existing.Confidence) >= candidate)
+                        continue;
+
+                    journeys[key] = candidate == 0
+                        ? new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
+                            "Not verified", null, null, null)
+                        : new(origin.StopId, end.StopId, origin.Vehicle, origin.RouteId,
+                            candidate == 2 ? "Verified" : "Estimated", km,
+                            FareCalculationService.CalculateFare(rule, km!.Value),
+                            FareCalculationService.CalculateFare(rule, km.Value, FareCalculationService.PassengerDiscountRate));
+                }
+            }
+        }
+
+        if (journeys.Count == 0)
+            throw new InvalidDataException("No connected stops are available.");
+        return new(source, matrix.VersionNumber, matrix.EffectiveDate, stops.Values, journeys.Values);
+    }
+
+    private static int Rank(string? confidence) => confidence switch
+    {
+        "Verified" => 2,
+        "Estimated" => 1,
+        _ => 0
+    };
+
+    private static void AddStop(Dictionary<string, PublicStop> stops, RouteStop row)
+    {
+        // The view supplies NCR stops. Reject coordinates outside the map envelope.
+        static bool Invalid(string text) => string.IsNullOrWhiteSpace(text) || text.Length > 128;
+        if (Invalid(row.RouteId) || Invalid(row.TripId) || Invalid(row.StopId) || Invalid(row.Name)
+            || row.Lat is not (>= 14.35 and <= 14.785) || row.Lng is not (>= 120.93 and <= 121.15))
+            throw new InvalidDataException("Invalid stop metadata.");
+        var stop = new PublicStop(row.StopId, row.Name, row.Lat, row.Lng);
+        if (!stops.TryAdd(row.StopId, stop) && stops[row.StopId] != stop)
+            throw new InvalidDataException("Conflicting stop names or coordinates.");
+    }
+}

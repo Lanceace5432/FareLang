@@ -7,7 +7,7 @@
     var matrixUrl = adminMatrix
         ? Url.Action(modern ? "EJeep" : "Traditional", "AdminFareMatrix")
         : Url.Content(modern ? "~/FareMatrix/EJeep" : "~/FareMatrix");
-    var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
+    var isAdmin = ViewData["Offline"] is not true && User.IsInRole(FareLang.Services.AdminCredentials.Role);
     var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
 }
 <nav class="mobile-tabs" id="mobileTabs" aria-label="Main navigation">

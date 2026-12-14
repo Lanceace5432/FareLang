@@ -107,7 +107,7 @@ body {
     transition: inset-inline-start 220ms ease-in-out;
 }
 
-#passengerDiscounted:checked ~ .toggle-highlight {
+.toggle-input ~ .toggle-input:checked ~ .toggle-highlight {
     inset-inline-start: calc(50% + var(--toggle-center-inset));
 }
 
@@ -117,7 +117,7 @@ body {
     grid-column: 1;
 }
 
-#passengerDiscounted,
+.toggle-input ~ .toggle-input,
 .toggle-btn ~ .toggle-btn {
     grid-column: 2;
 }
@@ -174,40 +174,21 @@ body {
 
 .passenger-picker {
     grid-column: 1 / -1;
-    margin-top: 16px;
+    margin-top: 12px;
+}
+
+.passenger-picker:has(#passengerDiscounted:checked) #passengerTypeHint {
+    display: block;
+    margin-top: 6px;
 }
 
 #passengerTypeHint {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 2;
-    width: min(100%, 252px);
-    padding: 8px 12px;
-    border-radius: 10px;
-    background: #fff;
-    color: var(--color-navy);
-    box-shadow: 0 4px 16px #00023633;
-    font-size: var(--text-small);
-    line-height: 1.45;
-    text-wrap: pretty;
-    visibility: hidden;
-}
-
-#passengerDiscounted:focus-visible ~ #passengerTypeHint,
-#passengerDiscounted:active ~ #passengerTypeHint {
-    visibility: visible;
-}
-
-@media (hover: hover) {
-    #passengerDiscounted:hover ~ #passengerTypeHint {
-        visibility: visible;
-    }
+    display: none;
 }
 
 .fare-card {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     padding: 16px 18px;
     background: var(--color-accent-blue);
@@ -255,6 +236,33 @@ body {
     color: #e5ecff;
     font-size: var(--text-small);
     line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+#distanceStatus {
+    color: #fff;
+    font-weight: 600;
+}
+
+#dataStatus[data-warning] {
+    color: #ffe8ae;
+}
+
+#retryRoutes {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 6px 0;
+    background: transparent;
+    color: #fff;
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font: 700 var(--text-small) var(--font-main);
+    cursor: pointer;
+}
+
+#retryRoutes:focus-visible {
+    outline-color: #fff;
 }
 
 .complaint {
@@ -290,6 +298,15 @@ body {
 #map {
     position: absolute;
     inset: 0;
+}
+
+#map p {
+    position: absolute;
+    inset: 50% 10% auto;
+    transform: translateY(-50%);
+    margin: 0;
+    text-align: center;
+    font-size: var(--text-label);
 }
 
 .map-card {
@@ -425,6 +442,10 @@ body {
         background: #fff;
     }
 
+.locate-btn:disabled {
+    display: none;
+}
+
 @media (width > 900px) {
     .left-col {
         display: grid;
@@ -450,7 +471,7 @@ body {
     }
 }
 
-@media (width > 900px) and (height <= 760px) {
+@media (width > 900px) and (height <= 840px) {
     .panel {
         padding: 12px 18px;
     }
@@ -538,6 +559,7 @@ body {
         height: auto;
         min-height: 0;
         border-radius: 16px;
+        container-type: size;
     }
 
     .left-col {
@@ -596,6 +618,21 @@ body {
         top: 56px;
         font-size: .75rem;
         padding: 5px 10px;
+    }
+
+    @container (height < 260px) {
+        .map-bottom,
+        .leaflet-control-zoom {
+            display: none;
+        }
+
+        .locate-btn {
+            bottom: 18px;
+        }
+
+        #map p {
+            top: 62%;
+        }
     }
 
     .panel {
@@ -669,7 +706,6 @@ body {
     }
 
     .fare-card {
-        order: -1;
         flex-shrink: 0;
         padding: 10px 14px;
         border-radius: 12px;
@@ -677,11 +713,6 @@ body {
 
     .left-col.open .fare-card {
         padding-block: 14px;
-        margin-bottom: 14px;
-    }
-
-    .left-col.open #destinationInput {
-        margin-bottom: 0;
     }
 
     .fare-amount {
@@ -719,7 +750,6 @@ body {
 
         .left-col.open .fare-card {
             padding-block: 8px;
-            margin-bottom: 8px;
         }
         .left-col.open .fare-amount { font-size: 1.5rem; }
         .left-col.open .fare-card hr { margin-block: 4px; }

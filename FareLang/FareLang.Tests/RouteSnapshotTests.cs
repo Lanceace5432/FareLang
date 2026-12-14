@@ -1,0 +1,190 @@
+using System.Net;
+using System.Net.Http.Json;
+using FareLang.Data;
+using FareLang.Services;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FareLang.Tests;
+
+public sealed class RouteSnapshotTests
+{
+    private static readonly FareMatrixVersion Matrix = new(
+        4, new DateOnly(2020, 1, 1), FareMatrixStatus.Published, "Test", "Test",
+        new Dictionary<JeepneyType, FareRule>
+        {
+            [JeepneyType.Modern] = new(17m, 2.4m),
+            [JeepneyType.Traditional] = new(14m, 2m)
+        });
+
+    private static RouteStop Stop(string id, int sequence, decimal? km, string? confidence = "Verified") =>
+        new("R", "outbound", "Modern", sequence, id, id, 14.60, 121.04, km, confidence);
+
+    [Fact]
+    public void MatchIsDirectionalAndNeverJoinsSeparateTrips()
+    {
+        var a = Stop("A", 1, 2);
+        var b = Stop("B", 2, 9);
+        var snapshot = RouteSnapshot.Build("database", Matrix, [
+            b, a, Stop("C", 3, 12) with { TripId = "another" }
+        ]);
+        var journey = Assert.Single(snapshot.Journeys);
+        Assert.Equal(("A", "B", "Verified"), (journey.OriginId, journey.DestinationId, journey.Confidence));
+        Assert.Equal(7m, journey.DistanceKm);
+        Assert.Equal(24.25m, journey.RegularFare);
+        Assert.Equal(19.25m, journey.DiscountedFare);
+    }
+
+    [Theory]
+    [InlineData(6, "Estimated", "Estimated")]
+    [InlineData(6, "Not verified", "Not verified")]
+    [InlineData(6, "Unknown", "Not verified")]
+    [InlineData(6, null, "Not verified")]
+    [InlineData(null, "Verified", "Not verified")]
+    [InlineData(-1, "Verified", "Not verified")]
+    [InlineData(2, "Verified", "Not verified")]
+    [InlineData(10, "Verified", "Not verified")]
+    public void WeakestReadingControlsWholeInterval(int? middle, string? label, string expected)
+    {
+        var result = RouteSnapshot.Build("database", Matrix, [
+            Stop("A", 1, 2), Stop("B", 2, middle, label), Stop("C", 3, 9)
+        ]);
+        var journey = Assert.Single(result.Journeys, j => j.OriginId == "A" && j.DestinationId == "C");
+        Assert.Equal(expected, journey.Confidence);
+        Assert.Equal(expected == "Estimated" ? 7m : (decimal?)null, journey.DistanceKm);
+        Assert.Equal(expected == "Estimated" ? 24.25m : (decimal?)null, journey.RegularFare);
+        Assert.Equal(expected == "Estimated" ? 19.25m : (decimal?)null, journey.DiscountedFare);
+    }
+
+    [Fact]
+    public void BestEvidenceWinsSeparatelyForEachVehicle()
+    {
+        var a = Stop("A", 1, 0);
+        var b = Stop("B", 2, 6);
+        var result = RouteSnapshot.Build("database", Matrix, [
+            a with { RouteId = "E" }, b with { RouteId = "E", Confidence = "Estimated" },
+            a, b, a with { Vehicle = "Traditional", RouteId = "T" },
+            b with { Vehicle = "Traditional", RouteId = "T", Confidence = "Estimated" }
+        ]);
+        Assert.Equal(2, result.Journeys.Count);
+        var modern = Assert.Single(result.Journeys, j => j.Vehicle == "Modern");
+        Assert.Equal("R", modern.RouteId);
+        Assert.Equal("Verified", modern.Confidence);
+        Assert.Equal(21.75m, modern.RegularFare);
+        var traditional = Assert.Single(result.Journeys, j => j.Vehicle == "Traditional");
+        Assert.Equal("Estimated", traditional.Confidence);
+        Assert.Equal(18m, traditional.RegularFare);
+    }
+
+    [Theory]
+    [InlineData(0.5, false)]
+    [InlineData(1, true)]
+    [InlineData(50, true)]
+    [InlineData(50.5, false)]
+    public void UnsupportedDistanceNeverProducesAPrice(double km, bool supported)
+    {
+        var result = RouteSnapshot.Build("database", Matrix, [Stop("A", 1, 0), Stop("B", 2, (decimal)km)]);
+        var journey = Assert.Single(result.Journeys);
+        Assert.Equal(supported ? "Verified" : "Not verified", journey.Confidence);
+        Assert.Equal(supported, journey.DistanceKm.HasValue);
+        Assert.Equal(supported, journey.RegularFare.HasValue);
+        Assert.Equal(supported, journey.DiscountedFare.HasValue);
+    }
+
+    [Fact]
+    public void RepeatedStopsUseFirstForwardPairAtEqualConfidence()
+    {
+        var result = RouteSnapshot.Build("database", Matrix, [
+            Stop("A", 1, 0), Stop("B", 2, 4), Stop("A", 3, 7), Stop("B", 4, 12)
+        ]);
+        Assert.Equal(2, result.Journeys.Count);
+        Assert.Equal(4m, Assert.Single(result.Journeys, j => j.OriginId == "A").DistanceKm);
+        Assert.Equal(3m, Assert.Single(result.Journeys, j => j.OriginId == "B").DistanceKm);
+    }
+
+    [Fact]
+    public void InvalidOrOversizedSnapshotsAreRejected()
+    {
+        var a = Stop("A", 1, 0);
+        var b = Stop("B", 2, 6);
+        foreach (var invalid in new[] { b with { Vehicle = "Bus" }, b with { Sequence = 1 },
+            b with { Lat = double.NaN }, b with { Lng = -71 }, b with { StopId = "A" } })
+            Assert.Throws<InvalidDataException>(() => RouteSnapshot.Build("database", Matrix, [a, invalid]));
+        var tooManyPairs = Enumerable.Range(0, 101).Select(i => Stop($"S{i}", i, i)).ToArray();
+        Assert.Throws<InvalidDataException>(() => RouteSnapshot.Build("database", Matrix, tooManyPairs));
+        Assert.Throws<InvalidDataException>(() => RouteSnapshot.Build("database", Matrix,
+            Enumerable.Repeat(a, RouteSnapshot.MaxReadings + 1).ToArray()));
+        Assert.Throws<FareMatrixUnavailableException>(() =>
+            RouteSnapshot.Build("database", Matrix with { Status = FareMatrixStatus.Draft }, [a, b]));
+    }
+
+    [Fact]
+    public async Task DemoIsExplicitAndNeedsNoDatabase()
+    {
+        await using var app = CreateHost(null);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        var snapshot = await client.GetFromJsonAsync<RouteSnapshot>("/api/routes");
+        Assert.Equal("demo", snapshot!.Source);
+        Assert.Equal(3, snapshot.Stops.Count);
+        Assert.Equal(6, snapshot.Journeys.Count);
+        Assert.DoesNotContain(snapshot.Journeys, j => j.Confidence == "Verified");
+        Assert.Contains(snapshot.Journeys, j => j.Vehicle == "Modern" && j.Confidence == "Estimated");
+        Assert.Contains(snapshot.Journeys, j => j.Vehicle == "Traditional" && j.Confidence == "Not verified");
+    }
+
+    [Fact]
+    public async Task MissingViewFailsSafelyAndRealQueryReadsOnlyPublishedFields()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var app = CreateHost(connection);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var missing = await client.GetAsync("/api/routes");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, missing.StatusCode);
+        Assert.DoesNotContain("route_stops", await missing.Content.ReadAsStringAsync());
+
+        await using var command = connection.CreateCommand();
+        command.CommandText = """
+            ATTACH DATABASE ':memory:' AS farelang;
+            CREATE TABLE farelang.route_stops (
+                route_id TEXT, trip_id TEXT, vehicle TEXT, stop_sequence INTEGER, stop_id TEXT,
+                stop_name TEXT, latitude REAL, longitude REAL, cumulative_km NUMERIC, confidence TEXT);
+            INSERT INTO farelang.route_stops VALUES
+                ('M', 'private-trip', 'Modern', 2, 'B', 'End', 14.61, 121.04, 7, 'Verified'),
+                ('M', 'private-trip', 'Modern', 1, 'A', 'Start', 14.60, 121.04, 0, 'Verified');
+            """;
+        await command.ExecuteNonQueryAsync();
+        using var response = await client.GetAsync("/api/routes?distanceKm=2&regularFare=0");
+        response.EnsureSuccessStatusCode();
+        var text = await response.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("private-trip", text);
+        Assert.Contains("\"distanceKm\":7", text);
+        var snapshot = await response.Content.ReadFromJsonAsync<RouteSnapshot>();
+        Assert.Equal("database", snapshot!.Source);
+        Assert.Equal(4, snapshot.Version);
+        Assert.Equal(24.25m, Assert.Single(snapshot.Journeys).RegularFare);
+    }
+
+    private static WebApplication CreateHost(SqliteConnection? connection)
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+        {
+            ApplicationName = typeof(Program).Assembly.GetName().Name,
+            EnvironmentName = "Testing"
+        });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddControllers();
+        builder.Services.AddSingleton<IFareMatrixRepository>(new InMemoryFareMatrixRepository([Matrix]));
+        if (connection != null)
+            builder.Services.AddDbContext<FareLangDbContext>(o => o.UseSqlite(connection));
+        builder.Services.AddRouteData(demo: connection == null);
+        var app = builder.Build();
+        app.MapControllers();
+        return app;
+    }
+}

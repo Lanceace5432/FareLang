@@ -56,10 +56,10 @@
             </div>
         </section>
         <footer class="matrix-editor-card matrix-editor-footer">
-            <p>Note: Saved changes are applied instantly to live fare calculations.</p>
+            <p>This development preview does not save changes or update live fares.</p>
             <div class="matrix-editor-actions">
                 <a class="matrix-editor-cancel" asp-action="@(Model.Category == "EJeep" ? "EJeep" : "Traditional")">Cancel</a>
-                <button class="matrix-editor-primary" type="submit">Save Changes</button>
+                <button class="matrix-editor-primary" type="submit">Preview changes</button>
             </div>
         </footer>
     </form>

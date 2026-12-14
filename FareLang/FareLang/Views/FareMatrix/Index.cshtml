@@ -1,4 +1,5 @@
 @model FareLang.Models.FareMatrixPageModel
+@inject IWebHostEnvironment Environment
 @{
     Layout = null;
     var vehicle = Model.IsModern ? "Modern Jeepney" : "Traditional Jeepney";
@@ -6,12 +7,10 @@
     var mobileArtwork = Model.IsModern ? "modern-mobile.png" : "traditional-mobile.png";
     var mobileArtworkWidth = Model.IsModern ? 213 : 207;
     var matrixPath = Model.IsAdminPreview ? "~/Admin/FareMatrix" : "~/FareMatrix";
-    var fares = Model.IsModern
-        ? new (decimal Regular, decimal Discounted)[] { (17, 13.50m), (17, 13.50m), (17, 13.50m), (17, 13.50m), (19.50m, 15.50m), (21.75m, 17.50m), (24.25m, 19.25m) }
-        : new (decimal Regular, decimal Discounted)[] { (14, 11.25m), (14, 11.25m), (14, 11.25m), (14, 11.25m), (16, 12.75m), (18, 14.50m), (20, 16), (22, 17.50m) };
-    var pdf = Model.IsModern
-        ? "Fare-Guide_Modernized-Non-Aircon-Provisional-Fare-Increase_08Oct2023.pdf"
-        : "Fare-Guide_Traditional-PUJ-Provisional-Fare-Increase_08Oct2023.pdf";
+    var fares = Model.Fares;
+    var guide = Model.IsModern
+        ? "https://drive.google.com/file/d/1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO/view"
+        : "https://drive.google.com/file/d/15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF/view";
     string FormatFare(decimal fare) => "₱" + fare.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }
 <!DOCTYPE html>
@@ -29,9 +28,9 @@
         <main class="matrix-content">
             <section class="matrix-banner" aria-labelledby="matrix-title">
                 <div class="matrix-banner-copy">
-                    <span class="matrix-badge">LTFRB</span>
+                    <span class="matrix-badge">@(Environment.IsEnvironment("Frontend") ? "Demo" : "FareLang")</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p>Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.</p>
+                    <p>Regular and discounted fares for journeys from 1 to 50 km.</p>
                 </div>
                 <div class="matrix-art" aria-hidden="true">
                     <picture>
@@ -54,11 +53,17 @@
                        asp-route-category="@(Model.IsModern ? "EJeep" : "Traditional")">Edit matrices</a>
                 }
             </div>
+            @if (Model.Version is not { } version)
+            {
+                <p role="status">The fare matrix is temporarily unavailable. Please check the posted guide in your jeepney.</p>
+            }
+            else
+            {
             <div class="matrix-grid">
                 <section class="matrix-table-card" aria-labelledby="matrix-guide">
                     <header class="matrix-guide-heading">
                         <span><img src="~/images/fare-matrix/guide.png" alt="" /></span>
-                        <div><h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2><small>Matrix ID: PUJ-001</small></div>
+                        <div><h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2><small>Matrix version @version.VersionNumber</small></div>
                     </header>
                     <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>
@@ -71,7 +76,7 @@
                                 </tr>
                             </thead>
                             <tbody>
-                                @for (var i = 0; i < fares.Length; i++)
+                                @for (var i = 0; i < fares.Count; i++)
                                 {
                                     <tr><th scope="row">@(i + 1)</th><td>@FormatFare(fares[i].Regular)</td><td>@FormatFare(fares[i].Discounted)</td></tr>
                                 }
@@ -81,15 +86,18 @@
                 </section>
                 <aside class="matrix-summary" aria-label="Fare information">
                     <div class="matrix-stat"><h2>Regular minimum fare</h2><strong>@FormatFare(fares[0].Regular)</strong></div>
-                    <div class="matrix-stat"><h2>Effectivity</h2><time datetime="2026-09-28">Sept 28, 2026</time></div>
+                    <div class="matrix-stat"><h2>Effectivity</h2><time datetime="@version.EffectiveDate.ToString("yyyy-MM-dd")">@version.EffectiveDate.ToString("MMM d, yyyy")</time></div>
                     <div class="matrix-note">
                         <img src="~/images/fare-matrix/info.png" alt="" />
-                        <p><strong>Note:</strong> Operators are required to follow the approved rates and display the fare matrix in their units.</p>
+                        <p>Source · @version.Source</p>
                     </div>
-                    <a class="matrix-pdf" href="https://ltfrb.gov.ph/wp-content/uploads/2024/11/@pdf"
-                       title="LTFRB @vehicle provisional fare guide (2023 PDF)">View LTFRB Fare Matrix PDF</a>
+                    @if (version.VersionNumber == 1)
+                    {
+                        <a class="matrix-pdf" href="@guide" rel="noreferrer">View LTFRB fare guide</a>
+                    }
                 </aside>
             </div>
+            }
         </main>
     </div>
 </body>

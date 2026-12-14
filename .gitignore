@@ -480,3 +480,11 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local FareLang data and deployment settings
+*.db
+*.db-shm
+*.db-wal
+.vercel/
+.env.*
+!.env.example
