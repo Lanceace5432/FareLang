@@ -657,6 +657,20 @@ public sealed class AdminAccessTests : IAsyncLifetime
         var response = await _client.GetAsync("/Admin");
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.Equal("/Admin/Account/Login", response.Headers.Location!.OriginalString);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+    }
+
+    [Fact]
+    public async Task LoginBehindTlsProxySetsSecureCookieEvenWhenBackendUsesHttp()
+    {
+        _client.BaseAddress = new Uri("http://internal-backend");
+        using var response = await _client.GetAsync("/Admin/Account/Login");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        var cookie = response.Headers.GetValues("Set-Cookie").Single(value =>
+            value.StartsWith(".AspNetCore.Antiforgery"));
+        Assert.Contains("; secure", cookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; httponly", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
@@ -732,10 +746,16 @@ public sealed class AdminAccessTests : IAsyncLifetime
         var login = await Login(Email, _password);
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         Assert.Equal("/Admin", login.Headers.Location!.OriginalString);
+        Assert.True(login.Headers.CacheControl?.NoStore);
+        var session = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("FareLang.Admin="));
+        Assert.Contains("; secure", session, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; httponly", session, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("; samesite=lax", session, StringComparison.OrdinalIgnoreCase);
         var cookie = Cookie(login, "FareLang.Admin=");
         _client.DefaultRequestHeaders.Add("Cookie", cookie);
         var account = await _client.GetAsync("/Admin");
         Assert.Equal(HttpStatusCode.OK, account.StatusCode);
+        Assert.True(account.Headers.CacheControl?.NoStore);
         Assert.Contains(Email, await account.Content.ReadAsStringAsync());
         Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync("/Admin/Account/Logout", null)).StatusCode);
         var logout = await _client.PostAsync("/Admin/Account/Logout", new FormUrlEncodedContent(
@@ -748,7 +768,9 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Fact]
     public async Task LoginRequiresAntiforgeryToken()
     {
-        Assert.Equal(HttpStatusCode.BadRequest, (await _client.PostAsync("/Account/Login", null)).StatusCode);
+        using var response = await _client.PostAsync("/Account/Login", null);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
     }
 
     [Fact]

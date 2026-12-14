@@ -134,6 +134,9 @@ namespace FareLang
                 app.UseExceptionHandler("/Home/Error");
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
+                // The TLS proxy may connect to Kestrel over HTTP. Mark every browser
+                // cookie Secure, including antiforgery and TempData cookies.
+                app.UseCookiePolicy(new CookiePolicyOptions { Secure = CookieSecurePolicy.Always });
             }
 
             if (!frontend)
@@ -144,6 +147,14 @@ namespace FareLang
                 app.UseStaticFiles();
             }
             app.UseRouting();
+            // Challenges and rejected form posts can return before MVC's response cache filter.
+            app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path;
+                if (path.StartsWithSegments("/Admin") || path.StartsWithSegments("/Account"))
+                    context.Response.Headers.CacheControl = "no-store, no-cache";
+                await next(context);
+            });
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();
