@@ -104,7 +104,43 @@ function renderFare() {
             }
         }
     }
+    if (!map) drawOfflinePath(path);
     return path;
+}
+
+// Use only the saved public line. No geolocation, tile cache or external library.
+function drawOfflinePath(path) {
+    const panel = $('map');
+    if (!path) {
+        const message = document.createElement('p');
+        message.textContent = 'Select stops under Trip details if the map is unavailable.';
+        panel.replaceChildren(message);
+        return;
+    }
+    const svg = (name, attributes) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+        for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+        return node;
+    };
+    const drawing = svg('svg', { class: 'route-sketch', viewBox: '0 0 380 300',
+        role: 'img', 'aria-label': 'Estimated path from ' + points.origin.label + ' to ' + points.destination.label });
+    const xs = path.line.map(p => p[1]), ys = path.line.map(p => p[0]);
+    const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+    const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const aspect = Math.cos(cy * Math.PI / 180);
+    const scale = Math.min(320 / (Math.max(...xs) - Math.min(...xs)) / aspect,
+        164 / (Math.max(...ys) - Math.min(...ys)));
+    if (!Number.isFinite(scale)) return;
+    const line = path.line.map(([y, x]) => [190 + (x - cx) * scale * aspect, 150 - (y - cy) * scale]);
+    drawing.append(svg('polyline', { points: line.join(' '), stroke: '#1648aa', fill: 'none',
+        'stroke-width': 4, 'stroke-linejoin': 'round' }));
+    for (const [[x, y], fill] of [[line[0], '#123d88'], [line.at(-1), '#ed5c00']]) {
+        drawing.append(svg('circle', { cx: x, cy: y, r: 6, fill, stroke: 'white', 'stroke-width': 2 }));
+    }
+    const label = document.createElement('span');
+    label.className = 'route-sketch-label';
+    label.textContent = 'Mapped path · no basemap';
+    panel.replaceChildren(drawing, label);
 }
 
 function pointsChanged() {
@@ -121,7 +157,7 @@ function pointsChanged() {
         }
         if (points.origin && points.destination) {
             map.fitBounds([points.origin, points.destination, ...(path?.line ?? [])], {
-                padding: [40, Math.min(90, map.getSize().y / 3)], maxZoom: 15
+                padding: [40, Math.min(108, map.getSize().y / 3)], maxZoom: 15, animate: false
             });
         }
     }
@@ -318,7 +354,14 @@ function initMap() {
     routeLayer = L.layerGroup().addTo(map);
     stopLayer = L.layerGroup().addTo(map);
     pinLayer = L.layerGroup().addTo(map);
-    new ResizeObserver(() => map.invalidateSize({ debounceMoveend: true })).observe(map.getContainer());
+    let resizeTimer;
+    new ResizeObserver(() => {
+        map.invalidateSize({ debounceMoveend: true });
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => {
+            if (points.origin && points.destination) pointsChanged();
+        }, 100);
+    }).observe(map.getContainer());
     map.on('click', event => {
         if (stops.length) pickPlatform(selecting, nearestStop(event.latlng), event.latlng);
     });
