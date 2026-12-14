@@ -73,3 +73,47 @@ export function matchJourney(data, originId, destinationId, vehicle) {
     return data.journeys.find(journey => journey.originId === originId &&
         journey.destinationId === destinationId && journey.vehicle === vehicle);
 }
+
+function groupBy(items, keyFor) {
+    const groups = new Map();
+    for (const item of items) {
+        const key = keyFor(item);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+    }
+    return groups;
+}
+
+// Distinguish platforms by the directed services in this snapshot. Labels are
+// for display only. Matching and refreshing a selection always use the stop ID.
+export function labelStops({ stops, journeys }) {
+    const names = new Map(stops.map(stop => [stop.id, stop.name.trim()]));
+    const arrivals = new Set(journeys.map(j => j.destinationId));
+    const departures = groupBy(journeys, j => j.originId);
+    const byName = groupBy(stops, stop => names.get(stop.id).toLowerCase());
+
+    function platform(id) {
+        const onward = departures.get(id);
+        if (!onward) return arrivals.has(id) ? 'arrival' : null;
+        if (!arrivals.has(id)) return 'departure';
+
+        // A terminal has no onward journey on the same route and vehicle.
+        const terminals = onward.filter(j => !departures.get(j.destinationId)?.some(next =>
+            next.routeId === j.routeId && next.vehicle === j.vehicle));
+        const ends = new Set(terminals.map(j => j.destinationId));
+        return ends.size === 1 ? 'toward ' + names.get(terminals[0].destinationId) : null;
+    }
+
+    const options = stops.map(stop => {
+        const name = names.get(stop.id);
+        const hint = byName.get(name.toLowerCase()).length > 1 && platform(stop.id);
+        return { ...stop, label: hint ? name + ' (' + hint + ')' : name };
+    });
+    // Several platforms can share the same role. Never resolve a tie by order.
+    for (const group of groupBy(options, stop => stop.label.toLowerCase()).values()) {
+        if (group.length > 1) {
+            for (const stop of group) stop.label += ' (' + stop.id + ')';
+        }
+    }
+    return options;
+}

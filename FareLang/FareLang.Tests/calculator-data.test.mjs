@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validSnapshot, savedRoutes, fetchRoutes, matchJourney } from '../FareLang/wwwroot/js/calculator-data.js';
+import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops } from '../FareLang/wwwroot/js/calculator-data.js';
 
 const journey = {
     vehicle: 'Modern', originId: 'a', destinationId: 'b', routeId: 'M',
@@ -19,6 +19,38 @@ test('only an exact directed pair and vehicle can return a fare', () => {
     assert.equal(matchJourney(snapshot, 'a', 'b', 'Modern'), journey);
     assert.equal(matchJourney(snapshot, 'b', 'a', 'Modern'), undefined);
     assert.equal(matchJourney(snapshot, 'a', 'b', 'Traditional'), undefined);
+});
+
+test('same-name platforms keep their direction even when fares are unavailable', () => {
+    const stops = [
+        { id: 'a', name: 'Plaza Lawton' },
+        { id: 'b', name: 'Museum' }, { id: 'c', name: 'PITX' },
+        { id: 'd', name: 'PITX' }, { id: 'e', name: 'Museum' }
+    ];
+    const leg = (originId, destinationId, routeId) => ({
+        originId, destinationId, routeId, vehicle: 'Modern',
+        confidence: 'Not verified', distanceKm: null, regularFare: null, discountedFare: null
+    });
+    const journeys = [
+        leg('a', 'b', 'out'), leg('a', 'c', 'out'), leg('b', 'c', 'out'),
+        leg('d', 'e', 'back'), leg('d', 'a', 'back'), leg('e', 'a', 'back')
+    ];
+    const options = labelStops({ stops, journeys });
+    assert.deepEqual(options.map(s => s.label), [
+        'Plaza Lawton', 'Museum (toward PITX)', 'PITX (arrival)',
+        'PITX (departure)', 'Museum (toward Plaza Lawton)'
+    ]);
+    assert.deepEqual(options.map(s => s.id), stops.map(s => s.id));
+    assert.equal(matchJourney({ journeys }, options[2].id, 'a', 'Modern'), undefined);
+    assert.equal(matchJourney({ journeys }, options[3].id, 'a', 'Modern').routeId, 'back');
+});
+
+test('platforms with the same role remain distinguishable regardless of stop order', () => {
+    const stops = [{ id: 'b', name: 'End' }, { id: 'a', name: 'End' }, { id: 'c', name: 'Start' }];
+    const journeys = ['a', 'b'].map(destinationId => ({ ...journey, originId: 'c', destinationId }));
+    const options = labelStops({ stops, journeys });
+    assert.deepEqual(options.map(s => s.label), ['End (arrival) (b)', 'End (arrival) (a)', 'Start']);
+    assert.equal(stops[0].label, undefined);
 });
 
 test('distance confidence and fares must agree before displaying or saving', () => {

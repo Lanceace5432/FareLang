@@ -134,6 +134,8 @@ node --test FareLang/FareLang.Tests/calculator-data.test.mjs
 
 Use Node.js 22.18+ for the JavaScript checks. The .NET suite uses isolated fixtures and in-memory SQLite. It checks the PostgreSQL model without connecting to a shared database. Run the real dataset and hosting checks separately.
 
+The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
+
 | Kanban work | Next check |
 |---|---|
 | BE-04, BE-05, BE-06 | Verify imported trips, direction, confidence and vehicle pricing through the map. |
