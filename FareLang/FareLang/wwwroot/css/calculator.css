@@ -1,4 +1,4 @@
-﻿:root {
+:root {
     --field: #fdf9f7;
     --field-border: #cdc7c7;
     --card-shadow: 0 6px 18px #69402820;
@@ -19,14 +19,6 @@ body {
 .site-header {
     margin-top: 0;
     margin-bottom: var(--page-inset);
-}
-
-@media (min-width: 761px) {
-    .how-link { display: none; }
-}
-
-@media (max-width: 760px) {
-    .header-section-link:not(.how-link) { display: none; }
 }
 
 /* ---------- Layout ---------- */
@@ -90,18 +82,17 @@ body {
 }
 
 .toggle {
-    --toggle-inset: 6px;
-    --toggle-center-inset: var(--toggle-inset);
+    --toggle-inset: 4px;
+    --toggle-center-inset: 2px;
     -webkit-tap-highlight-color: transparent;
     position: relative;
     isolation: isolate;
-    min-height: 52px;
+    min-height: 48px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: var(--color-accent-blue);
-    border: 1px solid var(--field-border);
-    border-radius: 15px;
-    box-shadow: 0 4px 4px rgba(0,0,0,.1);
+    background: #0002364d;
+    border: 1px solid #ffffff47;
+    border-radius: 14px;
 }
 
 .toggle-highlight {
@@ -181,16 +172,37 @@ body {
     }
 }
 
-.hint, .fare-card small {
-    display: block;
-    font-size: var(--text-small);
-    line-height: 1.45;
+.passenger-picker {
+    grid-column: 1 / -1;
+    margin-top: 16px;
 }
 
-.hint {
-    color: var(--color-grey-text);
-    margin-top: 8px;
+#passengerTypeHint {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 2;
+    width: min(100%, 252px);
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--color-navy);
+    box-shadow: 0 4px 16px #00023633;
+    font-size: var(--text-small);
+    line-height: 1.45;
     text-wrap: pretty;
+    visibility: hidden;
+}
+
+#passengerDiscounted:focus-visible ~ #passengerTypeHint,
+#passengerDiscounted:active ~ #passengerTypeHint {
+    visibility: visible;
+}
+
+@media (hover: hover) {
+    #passengerDiscounted:hover ~ #passengerTypeHint {
+        visibility: visible;
+    }
 }
 
 .fare-card {
@@ -211,6 +223,7 @@ body {
 }
 
 .badge {
+    display: none;
     grid-area: 1 / 2;
     padding: 4px 10px;
     background: #ffffff2e;
@@ -238,12 +251,17 @@ body {
     margin: 12px 0;
 }
 
-.fare-card small { color: #e5ecff; }
+.fare-card small {
+    color: #e5ecff;
+    font-size: var(--text-small);
+    line-height: 1.45;
+}
 
 .complaint {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-items: center;
     gap: 2px 6px;
     text-align: center;
     margin: 16px 0 0;
@@ -412,13 +430,19 @@ body {
         display: grid;
     }
 
-    .panel .field-label,
+    .panel > .field-label,
     .panel .fare-card {
         margin-top: auto;
     }
 
-    .panel .hint {
-        margin-bottom: 16px;
+    .panel .fare-card {
+        margin-bottom: auto;
+        padding-block: clamp(16px, 2.4svh, 24px);
+    }
+
+    .complaint {
+        flex-direction: column;
+        line-height: 1.35;
     }
 
     .map-wrap {
@@ -440,8 +464,8 @@ body {
         margin-bottom: 8px;
     }
 
-    .panel .hint {
-        margin-bottom: 6px;
+    .passenger-picker {
+        margin-top: 10px;
     }
 
     .panel .fare-card {
@@ -504,7 +528,7 @@ body {
         flex: 1;
         min-height: 0;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) fit-content(64%);
+        grid-template-rows: minmax(0, 1fr) fit-content(68%);
         row-gap: 10px;
         align-items: stretch;
     }
@@ -603,15 +627,16 @@ body {
         transform: rotate(180deg);
     }
 
-    .field-label,
-    .field,
-    .toggle,
-    .hint {
+    .left-col:not(.open) :is(.field-label, .field, .passenger-picker) {
         display: none;
     }
 
+    .left-col:not(.open) .badge {
+        display: block;
+    }
+
     .left-col.open {
-        max-height: min(58dvh, 100dvh - 344px);
+        max-height: max(190px, min(60dvh, 100dvh - 296px));
     }
 
     .left-col.open .panel {
@@ -639,26 +664,24 @@ body {
         margin-bottom: 12px;
     }
 
-    .left-col.open .toggle {
-        min-height: 48px;
-        display: grid;
-        flex-shrink: 0;
-    }
-
-    .left-col.open .hint {
-        display: block;
-        text-align: center;
-        text-wrap: balance;
+    .passenger-picker {
+        margin-top: 10px;
     }
 
     .fare-card {
         order: -1;
+        flex-shrink: 0;
         padding: 10px 14px;
         border-radius: 12px;
     }
 
     .left-col.open .fare-card {
+        padding-block: 14px;
         margin-bottom: 14px;
+    }
+
+    .left-col.open #destinationInput {
+        margin-bottom: 0;
     }
 
     .fare-amount {
@@ -670,6 +693,11 @@ body {
     .badge { padding: 3px 9px; }
 
     .complaint {
+        display: none;
+    }
+
+    .left-col.open .complaint {
+        display: flex;
         margin-top: 10px;
         font-size: var(--text-small);
     }
@@ -679,10 +707,23 @@ body {
             left: 8px;
             right: auto;
         }
+    }
 
-        .left-col.open {
-            max-height: max(190px, 50dvh);
+    @media (max-height: 740px) {
+        .left-col.open { max-height: max(190px, min(60dvh, 100dvh - 280px)); }
+        .left-col.open .panel { padding-block: 0 8px; }
+        .left-col.open .tab { margin-bottom: 0; }
+        .left-col.open .field-label { margin-bottom: 3px; }
+        .left-col.open .field { margin-bottom: 8px; }
+        .left-col.open .complaint { margin-top: 6px; }
+
+        .left-col.open .fare-card {
+            padding-block: 8px;
+            margin-bottom: 8px;
         }
+        .left-col.open .fare-amount { font-size: 1.5rem; }
+        .left-col.open .fare-card hr { margin-block: 4px; }
+        .passenger-picker { margin-top: 6px; }
     }
 
     @media (prefers-reduced-motion: reduce) {

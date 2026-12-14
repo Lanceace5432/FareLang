@@ -1,0 +1,35 @@
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    var isHome = controller == "Home" && action == "Index";
+    var adminMatrix = controller == "AdminFareMatrix";
+    var modern = action == "EJeep" || ViewData["MatrixCategory"] as string == "EJeep";
+    var matrixUrl = adminMatrix
+        ? Url.Action(modern ? "EJeep" : "Traditional", "AdminFareMatrix")
+        : Url.Content(modern ? "~/FareMatrix/EJeep" : "~/FareMatrix");
+    var isAdmin = User.IsInRole(FareLang.Services.AdminCredentials.Role);
+    var accountUrl = Url.Content(isAdmin ? "~/Admin" : "~/Admin/Account/Login");
+}
+<nav class="mobile-tabs" id="mobileTabs" aria-label="Main navigation">
+    <a aria-current="@(isHome ? "page" : null)" aria-label="Home" href="@(isHome ? "#home" : Url.Action("Index", "Home"))">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z"/></svg>
+    </a>
+    <a asp-controller="Calculator" asp-action="Index" aria-current="@(controller is "Calculator" or "FareQuote" ? "page" : null)" aria-label="Calculate fare">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="4" y="2" width="16" height="20" rx="3"/>
+            <path class="icon-detail" d="M8 7h8M8 12h.1m3.9 0h.1m3.9 0h.1M8 17h.1m3.9 0h.1m3.9 0h.1"/>
+        </svg>
+    </a>
+    <a href="@matrixUrl" aria-current="@(controller is "FareMatrix" or "AdminFareMatrix" ? "page" : null)" aria-label="LTFRB matrix">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2.5" y="3.5" width="19" height="17" rx="3"/>
+            <path class="icon-detail" d="M3 9h18M3 15h18M10 9v11"/>
+        </svg>
+    </a>
+    <a href="@accountUrl" aria-current="@(controller == "Account" ? "page" : null)" aria-label="@(isAdmin ? "Admin" : "Admin login")">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="7.5" r="4.5"/>
+            <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1Z"/>
+        </svg>
+    </a>
+</nav>

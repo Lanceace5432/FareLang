@@ -1,10 +1,53 @@
 @{
     Layout = "_AdminAccountLayout";
-    ViewData["Title"] = "Administrator access";
-    ViewData["HideAccountNavigation"] = true;
+    // The account routes share this view, including the legacy /Account aliases.
+    var path = Context.Request.Path.Value?.TrimEnd('/');
+    var submitted = path?.EndsWith("/RequestSubmitted", StringComparison.OrdinalIgnoreCase) == true;
+    var failed = path?.EndsWith("/RequestFailed", StringComparison.OrdinalIgnoreCase) == true;
+    ViewData["Title"] = submitted ? "Administrator approval required" : failed ? "Request failed" : "Request Account";
 }
-<main class="login-card request-result-card" aria-labelledby="request-title">
-    <h1 id="request-title">Administrator access</h1>
-    <p class="login-subtitle">Contact the FareLang project owner to arrange access. Only approved administrators can sign in.</p>
-    <a class="login-submit request-preview-submit" href="@Url.Content("~/Admin/Account/Login")">Back to sign in</a>
-</main>
+@if (submitted || failed)
+{
+    <main class="login-card request-result-card" aria-labelledby="result-title">
+        @if (failed)
+        {
+            <img class="request-result-icon" src="~/images/admin-login/request-failed.png" alt="" width="128" height="128" />
+            <h1 id="result-title">Request failed</h1>
+            <a class="login-submit" href="@Url.Content("~/Admin/Account/Request")">Try again</a>
+        }
+        else
+        {
+            <img class="request-result-icon" src="~/images/admin-login/request-success.png" alt="" width="128" height="128" />
+            <h1 id="result-title">Administrator approval required</h1>
+            <p class="login-subtitle">No details were saved or sent. Contact the FareLang project owner to request access.</p>
+            <a class="login-submit" href="@Url.Content("~/Admin/Account/Login")">Back to sign in</a>
+        }
+    </main>
+}
+else
+{
+    <main class="login-card" aria-labelledby="request-title">
+        <h1 id="request-title">Request Account</h1>
+        <p class="login-subtitle">Use sample details to preview an account request.</p>
+
+        @* Unnamed inputs allow browser validation without sending any values to the preview URL. *@
+        <form class="login-form" action="@Url.Content("~/Admin/Account/RequestSubmitted")" method="get" autocomplete="off">
+            <div class="login-field">
+                <label for="FullName">Full Name</label>
+                <input id="FullName" type="text" placeholder="Enter your name" required pattern=".*\S.*" />
+            </div>
+            <div class="login-field">
+                <label for="Email">Email address</label>
+                <input id="Email" type="email" inputmode="email" autocapitalize="none" spellcheck="false"
+                       placeholder="Enter your email address" required />
+            </div>
+            <div class="login-field">
+                <label for="Password">Password</label>
+                <input id="Password" type="password" autocomplete="new-password" placeholder="Enter your password"
+                       required minlength="8" pattern=".{8,}" title="At least 8 characters" aria-describedby="password-hint" />
+                <p id="password-hint">At least 8 characters</p>
+            </div>
+            <button class="login-submit" type="submit">Submit</button>
+        </form>
+    </main>
+}

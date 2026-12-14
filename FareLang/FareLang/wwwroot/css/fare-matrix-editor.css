@@ -1,0 +1,211 @@
+html:has(.matrix-editor-page) {
+    scroll-padding-block: 16px calc(var(--tab-space, 0px) + 16px);
+}
+
+.matrix-editor-page {
+    min-height: 100vh;
+    min-height: 100dvh;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--page-gradient);
+    color: var(--color-navy);
+    font: 400 var(--text-body)/1.45 var(--font-main);
+    padding-bottom: var(--tab-space, 0px);
+}
+
+.matrix-editor, .matrix-update {
+    --card-padding: clamp(20px, 2.5vw, 32px);
+    --card-gap: clamp(14px, 2vh, 22px);
+    width: min(var(--page-width), 960px);
+    margin-inline: auto;
+    padding-block: clamp(24px, 4vh, 48px) clamp(32px, 6vh, 72px);
+}
+
+.matrix-editor-page :is(h1, h2, p, dl, dd) { margin: 0; }
+
+.matrix-editor-page h1 {
+    font-size: clamp(1.75rem, 3vw, 2.625rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -.035em;
+    text-align: center;
+}
+
+.matrix-editor-form {
+    display: grid;
+    gap: var(--card-gap);
+    margin-top: clamp(20px, 3vh, 32px);
+}
+
+.matrix-editor-card {
+    min-width: 0;
+    background: var(--color-white);
+    padding: var(--card-padding);
+    border: 1px solid var(--color-card-border);
+    border-radius: var(--landing-corner-radius);
+    box-shadow: 0 6px 20px #69402812;
+}
+
+.matrix-editor-section h2 {
+    font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+    letter-spacing: -.025em;
+    line-height: 1.25;
+    margin-bottom: 20px;
+}
+
+.matrix-editor-section span { color: #b53600; margin-right: 6px; }
+
+.matrix-editor-fields {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.matrix-editor-fields > div { min-width: 0; }
+.matrix-editor-fields label {
+    display: block;
+    font-size: var(--text-label);
+    font-weight: 700;
+    margin-bottom: 6px;
+}
+
+.matrix-editor-fields :is(input, select) {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    height: 48px;
+    padding: 0 12px;
+    background: #fdf9f7;
+    color: inherit;
+    border: 1px solid #cdc7c7;
+    border-radius: 14px;
+    box-shadow: 0 2px 4px #0000000a;
+    font: inherit;
+}
+
+.matrix-editor-fields input::placeholder { color: #686874; }
+.matrix-editor-fields :is(input, select):focus-visible {
+    outline: 2px solid var(--color-accent-blue);
+    outline-offset: 2px;
+}
+
+.matrix-editor-measure { position: relative; }
+.matrix-editor-measure span {
+    position: absolute;
+    inset: 0 auto 0 14px;
+    display: grid;
+    align-items: center;
+    pointer-events: none;
+    color: var(--color-grey-text);
+}
+.matrix-editor-measure input { padding-left: 34px; }
+
+.matrix-editor-fields .input-validation-error { border-color: #ac2323; }
+.matrix-editor-fields .field-validation-error {
+    display: block;
+    margin-top: 6px;
+    font-size: var(--text-small);
+    color: #ac2323;
+    overflow-wrap: anywhere;
+}
+
+.matrix-editor-footer,
+.matrix-editor-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.matrix-editor-footer {
+    justify-content: space-between;
+    padding-block: 20px;
+}
+
+.matrix-editor-page p {
+    color: var(--color-grey-text);
+    font-size: var(--text-label);
+}
+
+.matrix-editor-footer p {
+    color: #000;
+    font-size: .875rem;
+    font-style: italic;
+    line-height: 1.35;
+    letter-spacing: -.02em;
+    text-wrap: balance;
+}
+
+.matrix-editor-footer .matrix-editor-actions { flex-shrink: 0; }
+
+.matrix-editor-actions > * {
+    display: grid;
+    place-items: center;
+    min-height: 46px;
+    padding: 10px 18px;
+    border: 1px solid var(--color-navy);
+    border-radius: 14px;
+    font: 700 var(--text-label)/1.25 var(--font-main);
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+}
+
+.matrix-editor-cancel { color: var(--color-navy); }
+.matrix-editor-cancel:hover { background: var(--color-cream); }
+.matrix-editor-primary { color: white; background: var(--color-navy); }
+.matrix-editor-primary:hover { background: var(--color-accent-blue); }
+
+.matrix-update {
+    width: min(var(--page-width), 500px);
+    margin-block: auto;
+    text-align: center;
+}
+
+.matrix-update-card h1 { font-size: clamp(1.5rem, 3vw, 1.875rem); margin-bottom: 8px; }
+.matrix-update-card img { display: block; margin: 0 auto 16px; }
+.matrix-update-card dl {
+    margin-block: 20px;
+    padding: 6px 16px;
+    border-radius: 14px;
+    background: var(--color-cream);
+    font-size: var(--text-label);
+}
+
+.matrix-update-card dl div { display: flex; gap: 16px; justify-content: space-between; padding-block: 10px; }
+.matrix-update-card dl div + div { border-top: 1px solid #46320024; }
+.matrix-update-card dt { text-align: left; }
+.matrix-update-card dd { text-align: right; font-weight: 700; overflow-wrap: anywhere; }
+.matrix-update-card .matrix-editor-actions { margin-top: 20px; }
+.matrix-update-card .matrix-editor-actions a { flex: 1; }
+
+@media (max-width: 760px) {
+    .matrix-editor, .matrix-update {
+        --card-padding: clamp(14px, 3.5vw, 20px);
+        --card-gap: 12px;
+        padding-block: 14px var(--card-gap);
+    }
+    .matrix-editor-form { margin-top: 14px; }
+    .matrix-editor-section h2 { margin-bottom: 12px; }
+    .matrix-editor-fields { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+    .matrix-editor-fields :is(input, select) { height: 44px; }
+    .matrix-editor-fields label { margin-bottom: 4px; }
+    .matrix-editor-rules > div {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 44%;
+        column-gap: 10px;
+        align-items: center;
+    }
+    .matrix-editor-rules label { margin: 0; }
+    .matrix-editor-rules .field-validation-error { grid-column: 1 / -1; }
+    .matrix-editor-rules input { padding-right: 6px; }
+    .matrix-editor-footer { flex-direction: column; text-align: center; gap: 8px; padding-block: 12px; }
+    .matrix-editor-actions { width: 100%; gap: 8px; }
+    .matrix-editor-actions > * { flex: 1; min-height: 44px; padding-inline: 8px; }
+    .matrix-editor-footer .matrix-editor-primary { flex: 1.6; }
+}
+
+@media (max-width: 380px) {
+    .matrix-editor-section h2 { font-size: 1.0625rem; }
+    .matrix-update-card .matrix-editor-actions { flex-direction: column; align-items: stretch; }
+}

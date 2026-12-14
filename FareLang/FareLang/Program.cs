@@ -123,6 +123,11 @@ namespace FareLang
             }
 
             app.UseHttpsRedirection();
+            if (app.Environment.IsDevelopment())
+            {
+                // Serve live wwwroot files before routing to precompressed build assets.
+                app.UseStaticFiles();
+            }
             app.UseRouting();
             app.UseRateLimiter();
             app.UseAuthentication();

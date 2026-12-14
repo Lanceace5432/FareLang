@@ -1,32 +1,60 @@
-html {
-  -webkit-tap-highlight-color: transparent;
-  font-size: 14px;
+.info-page {
+    min-height: 100dvh;
+    padding-bottom: var(--tab-space, 0px);
+    display: flex;
+    flex-direction: column;
+    background: var(--page-gradient);
+    color: var(--color-navy);
+    font: 400 var(--text-body)/1.5 var(--font-main);
 }
 
-@media (min-width: 768px) {
-  html {
-    font-size: 16px;
-  }
+.info-content {
+    width: min(640px, var(--page-width));
+    margin: clamp(24px, 5vh, 56px) auto;
+    padding: clamp(18px, 3vw, 32px);
+    border: 1px solid var(--color-card-border);
+    border-radius: var(--landing-corner-radius);
+    background: white;
+    box-shadow: 0 6px 20px #69402812;
+    overflow-wrap: anywhere;
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+.info-content :is(h1, h2, h3) {
+    font-size: clamp(1.375rem, 3vw, 1.875rem);
+    font-weight: 800;
+    letter-spacing: -.025em;
+    margin-bottom: 16px;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
+.info-content p { color: var(--color-grey-text); }
+.info-content a, .info-footer a { color: var(--color-accent-blue); font-weight: 700; }
+.info-footer { margin-top: auto; text-align: center; padding: 12px 0 20px; font-size: var(--text-small); }
+
+.info-content form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    margin-bottom: 20px;
 }
 
-body {
-  margin-bottom: 60px;
+.info-content label { font-size: var(--text-label); font-weight: 700; }
+.info-content :is(select, input, button) {
+    min-width: 0;
+    min-height: 46px;
+    border: 1px solid #cdc7c7;
+    border-radius: 14px;
+    padding: 8px 12px;
+    background: #fdf9f7;
+    font: inherit;
+    color: inherit;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-  color: var(--bs-secondary-color);
-  text-align: end;
+.info-content button {
+    margin-top: 12px;
+    border: 0;
+    background: var(--color-navy);
+    color: white;
+    font-weight: 700;
 }
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-  text-align: start;
-}
+.info-content button:hover { background: var(--color-accent-blue); }
+.info-content .table { color: inherit; }

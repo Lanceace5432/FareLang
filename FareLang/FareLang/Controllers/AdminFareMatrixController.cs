@@ -11,10 +11,21 @@ namespace FareLang.Controllers;
 [Authorize(Policy = "AdminOnly")]
 [Route("Admin/FareMatrix")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminFareMatrixController(FareMatrixService service) : Controller
+public sealed class AdminFareMatrixController(FareMatrixService service, IWebHostEnvironment environment) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index() => View(await service.GetEditorAsync());
+    public async Task<IActionResult> Index()
+    {
+        // Keep draft data available to admin clients without exposing a second editor in the browser.
+        var accepted = Request.GetTypedHeaders().Accept;
+        if (accepted?.Any(type => type.Quality != 0 &&
+            type.MediaType.Equals("application/json", StringComparison.OrdinalIgnoreCase)) == true)
+            return Json(await service.GetEditorAsync());
+
+        return environment.IsDevelopment()
+            ? RedirectToAction(nameof(Traditional))
+            : RedirectToAction(nameof(AccountController.Index), "Account");
+    }
 
     [HttpPost("Preview")]
     public Task<IActionResult> Preview([FromForm] FareMatrixDraftModel model) =>
@@ -27,10 +38,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
     private async Task<IActionResult> HandleFormAsync(FareMatrixDraftModel model, bool save)
     {
         if (!ModelState.IsValid)
-        {
-            await service.LoadContextAsync(model);
-            return View("Index", model);
-        }
+            return ValidationProblem(ModelState);
 
         try
         {
@@ -40,11 +48,11 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
                 if (string.IsNullOrWhiteSpace(creator))
                     return Forbid();
                 await service.SaveAsync(model, creator);
-                TempData["Notice"] = "Draft saved.";
                 return RedirectToAction(nameof(Index));
             }
 
             await service.PreviewAsync(model);
+            return Json(model);
         }
         catch (ValidationException ex)
         {
@@ -56,9 +64,9 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
         }
         catch (DbUpdateConcurrencyException)
         {
-            return StaleDraft(model);
+            return StaleDraft();
         }
-        return View("Index", model);
+        return ValidationProblem(ModelState);
     }
 
     [HttpPost("Discard")]
@@ -69,20 +77,63 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
         try
         {
             await service.DiscardAsync(revision);
-            TempData["Notice"] = "Draft discarded.";
             return RedirectToAction(nameof(Index));
         }
         catch (DbUpdateConcurrencyException)
         {
-            return StaleDraft(await service.GetEditorAsync());
+            return StaleDraft();
         }
     }
 
-    private ViewResult StaleDraft(FareMatrixDraftModel model)
+    private IActionResult StaleDraft() =>
+        Problem(statusCode: StatusCodes.Status409Conflict,
+            detail: "The draft changed since you opened it. Reload before making another change.");
+
+    // These development-only screens do not write to the shared draft.
+    [HttpGet("Traditional")]
+    public IActionResult Traditional() => Guide(isModern: false);
+
+    [HttpGet("EJeep")]
+    public IActionResult EJeep() => Guide(isModern: true);
+
+    [HttpGet("Edit")]
+    public IActionResult Edit(string? category)
     {
-        model.Conflict = true;
-        ModelState.AddModelError("", "The draft changed since you opened it. Reload before making another change.");
-        Response.StatusCode = StatusCodes.Status409Conflict;
-        return View("Index", model);
+        if (!environment.IsDevelopment()) return NotFound();
+
+        var isModern = category == "EJeep";
+        var model = new FareMatrixEditModel
+        {
+            Category = isModern ? "EJeep" : "Traditional",
+            EffectiveDate = new DateOnly(2026, 9, 28),
+            MinimumFare = isModern ? 17m : 14m,
+            BaseDistance = 4m,
+            ExtraPerKilometer = isModern ? 2.5m : 2m
+        };
+
+        return View(model);
+    }
+
+    [HttpPost("Edit")]
+    [ValidateAntiForgeryToken]
+    public IActionResult Edit(FareMatrixEditModel model)
+    {
+        if (!environment.IsDevelopment()) return NotFound();
+        if (!ModelState.IsValid) return View(model);
+
+        return View(nameof(Updated), model);
+    }
+
+    [HttpGet("Updated")]
+    public IActionResult Updated() => environment.IsDevelopment() ? View() : NotFound();
+
+    private IActionResult Guide(bool isModern)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return NotFound();
+        }
+
+        return View("~/Views/FareMatrix/Index.cshtml", new FareMatrixPageModel(isModern, IsAdminPreview: true));
     }
 }

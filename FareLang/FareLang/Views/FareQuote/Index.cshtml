@@ -1,7 +1,11 @@
-﻿@model FareLang.Models.FareQuotePageModel
+@model FareLang.Models.FareQuotePageModel
 @using FareLang.Services
 
-<h2>Jeepney fare quote</h2>
+@{
+    ViewData["Title"] = "Jeepney fare quote";
+}
+
+<h1>Jeepney fare quote</h1>
 
 <form asp-controller="FareQuote"
       asp-action="Calculate"
@@ -48,7 +52,7 @@
 
 @if (Model.Quote is { } quote)
 {
-    <h3>Fare breakdown</h3>
+    <h2>Fare breakdown</h2>
 
     <p>
         @quote.JeepneyType jeepney · @Html.DisplayFor(m => m.Quote!.PassengerType) · @quote.DistanceKm km
