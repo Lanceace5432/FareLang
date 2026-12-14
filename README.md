@@ -137,6 +137,8 @@ For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the ow
 
 The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
 
+For BE-16, [check the deployed calculator on a mobile browser](docs/BE-16.md). The `--preview` check takes a single database-backed origin and verifies offline reload and automatic refresh without needing a local demo server.
+
 | Kanban work | Next check |
 |---|---|
 | BE-04, BE-05, BE-06 | Verify imported trips, direction, confidence and vehicle pricing through the map. |

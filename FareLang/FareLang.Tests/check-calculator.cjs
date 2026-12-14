@@ -1,11 +1,12 @@
-// Opt-in browser check for the frontend fixtures and the BE-04 pilot. See docs/BE-06.md.
+// Opt-in browser checks. See docs/BE-06.md and docs/BE-16.md.
 const assert = require('node:assert/strict');
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 
-async function check(browser, url, mobile, pilot) {
+async function check(browser, url, { mobile, pilot, preview = false }) {
     const context = await browser.newContext({
         viewport: mobile ? { width: 390, height: 844 } : { width: 1366, height: 900 },
-        isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', permissions: []
+        isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce', permissions: [],
+        ...(preview && devices['Pixel 7'])
     });
     try {
         const page = await context.newPage();
@@ -22,12 +23,31 @@ async function check(browser, url, mobile, pilot) {
             assert.equal(await text('fareAmount'), '—');
             assert.equal(await text('fareBreakdown'), '');
         };
-        await page.goto(new URL('/Calculator', url).href, { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#locateBtn:enabled');
-        await page.click('#locateBtn');
-        await page.getByText(/Could not get your location/).waitFor();
-        await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
-        assert.equal(await page.locator('body').getAttribute('data-route-source'), pilot ? 'database' : 'demo');
+        const source = pilot ? 'database' : 'demo';
+        const readSnapshot = () => page.evaluate(source =>
+            JSON.parse(localStorage.getItem('farelang.routes.v1.' + source)), source);
+        const liveSnapshot = async action => {
+            const [response] = await Promise.all([
+                page.waitForResponse(new URL('/api/routes', url).href), action()
+            ]);
+            assert.equal(response.status(), 200, 'Expected a live route snapshot');
+            assert.equal(response.fromServiceWorker(), false, 'The worker must not serve route API responses');
+            assert.match(response.headers()['cache-control'] ?? '', /no-store/);
+            const data = await response.json();
+            assert.equal(data.source, source);
+            await page.waitForSelector('#locationInput:enabled', { state: 'attached' });
+            await page.waitForSelector('#retryRoutes[hidden]', { state: 'attached' });
+            const saved = await readSnapshot();
+            assert.ok(saved?.savedAt, 'The browser must persist the public snapshot');
+            assert.deepEqual(saved.data, data);
+            const label = pilot ? 'Published fares' : 'Demo fares only';
+            assert.equal(await text('dataStatus'), label + ' · v' + data.version + ' effective ' + data.effectiveDate);
+            return saved;
+        };
+        const initial = await liveSnapshot(() =>
+            page.goto(new URL('/Calculator', url).href, { waitUntil: 'domcontentloaded' }));
+        await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
+        assert.equal(await page.locator('body').getAttribute('data-route-source'), source);
         const from = pilot ? 'Plaza Lawton' : 'Cubao';
         const to = pilot ? 'PITX (arrival)' : 'Quiapo';
         const route = pilot ? 'MJ_OSM_9279677' : 'DEMO-M';
@@ -42,54 +62,72 @@ async function check(browser, url, mobile, pilot) {
             assert.equal(await text('fareBreakdown'), 'Regular ₱31.50 · Discount ₱6.50');
         };
 
-        await toggle();
-        await page.check('#vehicleModern');
-        await toggle();
-        // Select both points on the real map, including the overlapping PITX markers.
-        await page.locator('#map [aria-label="' + from + '"]').click();
-        await page.locator('#map [aria-label="' + to + '"]').click();
-        if (pilot) await page.getByRole('button', { name: to, exact: true }).click();
-        assert.equal(await text('fareAmount'), pilot ? '—' : '₱31.50');
-        assert.match(await text('dataStatus'), /v1 effective 2026-09-28/);
-        await toggle();
-        await page.check('#passengerDiscounted');
-        await checkQuote();
-        assert.equal(await page.locator('.complaint a').getAttribute('href'), 'https://ltfrb.gov.ph/complaints/');
-        await select(to, from);
-        await unavailable();
-        assert.match(await text('distanceStatus'), /No matching modern trip/);
-        if (pilot) {
-            await select('PITX (departure)', from);
-            assert.match(await text('routeLabel'), /MJ_OSM_9279638/);
-            assert.equal(await text('distLabel'), 'Not verified');
-            await unavailable();
-            await page.check('#vehicleTraditional');
-            assert.match(await text('distanceStatus'), /No matching traditional trip/);
-            await unavailable();
+        if (preview) {
+            // The preview must work independently of the map CDN and geolocation.
+            await toggle();
+            await select(from, to);
+            await page.check('#vehicleModern');
+            await checkQuote();
         } else {
-            await select(from, 'Divisoria');
-            assert.equal(await text('distLabel'), 'Not verified');
+            await page.waitForSelector('#locateBtn:enabled');
+            await page.click('#locateBtn');
+            await page.getByText(/Could not get your location/).waitFor();
+            await toggle();
+            await page.check('#vehicleModern');
+            await toggle();
+            // Select both points on the real map, including the overlapping PITX markers.
+            await page.locator('#map [aria-label="' + from + '"]').click();
+            await page.locator('#map [aria-label="' + to + '"]').click();
+            if (pilot) await page.getByRole('button', { name: to, exact: true }).click();
+            assert.equal(await text('fareAmount'), pilot ? '—' : '₱31.50');
+            assert.match(await text('dataStatus'), /v1 effective 2026-09-28/);
+            await toggle();
+            await page.check('#passengerDiscounted');
+            await checkQuote();
+            assert.equal(await page.locator('.complaint a').getAttribute('href'), 'https://ltfrb.gov.ph/complaints/');
+            await select(to, from);
             await unavailable();
+            assert.match(await text('distanceStatus'), /No matching modern trip/);
+            if (pilot) {
+                await select('PITX (departure)', from);
+                assert.match(await text('routeLabel'), /MJ_OSM_9279638/);
+                assert.equal(await text('distLabel'), 'Not verified');
+                await unavailable();
+                await page.check('#vehicleTraditional');
+                assert.match(await text('distanceStatus'), /No matching traditional trip/);
+                await unavailable();
+            } else {
+                await select(from, 'Divisoria');
+                assert.equal(await text('distLabel'), 'Not verified');
+                await unavailable();
+            }
         }
 
+        const liveStatus = await text('dataStatus');
         await context.setOffline(true);
-        await page.reload({ waitUntil: 'domcontentloaded' });
+        const shell = await page.reload({ waitUntil: 'domcontentloaded' });
+        assert.ok(shell.fromServiceWorker(), 'Offline reload must use the service worker');
         await page.waitForSelector('#retryRoutes:enabled');
-        assert.match(await text('dataStatus'), /Saved .*May be outdated/);
+        assert.deepEqual(await readSnapshot(), initial);
+        const stamp = await page.evaluate(time =>
+            new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(time), initial.savedAt);
+        assert.equal(await text('dataStatus'), liveStatus + ' · Saved ' + stamp + '. May be outdated.');
         assert.equal(await page.locator('#locationInput').inputValue(), '');
+        assert.equal(await page.locator('#destinationInput').inputValue(), '');
         assert.equal(await page.locator('[name=__RequestVerificationToken], .leaflet-container').count(), 0);
         await toggle();
         await select(from, to);
         await page.check('#vehicleModern');
         await page.check('#passengerDiscounted');
         await checkQuote();
-        await context.setOffline(false);
-        await page.waitForSelector('#retryRoutes', { state: 'hidden' });
-        await page.waitForSelector('#map .leaflet-interactive');
-        assert.doesNotMatch(await text('dataStatus'), /Saved/);
+        const refreshed = await liveSnapshot(() => context.setOffline(false));
+        assert.ok(refreshed.savedAt > initial.savedAt, 'Reconnection must replace the saved snapshot');
+        if (!preview) await page.waitForSelector('#map .leaflet-interactive');
         await checkQuote();
         assert.deepEqual(errors, []);
-        console.log('Passed', pilot ? 'BE-04 pilot' : 'demo', mobile ? 'mobile' : 'desktop');
+        console.log('Passed', source, mobile ? 'mobile emulation' : 'desktop', new URL(url).origin,
+            liveStatus, 'saved', new Date(initial.savedAt).toISOString(),
+            'refreshed', new Date(refreshed.savedAt).toISOString());
     } finally {
         await context.close();
     }
@@ -97,11 +135,19 @@ async function check(browser, url, mobile, pilot) {
 
 async function main() {
     const urls = process.argv.slice(2);
-    assert.ok(urls.length === 1 || urls.length === 2, 'Pass the frontend origin and optionally the BE-04 backend origin');
+    const preview = urls[0] === '--preview';
+    assert.ok(preview ? urls.length === 2 : urls.length === 1 || urls.length === 2,
+        'Pass the frontend origin and optionally the BE-04 backend origin, or --preview <backend preview origin>');
+    if (preview) {
+        const target = new URL(urls[1]);
+        assert.ok(target.protocol === 'https:' || (target.protocol === 'http:' && target.hostname === 'localhost'),
+            'The preview requires HTTPS or localhost');
+    }
     const browser = await chromium.launch({ channel: 'chrome' });
     try {
+        if (preview) return await check(browser, urls[1], { mobile: true, pilot: true, preview });
         for (const [index, url] of urls.entries()) {
-            for (const mobile of [false, true]) await check(browser, url, mobile, index === 1);
+            for (const mobile of [false, true]) await check(browser, url, { mobile, pilot: index === 1 });
         }
     } finally {
         await browser.close();
