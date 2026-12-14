@@ -147,6 +147,8 @@ The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arriv
 
 For BE-08, run the backend with the `https` profile and open [Traditional](https://localhost:7044/FareMatrix/Traditional) and [Modern](https://localhost:7044/FareMatrix/EJeep) while signed out. Compare the 7 km row with a [student quote](https://localhost:7044/FareQuote) for each vehicle. The regular and final amounts, version and effective date must agree. For the initial publication, expect ₱20.00 and ₱16.00 for Traditional, and ₱24.25 and ₱19.25 for Modern. The source comes from the publication. A plain citation displays as text, and an HTTPS URL without embedded credentials enables the source link.
 
+For BE-16, [check the deployed calculator on a mobile browser](docs/BE-16.md). The `--preview` check takes a single database-backed origin and verifies offline reload and automatic refresh without needing a local demo server.
+
 | Kanban work | Next check |
 |---|---|
 | BE-04, BE-05, BE-06 | Verify imported trips, direction, confidence and vehicle pricing through the map. |
