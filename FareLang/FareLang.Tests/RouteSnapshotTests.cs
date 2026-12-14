@@ -38,6 +38,55 @@ public sealed class RouteSnapshotTests
         Assert.Equal(19.25m, journey.DiscountedFare);
     }
 
+    [Fact]
+    public void ReverseJourneyIsPricedOnlyFromTheExplicitReturnTrip()
+    {
+        var outbound = new[] { Stop("A", 1, 0), Stop("B", 2, 7) };
+        var before = RouteSnapshot.Build("database", Matrix, outbound);
+        Assert.DoesNotContain(before.Journeys, j => j.OriginId == "B");
+
+        var after = RouteSnapshot.Build("database", Matrix, [
+            .. outbound,
+            Stop("B", 1, 2) with { TripId = "return" },
+            Stop("A", 2, 10, "Estimated") with { TripId = "return" }
+        ]);
+
+        Assert.Equal(2, after.Journeys.Count);
+        Assert.Contains(Assert.Single(before.Journeys), after.Journeys);
+        var inbound = Assert.Single(after.Journeys, j => j.OriginId == "B" && j.DestinationId == "A");
+        Assert.Equal("Estimated", inbound.Confidence);
+        Assert.Equal(8m, inbound.DistanceKm);
+        Assert.Equal(26.50m, inbound.RegularFare);
+        Assert.Equal(21.25m, inbound.DiscountedFare);
+    }
+
+    [Fact]
+    public void ReturnUsesItsOwnBoardingStopEvenWhenBothPlatformsShareAName()
+    {
+        var start = Stop("A", 1, 0);
+        var arrival = Stop("B-in", 2, 7) with { Name = "Terminal" };
+        var departure = Stop("B-out", 1, null, "Not verified") with
+        {
+            Name = "Terminal", TripId = "return", Lat = 14.61
+        };
+        var end = start with { TripId = "return", Sequence = 2, CumulativeKm = null };
+
+        var snapshot = RouteSnapshot.Build("database", Matrix, [end, arrival, start, departure]);
+
+        Assert.Equal(3, snapshot.Stops.Count);
+        Assert.Equal(2, snapshot.Journeys.Count);
+        var outbound = Assert.Single(snapshot.Journeys, j => j.OriginId == "A");
+        Assert.Equal("B-in", outbound.DestinationId);
+        Assert.Equal(7m, outbound.DistanceKm);
+        Assert.Equal(24.25m, outbound.RegularFare);
+        var inbound = Assert.Single(snapshot.Journeys, j => j.DestinationId == "A");
+        Assert.Equal("B-out", inbound.OriginId);
+        Assert.Equal("Not verified", inbound.Confidence);
+        Assert.Null(inbound.DistanceKm);
+        Assert.Null(inbound.RegularFare);
+        Assert.Null(inbound.DiscountedFare);
+    }
+
     [Theory]
     [InlineData(6, "Estimated", "Estimated")]
     [InlineData(6, "Not verified", "Not verified")]
