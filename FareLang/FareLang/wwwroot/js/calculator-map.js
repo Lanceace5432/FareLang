@@ -53,6 +53,17 @@ function renderFare() {
         : '';
 
     $('tripChecks').hidden = !journey;
+    const note = $('serviceNote');
+    if (note) {
+        const pending = source === 'database' && journey?.vehicle === 'Modern' && !journey.fareEligible;
+        const outbound = pending && journey.routeId === 'MJ_OSM_9279677' && journey.destinationId === 'S_1ED20FFCC505';
+        const inbound = pending && journey.routeId === 'MJ_OSM_9279638';
+        note.hidden = !outbound && !inbound;
+        note.textContent = outbound ? 'PITX arrival platform. Confirm the operator and posted fare before boarding.'
+            : inbound ? (journey.originId === 'S_20A62E9B0A1B'
+                ? 'PITX departure platform. Stops before R. Layug are unconfirmed. Check with the dispatcher.'
+                : 'Toward Plaza Lawton. Confirm the operator and posted fare before boarding.') : '';
+    }
     let hint = '';
     if (journey) {
         $('distanceStatus').textContent = distance ? confidence + ' · ' + distance + ' km' : confidence;

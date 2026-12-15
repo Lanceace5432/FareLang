@@ -15,6 +15,9 @@ const common = {
 const service = {
     ...common, operator: 'Fixture', serviceSource: 'Dispatch', serviceDatedOn: '2025-03-01',
     vehicleClass: 'Electric', serviceActive: true, operatorAndPlatformsConfirmed: true,
+    authorityRecord: 'Fixture permit', operatorResolution: 'Dispatch matched the permit',
+    platformEvidence: 'Survey of the departure and arrival bays', classEvidence: 'Fleet and posted guide',
+    returnGapEvidence: 'Second visit confirmed express service',
     returnGapConfirmed: true, fareClassConfirmed: true
 };
 const distance = {
@@ -67,4 +70,26 @@ test('both reviews reject stale dates, missing reviewers and duplicate direction
             assert.throws(() => prepare({ ...trip, ...changes }, scope));
         assert.throws(() => prepareReview(rows, { trips: [trip, trip] }, scope));
     }
+});
+
+test('a service review records the specific evidence behind each confirmation', () => {
+    for (const key of ['authorityRecord', 'operatorResolution', 'platformEvidence', 'classEvidence', 'returnGapEvidence']) {
+        assert.throws(() => prepare({ ...service, [key]: ' ' }, 'service'), new RegExp(key));
+    }
+    for (const serviceSource of ['https://pitx.ph/passengers-guide/transport/', 'Map',
+        'https://www.openstreetmap.org/relation/9279638']) {
+        assert.throws(() => prepare({ ...service, serviceSource }, 'service'), /dated service record/);
+    }
+    const timetable = 'https://busmaps.com/fil/philippines/public_transit-line-312-237387592-3926446738';
+    assert.throws(() => prepare({ ...service, serviceSource: timetable }, 'service'), /different pattern/);
+    for (const field of ['readingsSource', 'independentSource']) {
+        assert.throws(() => prepare({ ...distance, [field]: timetable }, 'distance'), /different pattern/);
+    }
+    assert.doesNotThrow(() => prepare({ ...service, operatorResolution: timetable }, 'service'));
+    const out = 'MJ_TR_9279677';
+    const outbound = prepareReview(rows.map(r => ({ ...r, trip_id: out })), {
+        trips: [{ ...service, tripId: out, returnGapConfirmed: false, returnGapEvidence: '' }]
+    }, 'service');
+    assert.equal(outbound.evidence.returnGapEvidence, undefined);
+    assert.match(reviewSql(prepare(service, 'service')), /Second visit confirmed express service/);
 });

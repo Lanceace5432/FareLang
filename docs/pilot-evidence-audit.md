@@ -1,6 +1,6 @@
 # Lawton–PITX evidence review
 
-**15 December 2026 · BE-19 and BE-20 remain open.** The service has a documented history. The sources below do not establish today's operator, vehicle class, exact platform sequence or independently measured kilometers in either direction. Keep the 26 map readings in draft and all 157 journeys unpriced.
+**15 December 2026 · BE-19 and BE-20 remain open.** The service has a documented history. The sources below do not establish today's operator, vehicle class, exact platform sequence or independently measured kilometers in either direction. Keep the 26 map readings in draft. All 157 journeys have separate planning estimates and no approved route fares.
 
 ## What the second check established
 
@@ -14,6 +14,12 @@ The supplied Traditional and Modern PDFs match the two [audited LTFRB guides](fa
 | [BusinessMirror, July 2018](https://businessmirror.com.ph/2018/07/20/mahindra-turns-over-100-modern-jeepneys-to-transport-group/) and [Inquirer, July 2018](https://motioncars.inquirer.net/55418/ecodyip-invests-p2b-mahindra-puvs/) | EcoDyip acquired air-conditioned diesel vehicles. | The fleet history supports an air-conditioned candidate. The brand alone cannot establish electric propulsion or a current dispatch. |
 | TRIPKO reports for [Lawton → PITX](https://www.tripko.com.ph/post/new-hm-transport-p2p-route-alabang-town-center-to-bgc) and [PITX → Lawton](https://www.tripko.com.ph/post/a-smart-ride-experience-with-dotr-1), updated July 2021 | The payment provider references both directions. | Neither report identifies the full stop sequence, cumulative readings or current fare class. |
 | Cualbondi [outbound](https://cualbondi.com/ph/r/w9279677/modern-jeepney-312-lawton-pitx/) and [return](https://cualbondi.com/ph/r/w9279638/modern-jeepney-312-pitx-lawton/) | The 12.0 and 11.4 km listings point to the same OSM relations as the two draft trips. | These are duplicate map sources. The review tool rejects the known mirror links as measurement evidence. A reviewer must still check the provenance of other sources. |
+
+### Route 312 needs separate treatment
+
+The [BusMaps listing for EcoDyip route 312](https://busmaps.com/fil/philippines/public_transit-line-312-237387592-3926446738) shows 34 stops from the National Museum to PITX via Macapagal and Seaside. The pilot starts at Plaza Lawton and has 14 outbound visits. The [Metro Manila GTFS catalog](https://busmaps.com/fil/philippines/LTFRB-Philippines/metro-manila) lists a 4 December 2026 dataset update. That date concerns a timetable. It cannot establish an actual dispatch, vehicle class or platform mileage.
+
+Keep this listing in the operator reconciliation notes. It cannot supply the primary service record, either mileage source, or missing stops on the return. The discrepancy alone does not establish whether the pilot was rerouted or discontinued.
 
 ### Request for current records
 
