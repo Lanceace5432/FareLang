@@ -1,6 +1,7 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v11';
+// Refresh clients that saved the pre-coverage shell during the split Vercel/Render rollout.
+const cacheName = 'farelang-calculator-v12';
 const shell = '/Calculator/Offline';
 const assets = [
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
