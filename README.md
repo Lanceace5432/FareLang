@@ -2,11 +2,25 @@
 
 FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Traditional or Modern jeepney, and a passenger type. The calculator shows the source of the distance and whether the fare may be out of date.
 
-[Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
+[Live calculator](https://farelang.vercel.app/Calculator) · [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
 
-Open **Trip details → Explore 65 mapped trips** in the database-backed calculator. Choose a direction and two stops to see both Modern estimates. Select **Use in calculator** to see the fare and mapped path for that trip. [46 directions support 21,424 stop pairs](docs/coverage-plan.md). The other 19 show stop lists only. Service class and measured distances still require independent review.
+## Project status
 
-The [Lawton–PITX pilot](docs/BE-04.md) uses [mapped route distances](docs/pilot-geometry.md) for all 157 Modern journeys. Select **Modern**, **Plaza Lawton** and **PITX (arrival)** in the database-backed calculator. The mapped journey covers 11.997 km and gives a v1 estimate of ₱36.25 regular or ₱29.00 discounted. In the other direction choose **PITX (departure)**. Trip Details shows whether the distance and fare class have been independently confirmed. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
+**16 December 2026 · 20 of 20 active Kanban tasks complete (100%).** The release includes the fare calculator, published fare guides, administrator tools, offline access and a direct link to LTFRB complaints.
+
+**Mapped fares are estimates.** Two tasks are archived until the required datasets are available. BE-19 covers current operators, platforms and vehicle eligibility. BE-20 covers independently measured distances. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km. The imported routes still lack independent distance and service confirmation.
+
+## Explore mapped trips
+
+Open **Trip details → Explore 65 mapped trips** in the live calculator. Choose a direction and two stops. Where estimates are available, select **Use in calculator** to see the fare and mapped path for that trip.
+
+| [Modern trip coverage](docs/coverage-plan.md) | Directions | Selectable stop pairs |
+|---|---:|---:|
+| Regular and discounted estimates | 46 | 21,424 |
+| Stop lists only | 19 | 5,459 |
+| **Total** | **65** | **26,883** |
+
+Try **Modern → Plaza Lawton → PITX (arrival)**. The [mapped distance](docs/pilot-geometry.md) is 11.997 km. Version 1 estimates ₱36.25 regular or ₱29.00 discounted. For the return trip, start at **PITX (departure)**. Trip Details shows distance confidence and fare eligibility separately.
 
 Reviewers can [preview real stop selections privately](docs/pilot-review.md#preview-real-stop-selections-privately) with the draft map distances and active matrix. The [approval workflow](docs/pilot-review.md#prepare-a-first-approval) checks service and measured distance independently for each direction. The public API only prices an eligible journey with a reviewed distance in range.
 
@@ -28,13 +42,13 @@ Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance
 |---|---|---|
 | **Verified** | Every cumulative reading from boarding through alighting was checked against a trusted along-route source. | The measured distance. The fare also depends on vehicle approval and the guide's coverage. |
 | **Estimated** | At least one reading is a documented estimate, with usable readings throughout the interval. | An approximate distance and a warning that the price may vary. |
-| **Not verified** | The evidence is missing, unknown, inconsistent or outside the supported range. | The route distance stays unavailable. A separate estimate uses straight-line distance. |
+| **Not verified** | Evidence for a measured route distance is missing or inconsistent. | The calculator can show a separate mapped or straight-line estimate. The trip explorer shows stops only when it lacks usable geometry. |
 
 An eligible, directed journey with a price takes priority. Otherwise the calculator estimates the fare for the selected vehicle and passenger using the reviewed distance, then a **Mapped route** when available, then the straight-line distance between stops. The latter can understate the road distance and fare. A price estimate does not confirm service in that direction. Check the match, eligibility, matrix date and any saved-data warning separately.
 
 **Matrix fare** requires a verified route distance, confirmed vehicle eligibility and a fare covered directly by the guide. The first 4 km include positive rides below 1 km. Beyond 4 km, whole kilometers match guide rows. Proportional charges for fractional kilometers remain estimates even when the route distance is verified. The API exposes this distinction through `isMatrixFare`. An offline matrix fare is labeled **Saved fare**.
 
-The server prices eligible trips and mapped estimates at the full available precision. For other estimates the browser looks up the nearest 0.1 km in the published rate table. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) still accepts 1–50 km.
+The server calculates estimates for the 157 Lawton–PITX stop pairs. For the other 44 mapped directions with estimates, the browser uses the distance in meters and the published Modern rates in `modernMapRates`. Straight-line estimates use the nearest 0.1 km in the published rate table. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) accepts 1–50 km.
 
 **Report a problem** opens the [LTFRB complaint form](https://ltfrb.gov.ph/complaints/) directly. Internet is required. FareLang sends no trip details, accepts no complaint submissions and issues no references. Old `GET /Report/Create` links redirect to the same fixed address. The historical EF migrations remain so an existing installation keeps its migration history and records. The application no longer reads or writes passenger reports.
 
@@ -65,7 +79,7 @@ Paths are relative to `FareLang/FareLang/`. The public frontend runs against its
 
 Open the calculator once while online and let the stops load. The browser validates and saves a public snapshot locally. It reuses the last good copy during a timeout, invalid response or service outage. A saved result shows a timestamp and may be outdated. Reconnect or use **Refresh routes** to check again. Demo and backend snapshots have different storage keys.
 
-On HTTPS or localhost, a service worker saves an anonymous calculator page and its local scripts, styles and logo. Opening `/` or `/Calculator` offline can then restore stop selection and fare lookup. Maps, external links, administrator access and new data require a connection. If the device has no saved copy, or storage is disabled or cleared, connect again to load routes. The cache excludes selections, device coordinates, administrator pages, session cookies and form tokens. Bump the cache version in `wwwroot/sw.js` when changing the offline page or its assets.
+On HTTPS or localhost, a service worker saves the anonymous calculator page, local assets and all six [trip batches](docs/coverage-plan.md#map-batches). Open `/` or `/Calculator` offline to select stops, view saved route paths and look up estimates. External map tiles, links, administrator access and fresh data require a connection. If the device has no saved copy, or storage is disabled or cleared, connect again to load routes. The cache excludes selections, device coordinates, administrator pages, session cookies and form tokens. Bump the cache version in `wwwroot/sw.js` when changing the offline page or its assets.
 
 ## Set up the backend
 
@@ -86,9 +100,17 @@ dotnet run --project FareLang/FareLang --launch-profile https
 
 Open [the backend](https://localhost:7044). Use a migration role for setup and a runtime role with the permissions needed for published rates, route reads and authorized drafts. Keep `farelang` outside the Supabase Data API's exposed schemas. Existing SQLite data is never imported automatically.
 
-### BE-04 and BE-05 dataset handoff
+### Modern jeepney data in Supabase
 
-1. Follow the [import and verification notes](docs/BE-04.md). The owner's development import has 65 patterns and 26,971 forward pairs. The offline snapshot supports 2,000 readings and 5,000 pairs before deduplication.
+On 16 December 2026, a read-only comparison matched every row in the [Modern export](docs/BE-04.md#what-was-checked) against Supabase. The import contains **65 route patterns, 65 trips, 1,152 stops and 1,642 ordered stop visits**. The source labels 63 directions as Modern jeepney candidates and two as historical electric services from 2015.
+
+The backend's reviewed view covers both Lawton–PITX directions, with 25 distinct stops, 26 visits and 157 directed stop pairs. All 26 staged distances are map estimates. The review tables contain zero independently verified readings and zero service approvals. The explorer uses six public files to cover all 65 directions.
+
+### Set up a new route database
+
+The shared Supabase database already has the import and both views. Use these steps for a new database.
+
+1. Follow the [import instructions](docs/BE-04.md#repeat-the-check). The import yields 26,971 forward pairs before boarding, alighting and same-location exclusions. Each offline batch supports up to 2,000 readings and 5,000 pairs before deduplication.
 2. [docs/route-stops.sql](docs/route-stops.sql) creates a read-only `farelang.route_stops` view over two complete trips. The pilot has 26 readings and 157 pairs. The app never installs the view or changes transit data.
 3. For this revision, apply [the review migration](docs/pilot-distance-review.sql) once after BE-04. The backend reads `farelang.reviewed_route_stops`. The old view stays unpriced for existing deployments. Follow the [pilot review guide](docs/pilot-review.md) to stage estimates and check access.
 4. Check the pilot against the source before expanding coverage. Keep original evidence private. Use cumulative **kilometers** along the trip and an explicit confidence label. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
@@ -104,7 +126,7 @@ The application chooses the latest published matrix effective on the Philippine 
 | [Traditional PUJ](https://drive.google.com/file/d/15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF/view) | ₱14.00 | ₱2.00 |
 | [Aircon Modern and Electric PUJ](https://drive.google.com/file/d/1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO/view) | ₱17.00 | ₱2.40 |
 
-Only air-conditioned Modern and electric PUJs belong to the current Modern fare category. Confirm eligibility before importing a new service. The project charges exact fractions beyond 4 km up to 50 km. Students, senior citizens and PWDs receive 20% off the unrounded subtotal. Round each payable amount once to the nearest ₱0.25, with ties away from zero. A 7 km Modern example gives ₱24.25 regular and ₱19.25 discounted.
+Only air-conditioned Modern and electric PUJs belong to the current Modern fare category. Confirm eligibility before approving a service for matrix fares. The project charges exact fractions beyond 4 km up to 50 km. Students, senior citizens and PWDs receive 20% off the unrounded subtotal. Round each payable amount once to the nearest ₱0.25, with ties away from zero. A 7 km Modern example gives ₱24.25 regular and ₱19.25 discounted.
 
 To provision the project owner who reviews administrator requests, run `./scripts/Set-FareLangOwner.ps1` in PowerShell 7 or use these manual steps.
 
@@ -160,9 +182,20 @@ node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 
 Use Node.js 22.18+ for the JavaScript checks. The .NET suite uses isolated fixtures and in-memory SQLite. It checks the PostgreSQL model without connecting to a shared database. Run the real dataset and hosting checks separately.
 
-For BE-04, [record and check distance evidence](docs/BE-04.md#check-distance-evidence) for each direction in a private worksheet. The pilot stays unpriced pending review.
+### Live checks on 16 December 2026
 
-For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the owner's CSV export. The check compares every directed journey and requires missing fare evidence to stay unpriced.
+| Check | Result |
+|---|---|
+| [Published guides and pilot](scripts/check-pilot-matrix.mjs) | Vercel and Render each matched 200 guide amounts, 157 mapped intervals and 314 estimated fares. |
+| [Mapped fares](scripts/check-mapped-fares.cjs) | Desktop Chrome checked 42,848 amounts, 46 transfers to the calculator and all 5,459 stop pairs without estimates. |
+| [Offline recovery](scripts/check-coverage.cjs) | Desktop Chrome and Pixel 7 emulation passed offline reload, switching across all six batches and reconnection. |
+| [Reporting](docs/BE-12.md) | All four desktop and mobile link checks sent the fixed LTFRB URL without trip data or a referrer. LTFRB returned HTTP 403 to the automated browser. |
+
+### Repeat the checks
+
+For BE-04, compare the [import and pilot](docs/BE-04.md#what-was-checked) with the source export. When independent readings become available, [check distance evidence](docs/BE-04.md#check-distance-evidence) for each direction in a private worksheet.
+
+For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the owner's CSV export. Compare all 157 directed journeys and confirm that the API keeps the approved fare fields empty while providing separate mapped estimates.
 
 The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
 
@@ -170,13 +203,7 @@ For BE-08, run the backend with the `https` profile and open [Traditional](https
 
 For BE-16, [check the deployed calculator on a mobile browser](docs/BE-16.md). The `--preview` check takes a single database-backed origin and verifies offline reload and automatic refresh without needing a local demo server.
 
-| Kanban work | Next check |
-|---|---|
-| BE-04, BE-05, BE-06 | Verify imported trips, direction, confidence and vehicle pricing through the map. |
-| BE-08 | Repeat the matrix and quote comparison after each publication. |
-| BE-09, BE-10 | Review drafts, then finish confirmed publication and restore. |
-| BE-11, BE-12 | Verify the direct LTFRB handoff on mobile and desktop. |
-| BE-13, BE-14, BE-15, BE-16 | Check the frontend profile, Vercel preview, stable integration and offline recovery. |
+For BE-22, follow the [coverage checks](docs/coverage-plan.md#rebuild-and-test) to test all six batches, compare estimated fares and confirm that directions without reliable geometry show only stops.
 
 ## Project team
 
