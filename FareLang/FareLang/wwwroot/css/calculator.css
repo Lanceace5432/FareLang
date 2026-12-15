@@ -1,4 +1,4 @@
-﻿:root {
+:root {
     --field: #fdf9f7;
     --field-border: #cdc7c7;
     --card-shadow: 0 6px 18px #69402820;
@@ -19,14 +19,6 @@ body {
 .site-header {
     margin-top: 0;
     margin-bottom: var(--page-inset);
-}
-
-@media (min-width: 761px) {
-    .how-link { display: none; }
-}
-
-@media (max-width: 760px) {
-    .header-section-link:not(.how-link) { display: none; }
 }
 
 /* ---------- Layout ---------- */
@@ -90,18 +82,17 @@ body {
 }
 
 .toggle {
-    --toggle-inset: 6px;
-    --toggle-center-inset: var(--toggle-inset);
+    --toggle-inset: 4px;
+    --toggle-center-inset: 2px;
     -webkit-tap-highlight-color: transparent;
     position: relative;
     isolation: isolate;
-    min-height: 52px;
+    min-height: 48px;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    background: var(--color-accent-blue);
-    border: 1px solid var(--field-border);
-    border-radius: 15px;
-    box-shadow: 0 4px 4px rgba(0,0,0,.1);
+    background: #0002364d;
+    border: 1px solid #ffffff47;
+    border-radius: 14px;
 }
 
 .toggle-highlight {
@@ -116,7 +107,7 @@ body {
     transition: inset-inline-start 220ms ease-in-out;
 }
 
-#passengerDiscounted:checked ~ .toggle-highlight {
+.toggle-input ~ .toggle-input:checked ~ .toggle-highlight {
     inset-inline-start: calc(50% + var(--toggle-center-inset));
 }
 
@@ -126,7 +117,7 @@ body {
     grid-column: 1;
 }
 
-#passengerDiscounted,
+.toggle-input ~ .toggle-input,
 .toggle-btn ~ .toggle-btn {
     grid-column: 2;
 }
@@ -181,21 +172,23 @@ body {
     }
 }
 
-.hint, .fare-card small {
-    display: block;
-    font-size: var(--text-small);
-    line-height: 1.45;
+.passenger-picker {
+    grid-column: 1 / -1;
+    margin-top: 12px;
 }
 
-.hint {
-    color: var(--color-grey-text);
-    margin-top: 8px;
-    text-wrap: pretty;
+.passenger-picker:has(#passengerDiscounted:checked) #passengerTypeHint {
+    display: block;
+    margin-top: 6px;
+}
+
+#passengerTypeHint {
+    display: none;
 }
 
 .fare-card {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
     padding: 16px 18px;
     background: var(--color-accent-blue);
@@ -211,6 +204,7 @@ body {
 }
 
 .badge {
+    display: none;
     grid-area: 1 / 2;
     padding: 4px 10px;
     background: #ffffff2e;
@@ -238,12 +232,70 @@ body {
     margin: 12px 0;
 }
 
-.fare-card small { color: #e5ecff; }
+.fare-card small {
+    color: #e5ecff;
+    font-size: var(--text-small);
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.trip-status {
+    grid-column: 1 / -1;
+    font-size: var(--text-small);
+    line-height: 1.45;
+}
+
+#tripChecks:not([hidden]) {
+    display: grid;
+    grid-template-columns: fit-content(48%) minmax(0, 1fr);
+    gap: 2px 8px;
+    margin: 6px 0 0;
+    color: #e5ecff;
+    overflow-wrap: anywhere;
+}
+
+#tripChecks dd {
+    margin: 0;
+    text-align: right;
+    text-wrap: balance;
+    font-weight: 700;
+    color: #fff;
+}
+
+#tripHint {
+    color: #fff;
+    font-weight: 600;
+}
+
+#mapCredit:not([hidden]) { display: block; }
+#mapCredit a { color: inherit; }
+
+#dataStatus[data-warning] {
+    color: #ffe8ae;
+}
+
+#retryRoutes {
+    grid-column: 1 / -1;
+    justify-self: start;
+    padding: 6px 0;
+    background: transparent;
+    color: #fff;
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    font: 700 var(--text-small) var(--font-main);
+    cursor: pointer;
+}
+
+#retryRoutes:focus-visible {
+    outline-color: #fff;
+}
 
 .complaint {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-items: center;
     gap: 2px 6px;
     text-align: center;
     margin: 16px 0 0;
@@ -272,6 +324,15 @@ body {
 #map {
     position: absolute;
     inset: 0;
+}
+
+#map p {
+    position: absolute;
+    inset: 50% 10% auto;
+    transform: translateY(-50%);
+    margin: 0;
+    text-align: center;
+    font-size: var(--text-label);
 }
 
 .map-card {
@@ -320,11 +381,46 @@ body {
     min-height: 64px;
     padding: 8px 16px;
     z-index: 1000;
+    overflow-wrap: anywhere;
 }
 
     .map-banner strong {
         font-size: 1.125rem;
+        white-space: normal;
+        cursor: auto;
+        user-select: text;
     }
+
+#platformPicker {
+    width: min(320px, 90vw);
+    border: 0;
+    border-radius: 16px;
+    color: var(--color-navy);
+    font: 700 var(--text-label) var(--font-main);
+    overflow-wrap: anywhere;
+}
+
+#platformPicker::backdrop {
+    background: #00023666;
+}
+
+#platformPicker button {
+    width: 100%;
+    margin-top: 8px;
+    min-height: 44px;
+    background: var(--field);
+    border: 1px solid var(--field-border);
+    border-radius: 8px;
+    color: var(--color-accent-blue);
+    font: inherit;
+    cursor: pointer;
+}
+
+#platformPicker > button {
+    background: none;
+    border: none;
+    color: var(--color-grey-text);
+}
 
 .map-bottom {
     position: absolute;
@@ -407,26 +503,39 @@ body {
         background: #fff;
     }
 
+.locate-btn:disabled {
+    display: none;
+}
+
 @media (width > 900px) {
     .left-col {
         display: grid;
     }
 
-    .panel .field-label,
+    .panel > .field-label,
     .panel .fare-card {
         margin-top: auto;
     }
 
-    .panel .hint {
-        margin-bottom: 16px;
+    .panel .fare-card {
+        margin-bottom: auto;
+        padding-block: clamp(16px, 2.4svh, 24px);
+    }
+
+    .complaint {
+        flex-direction: column;
+        line-height: 1.35;
     }
 
     .map-wrap {
-        min-height: clamp(400px, 100svh - 76px - 3 * var(--page-inset), 724px);
+        position: sticky;
+        top: var(--page-inset);
+        align-self: start;
+        height: clamp(400px, 100svh - 76px - 3 * var(--page-inset), 920px);
     }
 }
 
-@media (width > 900px) and (height <= 760px) {
+@media (width > 900px) and (height <= 840px) {
     .panel {
         padding: 12px 18px;
     }
@@ -440,8 +549,8 @@ body {
         margin-bottom: 8px;
     }
 
-    .panel .hint {
-        margin-bottom: 6px;
+    .passenger-picker {
+        margin-top: 10px;
     }
 
     .panel .fare-card {
@@ -461,12 +570,12 @@ body {
     }
 
     html,
-    .left-col.open .panel {
+    .left-col .panel {
         scrollbar-width: none;
     }
 
     html::-webkit-scrollbar,
-    .left-col.open .panel::-webkit-scrollbar {
+    .left-col .panel::-webkit-scrollbar {
         display: none;
     }
 
@@ -504,7 +613,7 @@ body {
         flex: 1;
         min-height: 0;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) fit-content(64%);
+        grid-template-rows: minmax(0, 1fr) fit-content(68%);
         row-gap: 10px;
         align-items: stretch;
     }
@@ -514,6 +623,7 @@ body {
         height: auto;
         min-height: 0;
         border-radius: 16px;
+        container-type: size;
     }
 
     .left-col {
@@ -574,9 +684,26 @@ body {
         padding: 5px 10px;
     }
 
+    @container (height < 260px) {
+        .map-bottom,
+        .leaflet-control-zoom {
+            display: none;
+        }
+
+        .locate-btn {
+            bottom: 18px;
+        }
+
+        #map p {
+            top: 62%;
+        }
+    }
+
     .panel {
         height: auto;
-        overflow: hidden;
+        /* Keep estimate details and saved-data warnings reachable on short screens. */
+        overflow-y: auto;
+        overscroll-behavior: contain;
         padding: 4px 14px 12px;
         border-radius: 16px;
     }
@@ -603,22 +730,19 @@ body {
         transform: rotate(180deg);
     }
 
-    .field-label,
-    .field,
-    .toggle,
-    .hint {
+    .left-col:not(.open) :is(.field-label, .field, .passenger-picker) {
         display: none;
     }
 
-    .left-col.open {
-        max-height: min(58dvh, 100dvh - 344px);
+    .left-col:not(.open) .badge {
+        display: block;
     }
 
-    .left-col.open .panel {
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        scroll-behavior: smooth;
+    .left-col.open {
+        max-height: max(190px, min(60dvh, 100dvh - 296px));
     }
+
+    .left-col.open .panel { scroll-behavior: smooth; }
 
     .left-col.open .tab {
         position: sticky;
@@ -639,26 +763,18 @@ body {
         margin-bottom: 12px;
     }
 
-    .left-col.open .toggle {
-        min-height: 48px;
-        display: grid;
-        flex-shrink: 0;
-    }
-
-    .left-col.open .hint {
-        display: block;
-        text-align: center;
-        text-wrap: balance;
+    .passenger-picker {
+        margin-top: 10px;
     }
 
     .fare-card {
-        order: -1;
+        flex-shrink: 0;
         padding: 10px 14px;
         border-radius: 12px;
     }
 
     .left-col.open .fare-card {
-        margin-bottom: 14px;
+        padding-block: 14px;
     }
 
     .fare-amount {
@@ -670,6 +786,11 @@ body {
     .badge { padding: 3px 9px; }
 
     .complaint {
+        display: none;
+    }
+
+    .left-col.open .complaint {
+        display: flex;
         margin-top: 10px;
         font-size: var(--text-small);
     }
@@ -679,10 +800,22 @@ body {
             left: 8px;
             right: auto;
         }
+    }
 
-        .left-col.open {
-            max-height: max(190px, 50dvh);
+    @media (max-height: 740px) {
+        .left-col.open { max-height: max(190px, min(60dvh, 100dvh - 280px)); }
+        .left-col.open .panel { padding-block: 0 8px; }
+        .left-col.open .tab { margin-bottom: 0; }
+        .left-col.open .field-label { margin-bottom: 3px; }
+        .left-col.open .field { margin-bottom: 8px; }
+        .left-col.open .complaint { margin-top: 6px; }
+
+        .left-col.open .fare-card {
+            padding-block: 8px;
         }
+        .left-col.open .fare-amount { font-size: 1.5rem; }
+        .left-col.open .fare-card hr { margin-block: 4px; }
+        .passenger-picker { margin-top: 6px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -698,3 +831,20 @@ body {
         }
     }
 }
+.fare-card .manual-quote:not([hidden]) {
+    display: inline-block;
+    margin-top: 5px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+#mappedStops { font-size: .84rem; margin: .5rem 0; }
+#mappedStops summary { cursor: pointer; font-weight: 700; color: white; text-decoration: underline; }
+#mappedStops ol { padding-left: 1.5rem; margin: .4rem 0; max-height: 9rem; overflow: auto; }
+#mappedStops li { padding: .15rem 0; }
+
+#map .route-sketch { display: block; width: 100%; height: 100%; background-color: #eef3fa; }
+#map .route-sketch-label { position: absolute; bottom: 23%; left: 5%; font-size: .8rem; font-weight: 700; color: #123d88; }

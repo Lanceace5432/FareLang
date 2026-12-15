@@ -23,6 +23,42 @@ namespace FareLang.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FareLang.Data.AdminAccount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ApprovedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("NormalizedEmail")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedEmail")
+                        .IsUnique();
+
+                    b.ToTable("AdminAccounts", "farelang");
+                });
+
             modelBuilder.Entity("FareLang.Data.FareMatrixVersionEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -74,6 +110,23 @@ namespace FareLang.Migrations
                     b.ToTable("FareMatrixVersions", "farelang");
                 });
 
+            modelBuilder.Entity("FareLang.Data.FarePublication", b =>
+                {
+                    b.Property<int>("VersionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("PublishedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PublishedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("VersionId");
+
+                    b.ToTable("FarePublications", "farelang");
+                });
+
             modelBuilder.Entity("FareLang.Data.FareRuleEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -102,35 +155,13 @@ namespace FareLang.Migrations
                     b.ToTable("FareRules", "farelang");
                 });
 
-            modelBuilder.Entity("FareLang.Data.ReportTicketEntity", b =>
+            modelBuilder.Entity("FareLang.Data.FarePublication", b =>
                 {
-                    b.Property<Guid>("Reference")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<bool>("ConsentGiven")
-                        .HasColumnType("boolean");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Details")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("TripDetails")
-                        .HasColumnType("text");
-
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Reference");
-
-                    b.ToTable("ReportTickets", "farelang");
+                    b.HasOne("FareLang.Data.FareMatrixVersionEntity", null)
+                        .WithOne()
+                        .HasForeignKey("FareLang.Data.FarePublication", "VersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("FareLang.Data.FareRuleEntity", b =>

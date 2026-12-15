@@ -53,6 +53,44 @@ namespace FareLang.Services
             await _db.SaveChangesAsync();
         }
 
+        public async Task PublishAsync(FareMatrixVersionEntity draft, string publisher, DateTime now)
+        {
+            EnsureDraft(draft);
+            ArgumentException.ThrowIfNullOrWhiteSpace(publisher);
+            if (draft.Id == 0 || !draft.Revision.HasValue)
+                throw new InvalidOperationException("Save the draft before publishing.");
+
+            // Promote the saved rules in place. EF checks both status and revision and
+            // commits the promotion and the publication record in a single transaction.
+            draft.Status = FareMatrixStatus.Published;
+            draft.Revision = null;
+            draft.UpdatedAtUtc = now;
+            _db.FarePublications.Add(new FarePublication
+            {
+                VersionId = draft.Id, PublishedBy = publisher, PublishedAtUtc = now
+            });
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
+                { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_FarePublications" })
+            {
+                throw new DbUpdateConcurrencyException("This version has already been published.", ex);
+            }
+        }
+
+        public async Task<IReadOnlyList<PublishedMatrix>> HistoryAsync()
+        {
+            var history = await _db.FareMatrixVersions.AsNoTracking().Include(v => v.Rules)
+                .Where(v => v.Status == FareMatrixStatus.Published)
+                .OrderByDescending(v => v.EffectiveDate).ThenByDescending(v => v.VersionNumber)
+                .Select(v => new { Version = v, Audit = _db.FarePublications.SingleOrDefault(p => p.VersionId == v.Id) })
+                .ToListAsync();
+            return history.Select(row => new PublishedMatrix(ToVersion(row.Version)!,
+                row.Audit?.PublishedBy, row.Audit?.PublishedAtUtc)).ToList();
+        }
+
         private void EnsureDraft(FareMatrixVersionEntity version)
         {
             var entry = _db.Entry(version);

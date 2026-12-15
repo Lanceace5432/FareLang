@@ -110,6 +110,17 @@ namespace FareLang.Services
             return ComputeFare(rule, distanceKm, discountRate);
         }
 
+        // The minimum covers the first four kilometers, including short rides.
+        // Only the pricing input uses the first row. Keep the actual trip distance.
+        public static decimal CalculateRouteFare(
+            FareRule rule, decimal distanceKm, decimal discountRate = 0m)
+        {
+            if (distanceKm <= 0m)
+                throw new ArgumentOutOfRangeException(nameof(distanceKm));
+
+            return CalculateFare(rule, Math.Max(1m, distanceKm), discountRate);
+        }
+
         private static void ValidateDistance(decimal distanceKm)
         {
             if (distanceKm < 1m || distanceKm > 50m)

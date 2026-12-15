@@ -301,7 +301,7 @@ a {
     }
 
     .hero-title, .hero-subtitle, .hero-buttons,
-    .art-card, .art-jeepney, .art-coins, .steps-section, .step {
+    .steps-section, .step {
         opacity: 1 !important;
     }
 }
@@ -329,17 +329,15 @@ a {
 
 /* Phone layout */
 @media (max-width: 760px) {
-    html:has(.landing-home) { scroll-padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
     .landing-home .mobile-tabs {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        column-gap: 0;
         box-shadow:
             0 -2px 16px 2px #69402830,
             0 4px 8px #69402833;
     }
+    .landing-home .mobile-tabs a { padding: 0; }
 
-    .landing-home .mobile-tabs a span { display: none; }
-
+    html:has(.landing-home) { scroll-padding-bottom: calc(var(--tab-space) + 20px); }
     .landing-home .site-footer { padding-bottom: calc(var(--tab-space) + 24px); }
 
     .landing-home .hero-section {
@@ -351,8 +349,8 @@ a {
         display: flex;
         flex-direction: column;
         justify-content: center;
-        gap: clamp(20px, 4.5svh, 48px);
-        padding-block: 12px 44px;
+        gap: clamp(20px, 4svh, 40px);
+        padding-block: 20px 36px;
     }
 
     .landing-home .hero-text {
@@ -371,7 +369,7 @@ a {
 
     .landing-home .hero-subtitle {
         max-width: 34ch;
-        margin: 14px auto 0;
+        margin: 16px auto 0;
         font-size: var(--text-body);
         line-height: 1.5;
         text-wrap: balance;

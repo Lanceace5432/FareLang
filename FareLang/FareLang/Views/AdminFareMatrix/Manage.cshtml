@@ -1,0 +1,61 @@
+@model FareMatrixDraftModel
+@{
+    Layout = "_EditorLayout";
+    ViewData["Title"] = "Manage fares";
+}
+<main class="matrix-editor fare-workspace">
+    <h1>Manage fares</h1>
+    <div class="matrix-editor-actions">
+        <a asp-controller="FareMatrix" asp-action="Index" class="matrix-editor-cancel">View fare matrix</a>
+        <a asp-action="History" class="matrix-editor-cancel">Publication history</a>
+        @if (Model.Revision.HasValue)
+        {
+            <a asp-action="Review" class="matrix-editor-primary">Review saved draft</a>
+        }
+    </div>
+    <form method="post" asp-action="Save" class="matrix-editor-form">
+        <input type="hidden" asp-for="Revision" />
+        <section class="matrix-editor-card matrix-editor-section">
+            <h2>@(Model.Revision.HasValue ? "Edit shared draft" : "Create a draft")</h2>
+            <p>Save your draft, then review and publish it to update the fare matrix and map.</p>
+            @if (Model.LatestPublishedDate is { } last)
+            {
+                <p>Choose a date after @last.ToString("d MMM yyyy"). Today’s rates apply as soon as you publish. Future rates start at midnight in Manila.</p>
+            }
+            <div asp-validation-summary="All" role="alert"></div>
+            <div class="matrix-editor-fields">
+                <div><label asp-for="EffectiveDate"></label><input asp-for="EffectiveDate" type="date" required /></div>
+                <div><label asp-for="Source"></label><input asp-for="Source" maxlength="500" required /></div>
+                <div><label asp-for="ChangeNote"></label><input asp-for="ChangeNote" maxlength="1000" required /></div>
+            </div>
+        </section>
+        <section class="matrix-editor-card matrix-editor-section">
+            <h2>Rates in pesos</h2>
+            <p>The base fare covers the first 4 km. Modern rates apply to air-conditioned modern and electric jeepneys.</p>
+            <div class="matrix-editor-fields rate-grid">
+                <div><label asp-for="TraditionalBaseFare"></label><input asp-for="TraditionalBaseFare" type="number" step="0.01" min="0.01" required /></div>
+                <div><label asp-for="TraditionalRatePerKm"></label><input asp-for="TraditionalRatePerKm" type="number" step="0.01" min="0.01" required /></div>
+                <div><label asp-for="ModernBaseFare"></label><input asp-for="ModernBaseFare" type="number" step="0.01" min="0.01" required /></div>
+                <div><label asp-for="ModernRatePerKm"></label><input asp-for="ModernRatePerKm" type="number" step="0.01" min="0.01" required /></div>
+            </div>
+            <div class="matrix-editor-actions">
+                <button asp-action="Preview" class="matrix-editor-cancel">Compare rates</button>
+                <button class="matrix-editor-primary">Save draft</button>
+            </div>
+        </section>
+        @if (Model.Preview.Count > 0)
+        {
+            <partial name="_Comparison" model="Model" />
+        }
+    </form>
+    @if (Model.Revision.HasValue)
+    {
+        <details class="matrix-editor-card">
+            <summary>Discard saved draft</summary>
+            <form method="post" asp-action="Discard" class="matrix-editor-actions">
+                <input type="hidden" name="revision" value="@Model.Revision" />
+                <button class="matrix-editor-cancel">Permanently discard this draft</button>
+            </form>
+        </details>
+    }
+</main>

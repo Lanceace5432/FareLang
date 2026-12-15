@@ -18,13 +18,19 @@ namespace FareLang
                 return;
             }
 
-            var builder = WebApplication.CreateBuilder(args);
-            var app = CreateApp(builder);
+            var migrate = args is ["--migrate"];
+            var builder = WebApplication.CreateBuilder(migrate ? [] : args);
+            await using var app = CreateApp(builder);
 
-            using (var scope = app.Services.CreateScope())
+            // Only the backend setup command may apply migrations or seed rates.
+            if (migrate)
             {
+                if (app.Environment.IsEnvironment("Frontend"))
+                    throw new InvalidOperationException("Use a backend profile for migrations.");
+                await using var scope = app.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
                 await db.Database.MigrateAsync();
+                return;
             }
 
             await app.RunAsync();
@@ -34,9 +40,7 @@ namespace FareLang
         {
             builder.Services.AddControllersWithViews(options =>
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
-            builder.Services.AddScoped<TicketRepository>();
-            builder.Services.AddScoped<ReportTicketService>();
-            builder.Services.AddSingleton<AdminCredentials>();
+            builder.Services.AddScoped<AdminCredentials>();
             builder.Services.AddMemoryCache();
             builder.Services.AddSingleton<ITicketStore, AdminTicketStore>();
             builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
@@ -50,6 +54,12 @@ namespace FareLang
                         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
                     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                     options.SlidingExpiration = false;
+                    // Keep the browser on the public HTTPS origin behind Vercel and Render.
+                    options.Events.OnRedirectToLogin = context =>
+                    {
+                        context.Response.Redirect(context.Request.PathBase + context.Options.LoginPath);
+                        return Task.CompletedTask;
+                    };
                     options.Events.OnRedirectToAccessDenied = context =>
                     {
                         context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -61,69 +71,90 @@ namespace FareLang
             builder.Services.AddAuthorization(options =>
                 options.AddPolicy("AdminOnly", policy => policy.RequireAuthenticatedUser()
                     .RequireRole(AdminCredentials.Role)));
-            var limits = builder.Configuration.GetSection("ReportRateLimit");
-            var permitLimit = limits.GetValue("MaxSubmissions", 5);
-            var windowMinutes = limits.GetValue("WindowMinutes", 60);
-            if (permitLimit <= 0 || windowMinutes <= 0)
-                throw new InvalidOperationException("Report rate limits must be positive.");
 
             builder.Services.AddRateLimiter(options =>
             {
-                options.AddPolicy("ReportSubmission", context => RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = permitLimit,
-                        Window = TimeSpan.FromMinutes(windowMinutes)
-                    }));
-                options.AddPolicy("AdminLogin", context => RateLimitPartition.GetFixedWindowLimiter(
-                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                    _ => new FixedWindowRateLimiterOptions
-                    {
-                        PermitLimit = 5,
-                        Window = TimeSpan.FromMinutes(1)
-                    }));
+                foreach (var policy in new[] { "AdminLogin", "AccountRequest" })
+                {
+                    options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
+                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        _ => new FixedWindowRateLimiterOptions
+                        {
+                            PermitLimit = 5,
+                            Window = TimeSpan.FromMinutes(1)
+                        }));
+                }
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, cancellationToken) =>
                 {
                     var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
-                    var message = policy?.PolicyName == "AdminLogin"
-                        ? "Too many sign-in attempts. Try again in one minute."
-                        : "Report limit reached. Please try again later.";
+                    var message = policy?.PolicyName == "AccountRequest"
+                        ? "Too many account requests. Try again in one minute."
+                        : "Too many sign-in attempts. Try again in one minute.";
                     await context.HttpContext.Response.WriteAsync(message, cancellationToken);
                 };
             });
 
-            var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
-            if (string.IsNullOrWhiteSpace(connectionString))
-                throw new InvalidOperationException(
-                    "Set ConnectionStrings:FareLangDb to your Supabase PostgreSQL connection string.");
+            var frontend = builder.Environment.IsEnvironment("Frontend");
+            if (frontend)
+            {
+                // A factory avoids DI supplying an empty IEnumerable in place of the fixture.
+                builder.Services.AddSingleton<IFareMatrixRepository>(_ => new InMemoryFareMatrixRepository());
+            }
+            else
+            {
+                // Render mounts runtime credentials under /etc/secrets, outside the image.
+                if (builder.Configuration["FARELANG_SECRETS_DIR"] is { Length: > 0 } directory)
+                    builder.Configuration.AddKeyPerFile(directory, optional: false);
 
-            builder.Services.AddDbContext<FareLangDbContext>(options => options
-                .UseNpgsql(connectionString, postgres =>
-                    postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
-                .UseAsyncSeeding((context, _, _) =>
-                    FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
-                .UseSeeding((context, _) =>
-                    FareMatrixSeeder.Seed((FareLangDbContext)context)));
+                var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
+                if (string.IsNullOrWhiteSpace(connectionString))
+                    throw new InvalidOperationException(
+                        "Set ConnectionStrings:FareLangDb on the backend or use the frontend launch profile.");
 
-            builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
-            builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
-            builder.Services.AddScoped<FareMatrixService>();
+                builder.Services.AddDbContext<FareLangDbContext>(options => options
+                    .UseNpgsql(connectionString, postgres =>
+                        postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
+                    .UseAsyncSeeding((context, _, _) =>
+                        FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
+                    .UseSeeding((context, _) =>
+                        FareMatrixSeeder.Seed((FareLangDbContext)context)));
+                builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
+                builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
+                builder.Services.AddScoped<FareMatrixService>();
+            }
+            builder.Services.AddRouteData(frontend);
             builder.Services.AddScoped<FareCalculationService>();
 
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
-            if (!app.Environment.IsDevelopment())
+            if (!app.Environment.IsDevelopment() && !frontend)
             {
                 app.UseExceptionHandler("/Home/Error");
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
+                // The TLS proxy may connect to Kestrel over HTTP. Mark every browser
+                // cookie Secure, including antiforgery and TempData cookies.
+                app.UseCookiePolicy(new CookiePolicyOptions { Secure = CookieSecurePolicy.Always });
             }
 
-            app.UseHttpsRedirection();
+            if (!frontend)
+                app.UseHttpsRedirection();
+            if (app.Environment.IsDevelopment() || frontend)
+            {
+                // Serve live wwwroot files before routing to precompressed build assets.
+                app.UseStaticFiles();
+            }
             app.UseRouting();
+            // Challenges and rejected form posts can return before MVC's response cache filter.
+            app.Use(async (context, next) =>
+            {
+                var path = context.Request.Path;
+                if (path.StartsWithSegments("/Admin") || path.StartsWithSegments("/Account"))
+                    context.Response.Headers.CacheControl = "no-store, no-cache";
+                await next(context);
+            });
             app.UseRateLimiter();
             app.UseAuthentication();
             app.UseAuthorization();

@@ -12,6 +12,13 @@ namespace FareLang.Controllers
             return View();
         }
 
+        [HttpGet("/Report/Create")]
+        public IActionResult Report()
+        {
+            Response.Headers["Referrer-Policy"] = "no-referrer";
+            return Redirect(ExternalLinks.LtfrbComplaints);
+        }
+
         public IActionResult Privacy()
         {
             return View();

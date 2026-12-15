@@ -1,4 +1,4 @@
-﻿@{
+@{
     Layout = null;
 }
 <!DOCTYPE html>
@@ -8,14 +8,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Calculate fare | FareLang</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jockey+One&display=swap" />
-    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
 </head>
-<body class="calculator-page">
+<body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
 
         <partial name="_PublicNavigation" />
@@ -24,60 +21,111 @@
 
             <div class="left-col">
                 <aside class="panel">
+                    @if (ViewData["Offline"] is not true)
+                    {
+                        @Html.AntiForgeryToken()
+                    }
                     <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
-                        Details
+                        Trip details
                         <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
                             <path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </button>
 
-                    <label class="field-label" for="locationInput">Location</label>
+                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
+                    <div id="mappedTrip" hidden>
+                        <strong id="mappedTripName"></strong>
+                        <button type="button" id="clearMappedTrip">Clear route</button>
+                    </div>
+
+                    <label class="field-label" for="locationInput">Origin</label>
                     <input id="locationInput" class="field" type="text"
-                           list="stopList" autocomplete="off"
-                           placeholder="Pick a stop or click the map" />
+                           list="stopList" autocomplete="off" disabled
+                           placeholder="Choose a stop" />
 
                     <label class="field-label" for="destinationInput">Destination</label>
                     <input id="destinationInput" class="field" type="text"
-                           list="stopList" autocomplete="off"
-                           placeholder="Pick a stop or click the map" />
+                           list="stopList" autocomplete="off" disabled
+                           placeholder="Choose a stop" />
 
                     <datalist id="stopList"></datalist>
 
-                    <div id="passengerTypeLabel" class="field-label">Passenger Type</div>
-                    <div class="toggle" role="group" aria-labelledby="passengerTypeLabel" aria-describedby="passengerTypeHint">
-                        <input class="toggle-input" type="radio" id="passengerRegular" name="passengerType" value="regular" checked />
-                        <label class="toggle-btn" for="passengerRegular">Regular</label>
-                        <input class="toggle-input" type="radio" id="passengerDiscounted" name="passengerType" value="discounted" />
-                        <label class="toggle-btn" for="passengerDiscounted">Discounted</label>
-                        <span class="toggle-highlight" aria-hidden="true"></span>
-                    </div>
-                    <small id="passengerTypeHint" class="hint">For students, senior citizens, and persons with disabilities</small>
-
                     <div class="fare-card">
-                        <span class="badge" id="fareBadge">Regular</span>
-                        <div class="fare-label">FARE PRICE</div>
-                        <div class="fare-amount" id="fareAmount">₱0.00</div>
+                        <div class="fare-label" id="fareLabel">FARE</div>
+                        <span class="badge" id="fareBadge">Traditional · Regular</span>
+                        <div class="fare-amount" id="fareAmount" aria-live="polite">—</div>
+                        <small id="fareBreakdown"></small>
+                        <div class="trip-status" role="status" aria-atomic="true">
+                            <dl id="tripChecks" hidden>
+                                <dt>Stops &amp; direction</dt>
+                                <dd>Matched</dd>
+                                <dt>Route distance</dt>
+                                <dd id="distanceStatus"></dd>
+                                <dt>Fare eligibility</dt>
+                                <dd id="eligibilityStatus"></dd>
+                            </dl>
+                            <small id="serviceNote" hidden></small>
+                            <small id="tripHint">Choose two stops to see a fare.</small>
+                            <details id="mappedStops" hidden>
+                                <summary>Mapped path</summary>
+                                <small>Estimated alignment. Service and intermediate stops may vary.</small>
+                                <ol></ol>
+                            </details>
+                            <small id="mapCredit" hidden>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via Para · ODbL 1.0</small>
+                            <a id="manualQuote" class="manual-quote" asp-controller="FareQuote" asp-action="Index"
+                               hidden="@(ViewData["Offline"] is true)">Estimate by distance</a>
+                        </div>
                         <hr />
-                        <small>Based on the 2026 LTFRB fare matrix</small>
+                        <small id="dataStatus" role="status">Loading routes…</small>
+                        <button type="button" id="retryRoutes" hidden>Refresh routes</button>
+
+                        <div class="passenger-picker">
+                            <div id="vehicleLabel" class="field-label">Jeepney type</div>
+                            <div class="toggle" role="radiogroup" aria-labelledby="vehicleLabel">
+                                <input class="toggle-input" type="radio" id="vehicleTraditional" name="vehicle" value="Traditional" checked />
+                                <label class="toggle-btn" for="vehicleTraditional">Traditional</label>
+                                <input class="toggle-input" type="radio" id="vehicleModern" name="vehicle" value="Modern" />
+                                <label class="toggle-btn" for="vehicleModern">Modern</label>
+                                <span class="toggle-highlight" aria-hidden="true"></span>
+                            </div>
+                        </div>
+                        <div class="passenger-picker">
+                            <div id="passengerTypeLabel" class="field-label">Passenger type</div>
+                            <div class="toggle" role="radiogroup" aria-labelledby="passengerTypeLabel">
+                                <input class="toggle-input" type="radio" id="passengerRegular" name="passengerType" value="regular" checked />
+                                <label class="toggle-btn" for="passengerRegular">Regular</label>
+                                <input class="toggle-input" type="radio" id="passengerDiscounted" name="passengerType" value="discounted"
+                                       aria-describedby="passengerTypeHint" />
+                                <label class="toggle-btn" for="passengerDiscounted">Discounted</label>
+                                <span class="toggle-highlight" aria-hidden="true"></span>
+                            </div>
+                            <small id="passengerTypeHint">Discounts apply to students, senior citizens and persons with disabilities.</small>
+                        </div>
+
                     </div>
 
                     <p class="complaint">
-                        Have any complaints?
-                        <a href="https://ltfrb.gov.ph/complaints/">Report a Problem</a>
+                        <partial name="_ReportLink" />
                     </p>
                 </aside>
             </div>
 
             <section class="map-wrap">
                 <div class="map-card map-banner">
-                    <small>Selected Route</small>
+                    <small id="routeLabel">Selected route</small>
                     <strong id="routeText">—</strong>
                 </div>
 
-                <div id="map"></div>
+                <div id="map"><p>Select stops under Trip details if the map is unavailable.</p></div>
 
-                <div id="mapMessage" class="map-toast" hidden></div>
-                <button id="locateBtn" type="button" class="locate-btn">
+                <dialog id="platformPicker" aria-labelledby="platformPrompt">
+                    <strong id="platformPrompt"></strong>
+                    <div id="platformOptions"></div>
+                    <button type="button" id="cancelPlatform">Cancel</button>
+                </dialog>
+
+                <div id="mapMessage" role="status" class="map-toast" hidden></div>
+                <button id="locateBtn" type="button" class="locate-btn" disabled>
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                         <path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z" />
                         <circle cx="12" cy="10" r="3" />
@@ -87,7 +135,7 @@
 
                 <div class="map-bottom">
                     <div class="map-card"><small>Origin</small><strong id="originText">—</strong></div>
-                    <div class="map-card"><small>Distance</small><strong id="distText">—</strong></div>
+                    <div class="map-card"><small id="distLabel">Distance</small><strong id="distText">—</strong></div>
                     <div class="map-card"><small>Destination</small><strong id="destText">—</strong></div>
                 </div>
             </section>
@@ -96,14 +144,8 @@
 
     </div>
 
+    <partial name="_Coverage" />
     <script>
-        const fareBadge = document.getElementById('fareBadge');
-        document.querySelectorAll('input[name="passengerType"]').forEach(option => {
-            option.addEventListener('change', () => {
-                fareBadge.textContent = option.labels[0].textContent;
-            });
-        });
-
         const sheet = document.querySelector('.left-col');
         const sheetToggle = document.getElementById('sheetToggle');
         const mobileTabs = document.getElementById('mobileTabs');
@@ -137,7 +179,6 @@
         mobileLayout.addEventListener('change', () => sheetAnimation?.cancel());
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-    <script src="~/js/calculator-map.js" asp-append-version="true"></script>
+    <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>
 </body>
 </html>

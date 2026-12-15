@@ -11,6 +11,5 @@ public class AdminLoginViewModel
 
     [Required(ErrorMessage = "Enter your password.")]
     [DataType(DataType.Password)]
-    [StringLength(256)]
     public string Password { get; set; } = string.Empty;
 }

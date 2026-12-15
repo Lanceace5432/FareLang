@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Lawton–PITX · FareLang private review</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f2;color:#123e35;font:16px/1.5 system-ui,sans-serif}
+main{width:min(92%,760px);margin:4vh auto}h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(1.7rem,5vw,2.5rem);letter-spacing:-.04em}
+h2{font-size:1.2rem;margin-top:1rem}small,footer{font-size:.86rem;color:#47625c}header{font-weight:750;letter-spacing:.1em;font-size:.8rem}
+section{background:white;padding:clamp(.85rem,3vw,1.6rem);border:1px solid #cfded6;border-radius:1rem;margin:1.2rem 0}
+label{display:block;font-weight:600;min-width:0}select{font:inherit;color:inherit;width:100%;padding:.6rem;border-radius:.5rem;background:white;border:1px solid #84a39a;margin:.3rem 0 .8rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.7rem}
+#result{background:#103d34;color:white;border-radius:.7rem;padding:1rem;margin:.5rem 0 .9rem}
+strong{display:block;font-size:clamp(1.2rem,4vw,1.8rem);font-variant-numeric:tabular-nums}
+#note{background:#fff3d7;color:#653d0b;border-radius:.4rem;padding:.6rem .8rem}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{text-align:left;padding:.48rem .4rem;border-bottom:1px solid #dae5dd}
+td:last-child,th:last-child{text-align:right}tr.selected{background:#e2f4e9}footer{margin:1rem 0}
+@media(max-width:560px){.inputs{grid-template-columns:1fr;gap:0}td,th{font-size:.9rem}#result{font-size:.9rem}}
+</style>
+</head>
+<body>
+<main>
+<header>FARELANG &nbsp; / &nbsp; PRIVATE REVIEW</header>
+<h1>Plaza Lawton ↔ PITX</h1>
+<p id="matrix"></p>
+<section>
+<label>Direction<select id="direction"></select></label>
+<div class="grid inputs">
+<label>Board at<select id="from"></select></label>
+<label>Get off at<select id="to"></select></label>
+</div>
+<div id="status"></div>
+<div id="result" aria-live="polite">
+<p id="distance"></p>
+<div class="grid"><div>Regular<strong id="regular"></strong></div><div>Discounted<strong id="discounted"></strong></div></div>
+</div>
+<p id="note"></p>
+<small>For review only. These amounts assume an air-conditioned Modern or electric jeepney. Check the posted matrix before paying.</small>
+</section>
+<h2>Platform readings</h2>
+<p id="details"></p>
+<table><thead><tr><th>#</th><th>Platform</th><th>Trip km</th></tr></thead><tbody id="stops"></tbody></table>
+<footer>Highlighted stops show the selected interval. Map data © OpenStreetMap contributors via Para, ODbL 1.0 · openstreetmap.org/copyright</footer>
+</main>
+<script>
+const data = /*PILOT_DATA*/;
+const $ = id => document.getElementById(id);
+$('matrix').textContent = 'Snapshot ' + data.today + ' · Modern matrix v' + data.versionNumber + ' effective ' + data.effectiveDate;
+const direction = () => data.directions[$('direction').selectedIndex];
+const price = value => value == null ? '—' : '₱' + value.toFixed(2);
+function render() {
+    const { stops, pairs, trip, eligible, draft } = direction();
+    const first = $('from').selectedIndex;
+    const last = stops.findIndex(s => s.id === $('to').value);
+    const pair = pairs.find(p => p.from === stops[first].id && p.to === stops[last].id);
+    const km = Math.round((stops[last].km - stops[first].km) * 1e9) / 1e9;
+    $('distance').textContent = (draft ? 'Draft estimate' : pair.confidence) + ' · ' + km + ' km';
+    $('regular').textContent = price(pair.regular);
+    $('discounted').textContent = price(pair.discounted);
+    $('status').textContent = 'Vehicle eligibility · ' + (eligible ? 'Confirmed at export' : 'Unconfirmed');
+    $('note').textContent = (pair.distanceKm == null ? 'Outside the supported range of positive distances up to 50 km. ' :
+        pair.isMatrixFare ? 'Published matrix fare at export. ' :
+        draft || !eligible ? 'Conditional estimate only. No approved route fare. ' :
+        'Estimated fare. Check the posted matrix. ') +
+        (trip === 'MJ_TR_9279638' && first === 0 ? 'Check the long gap from PITX to R. Layug.' : '');
+    $('details').textContent = trip + (draft ? ' · Unreviewed map projections' : ' · Reviewed distances');
+    $('stops').replaceChildren();
+    stops.forEach((stop, i) => {
+        const row = $('stops').insertRow();
+        if (i >= first && i <= last) row.className = 'selected';
+        for (const text of [i + 1, stop.name, stop.km]) row.insertCell().textContent = text;
+    });
+}
+function destinations() {
+    const before = $('to').value;
+    const stops = direction().stops.slice($('from').selectedIndex + 1);
+    $('to').replaceChildren(...stops.map(s => new Option(s.name, s.id)));
+    $('to').value = stops.some(s => s.id === before) ? before : stops.at(-1).id;
+    render();
+}
+function origins() {
+    $('from').replaceChildren(...direction().stops.slice(0,-1).map(s => new Option(s.name, s.id)));
+    destinations();
+}
+for (const {stops,trip} of data.directions) {
+    $('direction').add(new Option(stops[0].name + ' → ' + stops.at(-1).name, trip));
+}
+$('direction').onchange = origins;
+$('from').onchange = destinations;
+$('to').onchange = render;
+origins();
+</script>
+</body>
+</html>

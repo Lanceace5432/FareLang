@@ -11,10 +11,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@ViewData["Title"]</title>
 
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Jockey+One&display=swap" />
-    <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
+    <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/landing.css" asp-append-version="true" />
     <script src="~/js/landing.js" asp-append-version="true" defer></script>
 </head>
@@ -36,7 +33,7 @@
                     </h1>
 
                     <p class="hero-subtitle">
-                        Instantly calculate exact, LTFRB-approved jeepney fares across Metro Manila.
+                        Check a Metro Manila jeepney fare and see how reliable the route distance is.
                     </p>
 
                     <div class="hero-buttons" id="fare-options" tabindex="-1">
@@ -87,10 +84,10 @@
                     <p>Will the minimum fare cover those extra stops?</p>
                 </div>
                 <aside class="ride-ticket">
-                    <h3>Regular fare for the first 4 km</h3>
+                    <h3>September 2026 example · First 4 km</h3>
                     <dl class="fare-comparison">
-                        <div><dt>Traditional</dt><dd>₱14</dd></div>
-                        <div><dt>Modern</dt><dd>₱17</dd></div>
+                        <div><dt><a asp-controller="FareMatrix" asp-action="Index">Traditional</a></dt><dd>₱14</dd></div>
+                        <div><dt><a asp-controller="FareMatrix" asp-action="EJeep">Modern</a></dt><dd>₱17</dd></div>
                     </dl>
                     <p>Each extra kilometer costs more.</p>
                     <a class="ride-source" href="@fareUpdate">LTFRB rates effective September 28, 2026</a>
@@ -130,7 +127,7 @@
                 <li class="step">
                     <span class="step-number" aria-hidden="true">03</span>
                     <h3 class="step-title">Check your fare</h3>
-                    <p class="step-text">Choose Regular or Discounted to see your fare.</p>
+                    <p class="step-text">Choose a jeepney and passenger type. Check whether the distance is verified, estimated or not verified.</p>
                 </li>
             </ol>
         </div>
