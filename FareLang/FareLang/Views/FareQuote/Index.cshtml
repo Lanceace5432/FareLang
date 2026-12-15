@@ -85,8 +85,7 @@
                 <a href="@Url.Content(matrixPath)">View fare matrix</a>
             </section>
             <section class="quote-report" aria-label="Reporting">
-                <a href="@ExternalLinks.LtfrbComplaints" rel="noreferrer" aria-describedby="reportHint">Report a problem to LTFRB</a>
-                <small id="reportHint">The LTFRB site requires internet access. FareLang does not send your trip details.</small>
+                <partial name="_ReportLink" />
             </section>
         </div>
     </main>
