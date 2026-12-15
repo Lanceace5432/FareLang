@@ -23,6 +23,8 @@ public sealed record RouteSnapshot(
     IReadOnlyCollection<PublicStop> Stops, IReadOnlyCollection<PublicJourney> Journeys,
     IReadOnlyDictionary<string, EstimateFareTable> EstimateFares)
 {
+    // A map is a visual reference even when a distance has been independently reviewed.
+    public Dictionary<string, MappedPath> Paths { get; init; } = new();
     public const int MaxReadings = 2_000;
     private const int MaxPairs = 5_000;
 
@@ -35,6 +37,7 @@ public sealed record RouteSnapshot(
 
         var stops = new Dictionary<string, PublicStop>();
         var journeys = new Dictionary<(string Origin, string Destination, string Vehicle), PublicJourney>();
+        var paths = new Dictionary<string, MappedPath>();
         var remaining = MaxPairs;
         var trips = rows.GroupBy(s => (s.RouteId, s.TripId))
             .OrderBy(g => g.Key.RouteId, StringComparer.Ordinal)
@@ -42,7 +45,9 @@ public sealed record RouteSnapshot(
         foreach (var trip in trips)
         {
             var ordered = trip.OrderBy(s => s.Sequence).ToArray();
-            var mapped = source == "database" ? PilotMap.Match(ordered) : null;
+            decimal[]? mapped = null;
+            if (source == "database" && PilotMap.Match(ordered, out mapped) is { } path)
+                paths.Add(trip.Key.RouteId, path);
             // Eligibility is a service decision for this direction. A partial
             // approval cannot authorize any segment of the trip.
             var eligible = ordered.All(s => s.FareEligible);
@@ -110,7 +115,7 @@ public sealed record RouteSnapshot(
         if (journeys.Count == 0)
             throw new InvalidDataException("No connected stops are available.");
         return new(source, matrix.VersionNumber, matrix.EffectiveDate, stops.Values, journeys.Values,
-            BuildEstimateFares(matrix));
+            BuildEstimateFares(matrix)) { Paths = paths };
     }
 
     private static Dictionary<string, EstimateFareTable> BuildEstimateFares(FareMatrixVersion matrix)

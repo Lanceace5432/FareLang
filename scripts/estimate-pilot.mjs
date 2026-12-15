@@ -41,6 +41,10 @@ function metres([x, y], [lng, lat]) {
 // Specific to the NCR pilot. A near tie at the same bend is harmless, but a
 // loop or close parallel road at a different distance needs manual review.
 export function estimate(line, platforms) {
+    return project(line, platforms).map(({ cumulative_km, offset_m }) => ({ cumulative_km, offset_m }));
+}
+
+function project(line, platforms) {
     if (line.length < 2 || platforms.length < 2 ||
         [...line, ...platforms].some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y) ||
             x < 120.93 || x > 121.15 || y < 14.35 || y > 14.785))
@@ -51,7 +55,7 @@ export function estimate(line, platforms) {
         const start = line[i];
         const size = metres(start, end);
         if (size === 0) throw new Error('Duplicate line vertex');
-        const segment = { start, end, size, before: length };
+        const segment = { start, end, size, before: length, index: i };
         length += size;
         return segment;
     });
@@ -61,12 +65,12 @@ export function estimate(line, platforms) {
         // Local equirectangular projection for the fraction along each line
         // segment. Use spherical segment lengths for the distance travelled.
         const scale = Math.cos(y * rad);
-        const candidates = segments.map(({ start: [a, b], end: [c, d], size, before }) => {
+        const candidates = segments.map(({ start: [a, b], end: [c, d], size, before, index }) => {
             const dx = (c - a) * scale, dy = d - b;
             const fraction = ((x - a) * scale * dx + (y - b) * dy) / (dx * dx + dy * dy);
             const t = Math.max(0, Math.min(1, fraction));
             const offset = metres([a + t * (c - a), b + t * dy], [x, y]);
-            return { along: before + t * size, offset };
+            return { along: before + t * size, offset, index, point: [b + t * dy, a + t * (c - a)] };
         }).sort((a, b) => a.offset - b.offset);
 
         const best = candidates[0];
@@ -77,7 +81,20 @@ export function estimate(line, platforms) {
         const m = Math.round(best.along - first);
         if (i > 0 && m <= previous) throw new Error('Non-increasing distance at stop ' + (i + 1));
         previous = m;
-        return { cumulative_km: m / 1000, offset_m: Math.round(best.offset * 10) / 10 };
+        return { point: best.point, index: best.index, cumulative_km: m / 1000, offset_m: Math.round(best.offset * 10) / 10 };
+    });
+}
+
+// Leaflet uses [lat, lng]. Clip to each platform projection, preserving all
+// intervening turns and omitting duplicate vertices at segment boundaries.
+export function pathLegs(line, platforms) {
+    const visits = project(line, platforms);
+    return visits.slice(1).map((end, i) => {
+        const start = visits[i];
+        const turns = line.slice(start.index + 1, end.index + 1).map(([x, y]) => [y, x]);
+        return [start.point, ...turns, end.point]
+            .map(pair => pair.map(n => +n.toFixed(7)))
+            .filter(([y, x], j, all) => !j || y !== all[j - 1][0] || x !== all[j - 1][1]);
     });
 }
 
@@ -87,7 +104,7 @@ export async function loadPilotDirection(tripId) {
     return loadPilot(pilot);
 }
 
-async function loadPilot({ id, hash, fingerprint, stops }) {
+async function loadPilot({ id, hash, fingerprint, stops }, paths) {
     const source = base + '/r' + id + '.json';
     const response = await fetch(source, { signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error('HTTP ' + response.status + ' for ' + source);
@@ -103,7 +120,9 @@ async function loadPilot({ id, hash, fingerprint, stops }) {
         return '[' + [i + 1, stops[i], name, lat, lng].map(v => JSON.stringify(v)).join(', ') + ']';
     });
     if (sha256('[' + rows.join(', ') + ']') !== fingerprint) throw new Error('BE-04 trip mismatch for ' + id);
-    const distances = estimate(record.line, record.stops.map(([, x, y]) => [x, y]));
+    const platforms = record.stops.map(([, x, y]) => [x, y]);
+    const distances = estimate(record.line, platforms);
+    if (paths) paths.set('MJ_TR_' + id, pathLegs(record.line, platforms));
     return stops.map((stop_id, i) => ({
         route_id: 'MJ_OSM_' + id, trip_id: 'MJ_TR_' + id, stop_sequence: i + 1, stop_id,
         stop_name: record.stops[i][3], lat: record.stops[i][2], lng: record.stops[i][1],
@@ -156,7 +175,8 @@ COMMIT;`;
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (process.argv.length > 3 || (process.argv.length === 3 && !['--sql', '--map'].includes(process.argv[2])))
         throw new Error('Usage: node scripts/estimate-pilot.mjs [--sql | --map]');
-    const trips = await Promise.all(pilots.map(loadPilot));
+    const paths = new Map();
+    const trips = await Promise.all(pilots.map(p => loadPilot(p, paths)));
     const pilot = {
         attribution: '© OpenStreetMap contributors via Para, https://www.openstreetmap.org/copyright (ODbL 1.0)',
         readings: trips.flat()
@@ -168,8 +188,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
             trips: trips.map(rows => ({
                 routeId: rows[0].route_id, tripId: rows[0].trip_id, source: rows[0].source,
                 stops: rows.map(r => ({ id: r.stop_id, name: r.stop_name, lat: r.lat, lng: r.lng,
-                    km: r.cumulative_km }))
+                    km: r.cumulative_km })),
+                legs: paths.get(rows[0].trip_id)
             }))
-        }, null, 2));
+        }, null, 2).replace(/\[\s+(14\.\d+),\s+(12[01]\.\d+)\s+\]/g, '[$1, $2]'));
     } else console.log(process.argv[2] === '--sql' ? stageSql(pilot) : JSON.stringify(pilot, null, 2));
 }

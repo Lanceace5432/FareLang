@@ -156,6 +156,10 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
         await page.check('#vehicleModern');
         await page.check('#passengerDiscounted');
         await checkQuote();
+        if (initial.data.paths?.[route]) {
+            assert.equal(await page.locator('#mappedStops li').count(), 14);
+            assert.equal(await page.locator('#map svg.route-sketch polyline').count(), 1);
+        }
         if (!preview) assert.equal(await page.locator('#manualQuote').isVisible(), false);
         const refreshed = await liveSnapshot(() => context.setOffline(false));
         if (!preview) await page.waitForSelector('#manualQuote:not([hidden])', { state: 'attached' });
