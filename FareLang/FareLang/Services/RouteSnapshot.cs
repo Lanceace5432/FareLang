@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace FareLang.Services;
 
 public sealed record PublicStop(string Id, string Name, double Lat, double Lng);
@@ -18,6 +20,20 @@ public sealed record PublicJourney(
 // Independent of route coverage and eligibility. Index i quotes (i + 1) / 10 km.
 public sealed record EstimateFareTable(decimal[] Regular, decimal[] Discounted);
 
+// The explorer prices mapped metres offline. The rounded 0.1 km table loses precision.
+public sealed record MapFareRates(int BaseCents, int ExtraCents)
+{
+    internal static MapFareRates? FromRule(FareRule rule)
+    {
+        // Never truncate a legacy rule that cannot be expressed in whole centavos.
+        static bool Fits(decimal amount) =>
+            amount > 0 && amount <= int.MaxValue / 100m && decimal.Round(amount, 2) == amount;
+        return Fits(rule.BaseFare) && Fits(rule.RatePerKm)
+            ? new((int)(rule.BaseFare * 100m), (int)(rule.RatePerKm * 100m))
+            : null;
+    }
+}
+
 public sealed record RouteSnapshot(
     string Source, int Version, DateOnly EffectiveDate,
     IReadOnlyCollection<PublicStop> Stops, IReadOnlyCollection<PublicJourney> Journeys,
@@ -25,6 +41,8 @@ public sealed record RouteSnapshot(
 {
     // A map is a visual reference even when a distance has been independently reviewed.
     public Dictionary<string, MappedPath> Paths { get; init; } = new();
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MapFareRates? ModernMapRates { get; init; }
     public const int MaxReadings = 2_000;
     private const int MaxPairs = 5_000;
 
@@ -115,7 +133,11 @@ public sealed record RouteSnapshot(
         if (journeys.Count == 0)
             throw new InvalidDataException("No connected stops are available.");
         return new(source, matrix.VersionNumber, matrix.EffectiveDate, stops.Values, journeys.Values,
-            BuildEstimateFares(matrix)) { Paths = paths };
+            BuildEstimateFares(matrix))
+        {
+            Paths = paths,
+            ModernMapRates = source == "database" ? MapFareRates.FromRule(matrix.Rules[JeepneyType.Modern]) : null
+        };
     }
 
     private static Dictionary<string, EstimateFareTable> BuildEstimateFares(FareMatrixVersion matrix)

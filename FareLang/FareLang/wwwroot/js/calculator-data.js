@@ -12,6 +12,26 @@ function validEstimateTable(table) {
         table.discounted.every((fare, i) => fare <= table.regular[i]);
 }
 
+// Integer metres keep fractional add-ons exact.
+// Apply the 20% discount to the subtotal, then round each price to ₱0.25.
+export function modernMapQuote(data, metres) {
+    const rates = data?.modernMapRates;
+    if (data?.source !== 'database' || !validMapRates(rates) ||
+        !Number.isInteger(metres) || metres < 1 || metres > 50000) return null;
+    const subtotal = rates.baseCents * 1000 + Math.max(0, metres - 4000) * rates.extraCents;
+    // In thousandths of a centavo, one quarter peso is 25,000 units.
+    const roundFare = fifths => Math.round(subtotal * fifths / (5 * 25000)) / 4;
+    return {
+        mappedKm: metres / 1000, confidence: 'Estimated',
+        regularFare: roundFare(5), discountedFare: roundFare(4)
+    };
+}
+
+function validMapRates(rates) {
+    const cents = n => Number.isInteger(n) && n > 0 && n <= 2147483647;
+    return cents(rates?.baseCents) && cents(rates?.extraCents);
+}
+
 export function validSnapshot(data, source) {
     if (!['demo', 'database'].includes(source) || data?.source !== source ||
         !Number.isSafeInteger(data.version) || data.version < 1 ||
@@ -24,6 +44,9 @@ export function validSnapshot(data, source) {
     // Saved snapshots from before automatic estimates still support route lookup.
     if (data.estimateFares !== undefined &&
         !vehicles.every(vehicle => validEstimateTable(data.estimateFares?.[vehicle]))) return false;
+
+    if (data.modernMapRates !== undefined &&
+        (source !== 'database' || !validMapRates(data.modernMapRates))) return false;
 
     const ids = new Set();
     for (const stop of data.stops) {

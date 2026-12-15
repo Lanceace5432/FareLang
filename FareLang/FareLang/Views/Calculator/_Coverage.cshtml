@@ -3,8 +3,7 @@
         <h2 id="coverageTitle">Mapped trips</h2>
         <button type="button" id="coverageClose">Close</button>
     </header>
-    <p>Preview the stop order and available paths. Service and fare class are unconfirmed.
-       These previews do not set fares.</p>
+    <p>Choose a direction and two stops. 46 directions have Modern fare estimates. The other 19 show stops only.</p>
     <label for="coverageTrip">Route and direction</label>
     <select id="coverageTrip"></select>
     <p id="coverageMessage" role="status"></p>
@@ -16,6 +15,15 @@
             <label>B · Get off at<select id="coverageExit"></select></label>
         </div>
         <p id="coverageDistance" role="status"></p>
+        <div id="coverageFares" hidden>
+            <div class="coverage-amounts" aria-live="polite" aria-atomic="true">
+                <span>Regular<strong id="coverageRegular"></strong></span>
+                <span>Discounted<strong id="coverageDiscounted"></strong></span>
+            </div>
+            <small id="coverageFareNote"></small>
+            <button type="button" id="coverageUse">Use in calculator</button>
+        </div>
+        <p id="coverageUnavailable" hidden></p>
         <figure id="coveragePath">
             <svg viewBox="0 0 400 190" aria-hidden="true">
                 <polyline fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" />

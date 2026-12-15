@@ -105,6 +105,28 @@ public sealed class RouteSnapshotTests
     }
 
     [Fact]
+    public void ModernMapRatesKeepExactCentavosOrWithholdUnsupportedRules()
+    {
+        MapFareRates? ReadRates(decimal minimum, decimal extra)
+        {
+            var matrix = Matrix with
+            {
+                Rules = new Dictionary<JeepneyType, FareRule>(Matrix.Rules)
+                {
+                    [JeepneyType.Modern] = new(minimum, extra)
+                }
+            };
+            return RouteSnapshot.Build("database", matrix, [Stop("A", 1, null), Stop("B", 2, null)])
+                .ModernMapRates;
+        }
+
+        Assert.Equal(new MapFareRates(1713, 237), ReadRates(17.13m, 2.37m));
+        Assert.Null(ReadRates(17.135m, 2.37m));
+        Assert.Null(ReadRates(17.13m, 2.375m));
+        Assert.Null(ReadRates(17.13m, int.MaxValue));
+    }
+
+    [Fact]
     public void EstimateTablesUsePublishedRatesWithoutApprovingOrAddingJourneys()
     {
         var matrix = Matrix with
@@ -380,6 +402,7 @@ public sealed class RouteSnapshotTests
         using var client = app.GetTestClient();
         var snapshot = await client.GetFromJsonAsync<RouteSnapshot>("/api/routes");
         Assert.Equal("demo", snapshot!.Source);
+        Assert.Null(snapshot.ModernMapRates);
         Assert.Equal(3, snapshot.Stops.Count);
         Assert.Equal(6, snapshot.Journeys.Count);
         Assert.DoesNotContain(snapshot.Journeys, j => j.Confidence == "Verified");
@@ -417,6 +440,9 @@ public sealed class RouteSnapshotTests
         Assert.DoesNotContain("private-trip", text);
         Assert.Contains("\"distanceKm\":7", text);
         using var json = JsonDocument.Parse(text);
+        var rates = json.RootElement.GetProperty("modernMapRates");
+        Assert.Equal(1700, rates.GetProperty("baseCents").GetInt32());
+        Assert.Equal(240, rates.GetProperty("extraCents").GetInt32());
         var estimates = json.RootElement.GetProperty("estimateFares");
         foreach (var vehicle in new[] { "Traditional", "Modern" })
         {

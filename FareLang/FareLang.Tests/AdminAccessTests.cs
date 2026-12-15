@@ -468,6 +468,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
         rider.BaseAddress = _client.BaseAddress;
         var initial = await rider.GetFromJsonAsync<RouteSnapshot>("/api/routes");
         Assert.Equal(1, initial!.Version);
+        Assert.Equal(new MapFareRates(1700, 240), initial.ModernMapRates);
         Assert.Equal(24.25m, Assert.Single(initial.Journeys).RegularFare);
 
         var form = await PrepareDraftSubmission();
@@ -493,6 +494,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
         await SaveAndPublish(today, initial.Version);
         var updated = await rider.GetFromJsonAsync<RouteSnapshot>("/api/routes?currentFareVersion=1");
         Assert.Equal(2, updated!.Version);
+        Assert.Equal(new MapFareRates(2000, 300), updated.ModernMapRates);
         var trip = Assert.Single(updated.Journeys);
         Assert.Equal(29m, trip.RegularFare);
         Assert.Equal(23.25m, trip.DiscountedFare);
