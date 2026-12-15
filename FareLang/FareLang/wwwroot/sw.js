@@ -1,11 +1,10 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-// Refresh clients that saved the pre-coverage shell during the split Vercel/Render rollout.
-const cacheName = 'farelang-calculator-v12';
+const cacheName = 'farelang-calculator-v13';
 const shell = '/Calculator/Offline';
 const assets = [
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
-    '/js/coverage.js', '/js/coverage-index.js', '/css/coverage.css',
+    '/js/coverage.js', '/js/coverage-path.js', '/js/coverage-index.js', '/css/coverage.css',
     ...Array.from({ length: 6 }, (_, i) => '/coverage/osm-20261206-' + (i + 1) + '.json'),
     '/css/public.css', '/css/mobile-tabs.css', '/css/calculator.css',
     '/images/admin-login/logo-mark.png'
@@ -16,6 +15,12 @@ self.addEventListener('install', event => {
         const cache = await caches.open(cacheName);
         await cache.addAll([shell, ...assets].map(path =>
             new Request(path, { credentials: 'omit', redirect: 'error', cache: 'reload' })));
+        // Vercel may serve new scripts while Render is still building the Razor
+        // view. Leave the previous worker active until the shell also supports fares.
+        const offline = await cache.match(shell);
+        if (!offline || !(await offline.text()).includes('id="coverageUse"')) {
+            throw new Error('Waiting for the matching calculator view');
+        }
         await self.skipWaiting();
     })());
 });

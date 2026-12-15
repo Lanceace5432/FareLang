@@ -1,4 +1,4 @@
-#exploreTrips {
+#exploreTrips, #clearMappedTrip {
     align-self: flex-start;
     flex-shrink: 0;
     color: var(--color-accent-blue);
@@ -8,12 +8,27 @@
     text-decoration: underline;
     text-underline-offset: 3px;
     padding: 10px 0;
-    margin: -8px 0 8px;
+    margin: -6px 0 8px;
     cursor: pointer;
 }
 
+#mappedTrip:not([hidden]) {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    overflow-wrap: anywhere;
+    background: #eff5ff;
+    padding: 4px 10px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: .9rem;
+}
+
+#clearMappedTrip { margin: 0 0 0 auto; min-height: 44px; }
+
 @media (max-width: 900px) {
-    .left-col:not(.open) #exploreTrips { display: none; }
+    .left-col:not(.open) #exploreTrips, .left-col:not(.open) #mappedTrip { display: none; }
 }
 
 #coverage {
@@ -78,6 +93,29 @@
     column-gap: 12px;
 }
 
+#coverageFares {
+    background: #eff5ff;
+    margin-bottom: 12px;
+    border-radius: 14px;
+    padding: 14px;
+}
+
+.coverage-amounts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    font-size: .875rem;
+}
+
+.coverage-amounts strong {
+    display: block;
+    font-size: 1.375rem;
+    color: var(--color-accent-blue);
+    font-variant-numeric: tabular-nums;
+}
+
+#coverageFareNote { display: block; margin: 6px 0 10px; }
+#coverageUse { width: 100%; }
 #coveragePath {
     margin: 0 0 12px;
     padding: 10px;

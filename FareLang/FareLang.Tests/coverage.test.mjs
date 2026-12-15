@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { batches } from '../FareLang/wwwroot/js/coverage-index.js';
-import { exits, intervalKm } from '../FareLang/wwwroot/js/coverage.js';
+import { exits, intervalKm, tripFare } from '../FareLang/wwwroot/js/coverage.js';
 import { estimate } from '../../scripts/estimate-pilot.mjs';
 
 const held = [2474641, 2474642, 17787403, 17787404, 12244962, 9298951, 9298952,
@@ -35,7 +35,7 @@ test('complete, unique, bounded trips match the reviewed six-batch plan', () => 
     for (const id of [9279677, 9279638]) assert.ok(batches[0].routes.some(r => r.id === id));
 });
 
-test('every preview has legal forward options and unpriced, in-bounds, named visits', () => {
+test('each map file has legal forward options and unpriced, in-bounds, named visits', () => {
     let estimated = 0;
     for (const trip of trips.values()) {
         const { visits, line } = trip;
@@ -71,4 +71,50 @@ test('access restrictions, loops, pilot direction and unavailable geometry', () 
     const loop = trips.get(21273269);
     assert.ok(!exits(loop.visits, 0).includes(loop.visits.length - 1));
     assert.equal(intervalKm(trips.get(15021438), 0, 15), null);
+});
+
+const published = { source: 'database', modernMapRates: { baseCents: 1700, extraCents: 240 } };
+
+test('the 44 additional directions use the published Modern rate at metre precision', () => {
+    let directions = 0, priced = 0, held = 0;
+    for (const trip of trips.values()) {
+        if ([9279677, 9279638].includes(trip.id)) continue;
+        if (trip.line) directions++;
+        for (const [i, from] of trip.visits.entries()) {
+            for (const j of exits(trip.visits, i)) {
+                const { journey, quote } = tripFare(published, trip, i, j);
+                if (!trip.line) {
+                    assert.equal(quote, undefined);
+                    held++;
+                    continue;
+                }
+                const metres = trip.visits[j].metres - from.metres;
+                const amount = 1700000 + Math.max(0, metres - 4000) * 240;
+                const expected = pct => Math.floor((amount * pct + 1250000) / 2500000) / 4;
+                assert.equal(journey.fareEligible, false);
+                assert.equal(journey.routeId, 'MJ_OSM_' + trip.id);
+                assert.equal(quote.confidence, 'Estimated');
+                assert.equal(quote.mappedKm, metres / 1000);
+                assert.equal(quote.regularFare, expected(100));
+                assert.equal(quote.discountedFare, expected(80));
+                priced++;
+            }
+        }
+    }
+    assert.deepEqual([directions, priced, held], [44, 21267, 5459]);
+});
+
+test('new rates replace both amounts and no fallback can price invalid trips', () => {
+    const trip = trips.get(15094000);
+    const quote = data => tripFare(data, trip, 0, 37).quote;
+    assert.deepEqual(quote(published), { confidence: 'Estimated', mappedKm: 13.316,
+        regularFare: 39.25, discountedFare: 31.50 });
+    assert.deepEqual(quote({ ...published, modernMapRates: { baseCents: 2000, extraCents: 300 } }),
+        { confidence: 'Estimated', mappedKm: 13.316, regularFare: 48, discountedFare: 38.25 });
+    for (const data of [null, { source: 'database' }, { ...published, source: 'demo' },
+        { ...published, modernMapRates: { baseCents: 1700, extraCents: -240 } }])
+        assert.equal(quote(data), undefined);
+    for (const [id, a, b] of [[15094000, 37, 0], [15094000, 1, 1], [11381594, 6, 7],
+        [14885771, 0, 35], [9279677, 0, 13], [9279638, 0, 11]])
+        assert.equal(tripFare(published, trips.get(id), a, b).quote, undefined);
 });

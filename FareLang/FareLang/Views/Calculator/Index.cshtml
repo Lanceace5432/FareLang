@@ -32,6 +32,12 @@
                         </svg>
                     </button>
 
+                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
+                    <div id="mappedTrip" hidden>
+                        <strong id="mappedTripName"></strong>
+                        <button type="button" id="clearMappedTrip">Clear route</button>
+                    </div>
+
                     <label class="field-label" for="locationInput">Origin</label>
                     <input id="locationInput" class="field" type="text"
                            list="stopList" autocomplete="off" disabled
@@ -43,7 +49,6 @@
                            placeholder="Choose a stop" />
 
                     <datalist id="stopList"></datalist>
-                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
 
                     <div class="fare-card">
                         <div class="fare-label" id="fareLabel">FARE</div>
@@ -140,7 +145,6 @@
     </div>
 
     <partial name="_Coverage" />
-    <script type="module" src="~/js/coverage.js" asp-append-version="true"></script>
     <script>
         const sheet = document.querySelector('.left-col');
         const sheetToggle = document.getElementById('sheetToggle');

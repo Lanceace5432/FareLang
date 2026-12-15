@@ -4,6 +4,8 @@ FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Trad
 
 [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
 
+Open **Trip details → Explore 65 mapped trips** in the database-backed calculator. Choose a direction and two stops to see both Modern estimates. Select **Use in calculator** to see the fare and mapped path for that trip. [46 directions support 21,424 stop pairs](docs/coverage-plan.md). The other 19 show stop lists only. Service class and measured distances still require independent review.
+
 The [Lawton–PITX pilot](docs/BE-04.md) uses [mapped route distances](docs/pilot-geometry.md) for all 157 Modern journeys. Select **Modern**, **Plaza Lawton** and **PITX (arrival)** in the database-backed calculator. The mapped journey covers 11.997 km and gives a v1 estimate of ₱36.25 regular or ₱29.00 discounted. In the other direction choose **PITX (departure)**. Trip Details shows whether the distance and fare class have been independently confirmed. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km.
 
 Reviewers can [preview real stop selections privately](docs/pilot-review.md#preview-real-stop-selections-privately) with the draft map distances and active matrix. The [approval workflow](docs/pilot-review.md#prepare-a-first-approval) checks service and measured distance independently for each direction. The public API only prices an eligible journey with a reviewed distance in range.

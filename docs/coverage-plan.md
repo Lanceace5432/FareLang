@@ -1,8 +1,22 @@
 # BE-22 · Explore mapped trips offline
 
-**15 December 2026 · Six snapshots for 65 complete trips.** Open **Calculator → Trip details → Explore 65 mapped trips**. Select a direction, boarding stop and alighting stop. The explorer shows the selected stop sequence, honors boarding and alighting restrictions, and keeps loops and duplicate corridors separate by relation and visit. Closing it preserves both calculator fields.
+**15 December 2026 · Six snapshots for 65 complete trips.** Open **Calculator → Trip details → Explore 65 mapped trips**. Select a direction, boarding stop and alighting stop. The explorer shows the selected stop sequence, honors boarding and alighting restrictions, and keeps loops and duplicate corridors separate by relation and visit. Closing it preserves both calculator fields. **Use in calculator** transfers the selected stops and direction, selects Modern, and keeps the passenger type. Use **Clear route** to return to the regular stop list from one of the 44 additional directions.
 
-These public map previews have no service approval, fare eligibility or prices. The two Lawton–PITX directions remain together in the first batch. The database-backed fare calculator and its saved snapshot are unchanged. The plan uses the [reviewed BE-04 export](BE-04.md) and [backend limits](../FareLang/FareLang/Services/RouteSnapshot.cs).
+The six map files carry no prices or approvals. The [reviewed BE-04 export](BE-04.md) supplies 26,971 forward pairs, of which 26,883 are selectable after boarding, alighting and identical-location exclusions. The calculator loads one mapped direction at a time and leaves the [server limits](../FareLang/FareLang/Services/RouteSnapshot.cs) unchanged.
+
+## Modern estimates
+
+| Directions | Selectable pairs | Price source |
+|---|---:|---|
+| 2 Lawton–PITX | 157 | Existing journey records and server review decisions |
+| 44 additional mapped directions | 21,267 | Active Modern rule and the mapped interval |
+| 19 without reliable geometry | 5,459 | No fare or calculator transfer |
+
+The database snapshot includes the published Modern base fare and extra kilometre rate in centavos in `modernMapRates`. For the 44 new directions, the browser subtracts cumulative metres from the same direction, applies the four-kilometre minimum and calculates each fare to the nearest ₱0.25. It applies the 20% discount before rounding. For example, Baclaran to Sucat Exit is 13.316 km and estimates ₱39.25 regular or ₱31.50 discounted under v1. A new publication updates both views. A cached snapshot without these rates requires a connected refresh.
+
+The calculator limits new route selections to that direction and draws the selected section of the path. An invalid stop pair or switching to Traditional clears the estimate. The explorer withholds fares in demo mode. No verified distance, eligibility, or fare approval is inferred from a map. The service worker stores public files for offline use and the calculator stores the anonymous rate snapshot. The selected trip stays in memory only.
+
+## Map batches
 
 | Bucket | Complete trips | Readings | Forward pairs before deduplication | Includes pilot |
 |---|---:|---:|---:|---|
@@ -80,6 +94,8 @@ Run the frontend profile on localhost, then use Chrome and Playwright from a sec
 node scripts/check-coverage.cjs http://localhost:5020
 ```
 
-To expand fare service, review the current operator, direction, platform access, fare class, measured distances and independent totals before publishing each trip. Route previews never write to Supabase.
+Run `node scripts/check-mapped-fares.cjs <origin>` against a database-backed v1 calculator. The desktop check compares both amounts for all 21,424 priced pairs, verifies all 5,459 withheld pairs and transfers one trip per priced direction. Pixel 7 emulation checks passenger selection, cancellation, offline reload, reconnection and reset.
+
+Before approving a route for matrix fares, review the current operator, direction, platform access, fare class, measured distances and independent totals before publishing each trip. Route previews never write to Supabase.
 
 Source data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) via [Para](https://github.com/ParaOrg/Para/tree/6b5af128d531912a36c6cef96f601af74d0192a2/public/data/osm-routes/v1), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
