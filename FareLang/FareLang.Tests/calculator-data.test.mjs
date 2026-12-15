@@ -232,6 +232,15 @@ test('network and validation failures preserve the last valid snapshot, isolated
     assert.deepEqual(refreshed.data, published);
     assert.deepEqual(savedRoutes('database'), refreshed);
 
+    // The old network can finish delivering a response after a reconnect.
+    const stale = new AbortController();
+    network.mock.mockImplementation(async () => ({
+        ok: true,
+        json: async () => { stale.abort(); return snapshot; }
+    }));
+    await assert.rejects(fetchRoutes('database', 20000, null, stale), { name: 'AbortError' });
+    assert.deepEqual(savedRoutes('database'), refreshed);
+
     records.set(records.keys().next().value, '{');
     assert.equal(savedRoutes('database'), null);
     localStorage.setItem = () => { throw new Error('Storage disabled'); };

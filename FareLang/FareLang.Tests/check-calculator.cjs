@@ -166,6 +166,32 @@ async function check(browser, url, { mobile, pilot, preview = false }) {
         assert.ok(refreshed.savedAt > initial.savedAt, 'Reconnection must replace the saved snapshot');
         if (!preview) await page.waitForSelector('#map .leaflet-interactive');
         await checkQuote();
+
+        // The first connection comes back just long enough to start a request.
+        // Keep it pending across a second outage. Recovery must happen before
+        // the original 20 s timeout, without a tap or the 30 s fare poll.
+        if (!preview) {
+            await context.setOffline(true);
+            await page.waitForFunction(() => !navigator.onLine);
+            const api = new URL('/api/routes', url).href;
+            let pending;
+            await page.route(api, route => { pending = route; }, { times: 1 });
+            await Promise.all([page.waitForRequest(api), context.setOffline(false)]);
+            try {
+                await context.setOffline(true);
+                await page.waitForFunction(() => !navigator.onLine && document.querySelector('#dataStatus')
+                    .textContent.includes('May be outdated'));
+                await checkQuote();
+                await page.waitForSelector('#retryRoutes:disabled', { state: 'attached' });
+                const fresh = await liveSnapshot(() => Promise.all([
+                    page.waitForRequest(api, { timeout: 10000 }), context.setOffline(false)
+                ]));
+                assert.ok(fresh.savedAt > refreshed.savedAt);
+                await checkQuote();
+            } finally {
+                if (pending) await pending.abort();
+            }
+        }
         assert.deepEqual(errors, []);
         console.log('Passed', source, mobile ? 'mobile emulation' : 'desktop', new URL(url).origin,
             liveStatus, 'saved', new Date(initial.savedAt).toISOString(),

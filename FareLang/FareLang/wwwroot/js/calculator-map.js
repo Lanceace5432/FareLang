@@ -10,7 +10,7 @@ const pesos = amount => '₱' + amount.toFixed(2);
 const date = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 let snapshot = savedRoutes(source);
 let saved = true;
-let loading = false;
+let activeRefresh = null;
 let selecting = 'origin';
 let stops = [];
 let map, routeLayer, stopLayer, pinLayer, messageTimer;
@@ -241,14 +241,19 @@ function renderSnapshot(cached) {
     pointsChanged();
 }
 
-async function refresh(currentFareVersion = null) {
-    if (loading) return;
-    loading = true;
+async function refresh(currentFareVersion = null, reconnecting = false) {
+    if (activeRefresh && !reconnecting) return;
+    // A mobile connection can return before the old network reports failure.
+    // Give the new connection its own unconditional request immediately.
+    activeRefresh?.abort();
+    const request = new AbortController();
+    activeRefresh = request;
     $('retryRoutes').disabled = true;
     let next;
     try {
-        next = await fetchRoutes(source, 20000, currentFareVersion);
+        next = await fetchRoutes(source, 20000, currentFareVersion, request);
     } catch {
+        if (activeRefresh !== request) return;
         if (snapshot) renderSnapshot(true);
         else {
             $('dataStatus').textContent = 'Routes unavailable. Connect to load data for the first time.';
@@ -257,10 +262,12 @@ async function refresh(currentFareVersion = null) {
         }
         return;
     } finally {
-        loading = false;
-        $('retryRoutes').disabled = false;
+        if (activeRefresh === request) {
+            activeRefresh = null;
+            $('retryRoutes').disabled = false;
+        }
     }
-    if (next) {
+    if (next && !request.signal.aborted) {
         snapshot = next;
         renderSnapshot(!navigator.onLine);
     }
@@ -276,7 +283,7 @@ updateManualQuote();
 window.addEventListener('offline', updateManualQuote);
 window.addEventListener('online', updateManualQuote);
 window.addEventListener('online', () => {
-    refresh();
+    refresh(null, true);
     loadMap();
 });
 window.addEventListener('offline', () => { if (snapshot) renderSnapshot(true); });

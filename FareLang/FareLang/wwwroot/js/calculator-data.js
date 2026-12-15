@@ -109,8 +109,7 @@ export function savedRoutes(source) {
 
 // Let a cold database connection finish. A cached snapshot is already visible
 // while this runs, and an offline network failure still returns immediately.
-export async function fetchRoutes(source, timeout = 20000, currentFareVersion = null) {
-    const controller = new AbortController();
+export async function fetchRoutes(source, timeout = 20000, currentFareVersion = null, controller = new AbortController()) {
     const timer = setTimeout(() => controller.abort(), timeout);
     try {
         const url = currentFareVersion === null ? '/api/routes'
@@ -121,6 +120,8 @@ export async function fetchRoutes(source, timeout = 20000, currentFareVersion = 
         if (!response.ok) throw new Error('Routes unavailable');
         if (response.status === 204 && currentFareVersion !== null) return null;
         const data = await response.json();
+        // A superseded mobile request must never replace the newest saved copy.
+        controller.signal.throwIfAborted();
         if (!validSnapshot(data, source)) throw new Error('Invalid route data');
 
         const snapshot = { data, savedAt: Date.now() };
