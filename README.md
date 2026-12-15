@@ -147,6 +147,8 @@ Check that `/api/routes` returns `source` equal to `database` and both public ma
 4. [vercel.ts](vercel.ts) serves assets from `FareLang/FareLang/wwwroot` and uses [external rewrites](https://vercel.com/docs/routing/rewrites) for Razor pages and the API. The backend owns rendering, persistence and sign-in. Vercel needs no database or administrator settings.
 5. Check the preview over HTTPS. Verify the calculator, both matrices, sign-in, logout, the LTFRB destination and offline reload. Confirm that the proxy preserves cookies and POSTs, that sensitive pages remain uncached and that the backend receives the correct scheme and client IP from trusted proxies.
 
+Run the [BE-14 deployment checks](docs/BE-14.md) from the revision deployed to both hosts. They check the public files and administrator redirects, cookies, anti-forgery and sign-out.
+
 ## Tests and release checks
 
 ```sh
