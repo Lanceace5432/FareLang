@@ -24,6 +24,12 @@ export function prepareReview(rows, sheet, scope) {
     assert.ok(date(observed) && observed <= t.reviewedOn, 'Evidence must be dated on or before review.');
     const review = { routeId, tripId, fingerprint, reviewedBy: t.reviewedBy.trim(), reviewedOn: t.reviewedOn,
         validUntil: t.validUntil, observed };
+    // Route 312 on BusMaps starts at the National Museum and has 34 stops.
+    // Keep it in the variant notes, never as evidence for these exact trips.
+    const otherPattern = /busmaps\.com\/(?:[a-z-]+\/)?philippines\/public_transit-line-312-237387592-3926446738\b/i;
+    const sources = scope === 'service' ? [t.serviceSource] : [t.readingsSource, t.independentSource];
+    assert.ok(!sources.some(source => otherPattern.test(source)),
+        'The 34-stop route 312 timetable describes a different pattern. Check the pilot platforms.');
     if (scope === 'service') {
         for (const key of ['serviceActive', 'operatorAndPlatformsConfirmed', 'fareClassConfirmed',
             ...(tripId === 'MJ_TR_9279638' ? ['returnGapConfirmed'] : [])])
