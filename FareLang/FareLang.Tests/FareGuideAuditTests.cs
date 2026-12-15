@@ -96,6 +96,14 @@ public sealed class FareGuideAuditTests
             var modern = vehicle == JeepneyType.Modern;
             var page = FareMatrixPageModel.Load(repository, modern);
             Assert.Equal(Guide.Length, page.Fares.Count);
+            Assert.True(page.MatchesAuditedGuide);
+            Assert.False((page with { IsAdminPreview = true }).MatchesAuditedGuide);
+            Assert.False((page with { Version = version with { VersionNumber = 2 } }).MatchesAuditedGuide);
+            Assert.False((page with { Version = version with { EffectiveDate = EffectiveDate.AddDays(1) } }).MatchesAuditedGuide);
+            Assert.False((page with { Fares = page.Fares.Reverse().ToArray() }).MatchesAuditedGuide);
+            var changed = page.Fares.ToArray();
+            changed[26].Discounted += 0.25m;
+            Assert.False((page with { Fares = changed }).MatchesAuditedGuide);
             Assert.Equal(version.VersionNumber, page.Version?.VersionNumber);
             Assert.Equal(EffectiveDate, page.Version?.EffectiveDate);
             foreach (var row in Guide)
