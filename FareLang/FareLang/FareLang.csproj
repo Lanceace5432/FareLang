@@ -11,11 +11,10 @@
     <Content Remove="Data/PilotMap.json" />
     <EmbeddedResource Include="Data/PilotMap.json" LogicalName="FareLang.PilotMap.json" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.14">
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <Folder Include="wwwroot\images\" />
   </ItemGroup>
 
 </Project>
