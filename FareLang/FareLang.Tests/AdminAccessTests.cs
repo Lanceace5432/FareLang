@@ -569,6 +569,40 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task BrowserDraftCanBeCorrectedAndRefreshedWithoutAnotherSave()
+    {
+        var form = await PrepareDraftSubmission();
+        form["ModernBaseFare"] = "1.234";
+        form["Source"] = "Guide & schedule";
+        using var request = new HttpRequestMessage(HttpMethod.Post, Editor + "/Save")
+        {
+            Content = new FormUrlEncodedContent(form)
+        };
+        request.Headers.Accept.ParseAdd("text/html");
+        using var invalid = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
+        var html = await invalid.Content.ReadAsStringAsync();
+        Assert.Contains("Modern base fare must be positive with at most two decimal places.", html);
+        Assert.Contains("value=\"Guide &amp; schedule\"", html);
+        Assert.Contains("value=\"1.234\"", html);
+        Assert.Null((await GetDraft()).Revision);
+
+        form["ModernBaseFare"] = "20";
+        form["__RequestVerificationToken"] = await Token(invalid);
+        using var saved = await _client.PostAsync(Editor + "/Save", new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        Assert.Equal(Editor + "/Manage", saved.Headers.Location?.OriginalString);
+        var revision = (await GetDraft()).Revision;
+        Assert.NotNull(revision);
+        for (int visit = 0; visit < 2; visit++)
+        {
+            var page = await _client.GetStringAsync(saved.Headers.Location);
+            Assert.Contains("Edit shared draft", page);
+            Assert.Equal(revision, (await GetDraft()).Revision);
+        }
+    }
+
+    [Fact]
     public async Task DraftRoutesRequireAdminAndEveryPostRequiresAntiforgery()
     {
         string[] actions = ["Preview", "Save", "Discard", "Publish", "Restore"];
