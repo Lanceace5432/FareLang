@@ -32,9 +32,9 @@ public class FrontendTests
         using var scope = app.Services.CreateScope();
         Assert.Null(scope.ServiceProvider.GetService<FareLangDbContext>());
         Assert.Null(scope.ServiceProvider.GetService<IFareMatrixDraftRepository>());
-        var request = await client.GetStringAsync("/Admin/Account/Request");
-        Assert.Contains("Account requests unavailable", request);
-        Assert.DoesNotContain("type=\"password\"", request);
+        var login = await client.GetStringAsync("/Admin/Account/Login");
+        Assert.Contains("Sign-in is disabled", login);
+        Assert.DoesNotContain("Account/Request", login);
         Assert.Contains("data-route-source=\"demo\"", await client.GetStringAsync("/Calculator"));
         var data = await client.GetFromJsonAsync<RouteSnapshot>("/api/routes");
         Assert.Equal("demo", data!.Source);
@@ -58,7 +58,7 @@ public class FrontendTests
         await using var app = Program.CreateApp(builder);
         Assert.IsType<InMemoryFareMatrixRepository>(app.Services.GetRequiredService<IFareMatrixRepository>());
         using var scope = app.Services.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<AdminCredentials>().AuthenticateAsync(email, password));
+        Assert.Null(scope.ServiceProvider.GetRequiredService<AdminCredentials>().Authenticate(email, password));
     }
 
     [Theory]
