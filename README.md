@@ -24,6 +24,17 @@ Try **Modern → Plaza Lawton → PITX (arrival)**. The [mapped distance](docs/p
 
 Reviewers can [preview real stop selections privately](docs/pilot-review.md#preview-real-stop-selections-privately) with the draft map distances and active matrix. The [approval workflow](docs/pilot-review.md#prepare-a-first-approval) checks service and measured distance independently for each direction. The public API only prices an eligible journey with a reviewed distance in range.
 
+## Run locally with SQL Server
+
+Use the .NET 10 SDK and SQL Server Express LocalDB on Windows. Run from the repository root.
+
+```powershell
+dotnet run --project FareLang/FareLang --launch-profile sqlserver -- --migrate
+dotnet run --project FareLang/FareLang --launch-profile sqlserver
+```
+
+Open [FareLang](http://localhost:5020). The Development-only profile uses Windows authentication and the FareLangRider database on MSSQLLocalDB. Its setup command uses EF EnsureCreated for a fresh schema, seeds published rates and loads the two unverified Lawton/PITX directions from the embedded map. It does not upgrade existing schemas. PostgreSQL migrations remain separate. Configure the sole administrator using the instructions below to enable sign-in. See the [workflow checks](docs/rev90/checks.md) before testing publication.
+
 ## Run the frontend
 
 Install the .NET 10 SDK. From the repository root, run
@@ -44,11 +55,11 @@ Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance
 | **Estimated** | At least one reading is a documented estimate, with usable readings throughout the interval. | An approximate distance and a warning that the price may vary. |
 | **Not verified** | Evidence for a measured route distance is missing or inconsistent. | The calculator can show a separate mapped or straight-line estimate. The trip explorer shows stops only when it lacks usable geometry. |
 
-An eligible, directed journey with a price takes priority. Otherwise the calculator estimates the fare for the selected vehicle and passenger using the reviewed distance, then a **Mapped route** when available, then the straight-line distance between stops. The latter can understate the road distance and fare. A price estimate does not confirm service in that direction. Check the match, eligibility, matrix date and any saved-data warning separately.
+The calculator prioritizes an eligible fare for the selected vehicle and direction. Traditional estimates use a reviewed distance or the matching forward mapped path with Traditional rates rounded to the nearest 0.1 km for lookup. Without either distance, no Traditional estimate is shown. Modern can fall back to straight-line distance, which may understate the fare. A mapped estimate does not confirm service for either vehicle.
 
-**Matrix fare** requires a verified route distance, confirmed vehicle eligibility and a fare covered directly by the guide. The first 4 km include positive rides below 1 km. Beyond 4 km, whole kilometers match guide rows. Proportional charges for fractional kilometers remain estimates even when the route distance is verified. The API exposes this distinction through `isMatrixFare`. An offline matrix fare is labeled **Saved fare**.
+**Matrix fare** requires a verified route distance, confirmed vehicle eligibility and a fare covered directly by the guide. The first 4 km include positive rides below 1 km. Beyond 4 km, whole kilometers match guide rows. Proportional charges for fractional kilometers remain estimates even when the route distance is verified. The API exposes this distinction through `isMatrixFare`. An offline matrix fare is labeled **Saved matrix fare**.
 
-The server calculates estimates for the 157 Lawton–PITX stop pairs. For the other 44 mapped directions with estimates, the browser uses the distance in meters and the published Modern rates in `modernMapRates`. Straight-line estimates use the nearest 0.1 km in the published rate table. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) accepts 1–50 km.
+The server calculates estimates for the 157 Lawton–PITX stop pairs. For the other 44 mapped directions with estimates, the browser uses the distance in meters and the published Modern rates in `modernMapRates`. Straight-line estimates use the nearest 0.1 km in the published rate table. Identical stops, zero distance and distances over 50 km have no automatic estimate.
 
 **Report a problem** opens the [LTFRB complaint form](https://ltfrb.gov.ph/complaints/) directly. Internet is required. FareLang sends no trip details, accepts no complaint submissions and issues no references. Old `GET /Report/Create` links redirect to the same fixed address. The historical EF migrations remain so an existing installation keeps its migration history and records. The application no longer reads or writes passenger reports.
 
@@ -69,7 +80,7 @@ flowchart LR
 | `Views/Calculator`, `wwwroot/js/calculator-*.js` | Select a stop by name, tap a marker or match a map point to a stop within 150 m. Geolocation requires a user action. The radius is only for stop selection. |
 | `GET /api/routes` | Return public stops, directed journeys and separate `estimateFares` tables for each vehicle from the same published matrix. Each table contains regular and discounted prices for 0.1–50 km. The browser can estimate offline without sending stop selections to the server. |
 | `Services/RouteData.cs`, `Services/RouteSnapshot.cs` | Read demo data or the PostgreSQL view and price matching stop pairs. The backend returns HTTP 503 when the view or published data is unavailable. |
-| `Services/FareCalculationService.cs` | Apply the same calculation to route results, manual quotes, public matrices and draft previews. |
+| `Services/FareCalculationService.cs` | Apply the same calculation to route results, public matrices and draft previews. |
 | `/FareMatrix/Traditional`, `/FareMatrix/EJeep` | Show the effective published matrix for 1–50 km. Drafts and future rates stay hidden. |
 | `/Admin` | Authenticate administrators and protect draft changes on the backend. |
 
@@ -77,7 +88,7 @@ Paths are relative to `FareLang/FareLang/`. The public frontend runs against its
 
 ### Weak connections and offline use
 
-Open the calculator once while online and let the stops load. The browser validates and saves a public snapshot locally. It reuses the last good copy during a timeout, invalid response or service outage. A saved result shows a timestamp and may be outdated. Reconnect or use **Refresh routes** to check again. Demo and backend snapshots have different storage keys.
+Open the calculator once while online and let the stops load. The browser validates and saves a public snapshot locally. It reuses the last good copy during a timeout, invalid response or service outage. Saved results may be outdated. The calculator refreshes when the connection returns. Demo and backend snapshots have different storage keys.
 
 On HTTPS or localhost, a service worker saves the anonymous calculator page, local assets and all six [trip batches](docs/coverage-plan.md#map-batches). Open `/` or `/Calculator` offline to select stops, view saved route paths and look up estimates. External map tiles, links, administrator access and fresh data require a connection. If the device has no saved copy, or storage is disabled or cleared, connect again to load routes. The cache excludes selections, device coordinates, administrator pages, session cookies and form tokens. Bump the cache version in `wwwroot/sw.js` when changing the offline page or its assets.
 
@@ -128,7 +139,7 @@ The application chooses the latest published matrix effective on the Philippine 
 
 Only air-conditioned Modern and electric PUJs belong to the current Modern fare category. Confirm eligibility before approving a service for matrix fares. The project charges exact fractions beyond 4 km up to 50 km. Students, senior citizens and PWDs receive 20% off the unrounded subtotal. Round each payable amount once to the nearest ₱0.25, with ties away from zero. A 7 km Modern example gives ₱24.25 regular and ₱19.25 discounted.
 
-To provision the project owner who reviews administrator requests, run `./scripts/Set-FareLangOwner.ps1` in PowerShell 7 or use these manual steps.
+To configure the sole administrator, run `./scripts/Set-FareLangOwner.ps1` in PowerShell 7 or use these manual steps.
 
 ```powershell
 dotnet build FareLang/FareLang
@@ -145,15 +156,9 @@ Remove-Variable adminHash
 
 Restart the backend and open [Administrator Login](https://localhost:7044/Admin/Account/Login). Both login URLs share five attempts per minute per client IP. Sessions last up to 30 minutes and are stored in the server process. Sign-out or a restart revokes access.
 
-### Review administrator requests
+Only the configured administrator can sign in.
 
-Apply the `AdminAccountRequests` migration with the backend setup command above. The backend needs SELECT, INSERT, UPDATE and DELETE on `farelang."AdminAccounts"`. Keep this table private to the backend. The frontend profile and deployments without owner credentials disable account requests.
-
-1. Applicants open **Request account** on the login page, enter their name, email and password, and keep the reference shown after submission. The backend stores a password hash. Each email can have one pending or approved account.
-2. Sign in as the configured owner and open **Pending requests** on `/Admin`. Verify the applicant and their reference through a trusted channel. The submitted email is self-reported. Requests and decisions appear in FareLang only.
-3. **Approve** enables sign-in with the submitted credentials and grants fare editing and publishing access. Only the configured owner can review requests. **Decline** removes the pending record and allows a fresh application. Tell the applicant the outcome directly.
-
-Use [Manage published fares](docs/fare-publication.md) from the administrator account. Draft preview, save, discard, confirmed publication, history and restore all use the authenticated backend. Form posts require anti-forgery tokens. Stale revisions return HTTP 409. The older development design preview still does not save changes.
+Open **Manage published fares**, enter the rates, source, effective date and reason, then choose **Save changes**. Rates take effect on the selected date in Manila. Saving and publishing run in one database transaction.
 
 ## Host the ASP.NET backend on Render
 
@@ -199,7 +204,7 @@ For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the ow
 
 The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
 
-For BE-08, run the backend with the `https` profile and open [Traditional](https://localhost:7044/FareMatrix/Traditional) and [Modern](https://localhost:7044/FareMatrix/EJeep) while signed out. Compare the 7 km row with a [student quote](https://localhost:7044/FareQuote) for each vehicle. The regular and final amounts, version and effective date must agree. For the initial publication, expect ₱20.00 and ₱16.00 for Traditional, and ₱24.25 and ₱19.25 for Modern. The source comes from the publication. A plain citation displays as text, and an HTTPS URL without embedded credentials enables the source link.
+For BE-08, run the backend with the `https` profile and open [Traditional](https://localhost:7044/FareMatrix/Traditional) and [Modern](https://localhost:7044/FareMatrix/EJeep) while signed out. Check the regular and discounted fares in the 7 km row for each vehicle. For the initial publication, expect ₱20.00 and ₱16.00 for Traditional, and ₱24.25 and ₱19.25 for Modern. The source comes from the publication. A plain citation displays as text, and an HTTPS URL without embedded credentials enables the source link.
 
 For BE-16, [check the deployed calculator on a mobile browser](docs/BE-16.md). The `--preview` check takes a single database-backed origin and verifies offline reload and automatic refresh without needing a local demo server.
 

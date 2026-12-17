@@ -10,77 +10,52 @@
 
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
 </head>
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
 
         <partial name="_PublicNavigation" />
 
-        <div class="layout">
+        <div class="layout" role="main" id="main-content" tabindex="-1">
 
             <div class="left-col">
                 <aside class="panel">
-                    @if (ViewData["Offline"] is not true)
-                    {
-                        @Html.AntiForgeryToken()
-                    }
                     <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
-                        Trip details
+                        Details
                         <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
                             <path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </button>
 
-                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
-                    <div id="mappedTrip" hidden>
-                        <strong id="mappedTripName"></strong>
-                        <button type="button" id="clearMappedTrip">Clear route</button>
-                    </div>
-
-                    <label class="field-label" for="locationInput">Origin</label>
-                    <input id="locationInput" class="field" type="text"
+                    <label class="field-label" for="locationInput">Location</label>
+                    <input id="locationInput" class="field form-control" type="text"
                            list="stopList" autocomplete="off" disabled
-                           placeholder="Choose a stop" />
+                           placeholder="Pick a stop or click the map" />
 
                     <label class="field-label" for="destinationInput">Destination</label>
-                    <input id="destinationInput" class="field" type="text"
+                    <input id="destinationInput" class="field form-control" type="text"
                            list="stopList" autocomplete="off" disabled
-                           placeholder="Choose a stop" />
+                           placeholder="Pick a stop or click the map" />
 
                     <datalist id="stopList"></datalist>
 
-                    <div class="fare-card">
-                        <div class="fare-label" id="fareLabel">FARE</div>
-                        <span class="badge" id="fareBadge">Traditional · Regular</span>
+                    <div class="fare-card" data-stop-fares>
+                        <div class="fare-label" id="fareLabel">FARE PRICE</div>
+                        <span class="badge" id="fareBadge">Regular</span>
                         <div class="fare-amount" id="fareAmount" aria-live="polite">—</div>
-                        <small id="fareBreakdown"></small>
+                        <small id="fareBreakdown">
+                            <span>Regular <span id="regularAmount">-</span></span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>Discount <span id="discountAmount">-</span></span>
+                        </small>
                         <div class="trip-status" role="status" aria-atomic="true">
-                            <dl id="tripChecks" hidden>
-                                <dt>Stops &amp; direction</dt>
-                                <dd>Matched</dd>
-                                <dt>Route distance</dt>
-                                <dd id="distanceStatus"></dd>
-                                <dt>Fare eligibility</dt>
-                                <dd id="eligibilityStatus"></dd>
-                            </dl>
-                            <small id="serviceNote" hidden></small>
                             <small id="tripHint">Choose two stops to see a fare.</small>
-                            <details id="mappedStops" hidden>
-                                <summary>Mapped path</summary>
-                                <small>Estimated alignment. Service and intermediate stops may vary.</small>
-                                <ol></ol>
-                            </details>
-                            <small id="mapCredit" hidden>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via Para · ODbL 1.0</small>
-                            <a id="manualQuote" class="manual-quote" asp-controller="FareQuote" asp-action="Index"
-                               hidden="@(ViewData["Offline"] is true)">Estimate by distance</a>
                         </div>
                         <hr />
                         <small id="dataStatus" role="status">Loading routes…</small>
-                        <button type="button" id="retryRoutes" hidden>Refresh routes</button>
 
                         <div class="passenger-picker">
-                            <div id="vehicleLabel" class="field-label">Jeepney type</div>
+                            <div id="vehicleLabel" class="field-label">Jeepney Type</div>
                             <div class="toggle" role="radiogroup" aria-labelledby="vehicleLabel">
                                 <input class="toggle-input" type="radio" id="vehicleTraditional" name="vehicle" value="Traditional" checked />
                                 <label class="toggle-btn" for="vehicleTraditional">Traditional</label>
@@ -90,7 +65,7 @@
                             </div>
                         </div>
                         <div class="passenger-picker">
-                            <div id="passengerTypeLabel" class="field-label">Passenger type</div>
+                            <div id="passengerTypeLabel" class="field-label">Passenger Type</div>
                             <div class="toggle" role="radiogroup" aria-labelledby="passengerTypeLabel">
                                 <input class="toggle-input" type="radio" id="passengerRegular" name="passengerType" value="regular" checked />
                                 <label class="toggle-btn" for="passengerRegular">Regular</label>
@@ -98,8 +73,8 @@
                                        aria-describedby="passengerTypeHint" />
                                 <label class="toggle-btn" for="passengerDiscounted">Discounted</label>
                                 <span class="toggle-highlight" aria-hidden="true"></span>
+                                <span id="passengerTypeHint" role="tooltip">For students, senior citizens, and persons with disabilities</span>
                             </div>
-                            <small id="passengerTypeHint">Discounts apply to students, senior citizens and persons with disabilities.</small>
                         </div>
 
                     </div>
@@ -111,10 +86,10 @@
             </div>
 
             <section class="map-wrap">
-                <div class="map-card map-banner">
+                <button type="button" class="map-card map-banner" data-details="sheetToggle">
                     <small id="routeLabel">Selected route</small>
                     <strong id="routeText">—</strong>
-                </div>
+                </button>
 
                 <div id="map"><p>Select stops under Trip details if the map is unavailable.</p></div>
 
@@ -134,9 +109,9 @@
                 </button>
 
                 <div class="map-bottom">
-                    <div class="map-card"><small>Origin</small><strong id="originText">—</strong></div>
+                    <button type="button" class="map-card" data-details="locationInput"><small>Origin</small><strong id="originText">—</strong></button>
                     <div class="map-card"><small id="distLabel">Distance</small><strong id="distText">—</strong></div>
-                    <div class="map-card"><small>Destination</small><strong id="destText">—</strong></div>
+                    <button type="button" class="map-card" data-details="destinationInput"><small>Destination</small><strong id="destText">—</strong></button>
                 </div>
             </section>
 
@@ -144,7 +119,6 @@
 
     </div>
 
-    <partial name="_Coverage" />
     <script>
         const sheet = document.querySelector('.left-col');
         const sheetToggle = document.getElementById('sheetToggle');
@@ -176,7 +150,34 @@
             );
         });
 
-        mobileLayout.addEventListener('change', () => sheetAnimation?.cancel());
+        document.querySelectorAll('[data-details]').forEach(card => {
+            card.addEventListener('click', () => {
+                if (mobileLayout.matches && !sheet.classList.contains('open')) sheetToggle.click();
+                const target = document.getElementById(card.dataset.details);
+                if (target === sheetToggle) {
+                    sheet.querySelector('.panel').scrollTop = 0;
+                    if (mobileLayout.matches) sheetToggle.focus({ preventScroll: true });
+                    else document.getElementById('locationInput').focus();
+                    return;
+                }
+                target.focus({ preventScroll: true });
+                target.scrollIntoView({ block: 'center', inline: 'nearest' });
+            });
+        });
+
+        sheet.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && mobileLayout.matches && sheet.classList.contains('open')) {
+                sheetToggle.click();
+                sheetToggle.focus();
+            }
+        });
+        mobileLayout.addEventListener('change', () => {
+            sheetAnimation?.cancel();
+            sheet.classList.remove('open');
+            sheetToggle.setAttribute('aria-expanded', 'false');
+            mobileTabs.inert = false;
+            document.body.classList.remove('fare-expanded');
+        });
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
     <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>

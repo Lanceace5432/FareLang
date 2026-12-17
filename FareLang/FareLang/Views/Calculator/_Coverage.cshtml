@@ -3,16 +3,15 @@
         <h2 id="coverageTitle">Mapped trips</h2>
         <button type="button" id="coverageClose">Close</button>
     </header>
-    <p>Choose a direction and two stops. 46 directions have Modern fare estimates. The other 19 show stops only.</p>
     <label for="coverageTrip">Route and direction</label>
-    <select id="coverageTrip"></select>
+    <select class="form-select" id="coverageTrip"></select>
     <p id="coverageMessage" role="status"></p>
     <button type="button" id="coverageRetry" hidden>Retry</button>
     <section id="coverageDetails" hidden>
         <h3 id="coverageName"></h3>
         <div class="coverage-pair">
-            <label>A · Board at<select id="coverageBoard"></select></label>
-            <label>B · Get off at<select id="coverageExit"></select></label>
+            <label>A · Board at<select class="form-select" id="coverageBoard"></select></label>
+            <label>B · Get off at<select class="form-select" id="coverageExit"></select></label>
         </div>
         <p id="coverageDistance" role="status"></p>
         <div id="coverageFares" hidden>
@@ -39,7 +38,7 @@
     </section>
     <footer>
         <span id="coverageDate"></span>
-        © <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap contributors</a>
-        via <a id="coverageSource" rel="noreferrer">Para</a> · ODbL 1.0
+        <a id="coverageSource" rel="noreferrer">Route source</a>
+        <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">Map credits</a>
     </footer>
 </dialog>

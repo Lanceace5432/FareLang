@@ -61,7 +61,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
         model.Preview = rows;
     }
 
-    public async Task SaveAsync(FareMatrixDraftModel model, string creator)
+    public async Task<Guid> SaveAsync(FareMatrixDraftModel model, string creator)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(creator);
         var draft = await LoadContextAsync(model);
@@ -89,6 +89,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
             entity.RatePerKm = rule.RatePerKm;
         }
         await repository.SaveDraftAsync(draft);
+        return draft.Revision!.Value;
     }
 
     public async Task DiscardAsync(Guid revision)

@@ -11,8 +11,7 @@ namespace FareLang.Controllers;
 [Authorize(Policy = "AdminOnly")]
 [Route("Admin/FareMatrix")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminFareMatrixController(FareMatrixService service, IWebHostEnvironment environment,
-    IFareMatrixRepository repository) : Controller
+public sealed class AdminFareMatrixController(FareMatrixService service) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -30,37 +29,58 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
     public async Task<IActionResult> Manage()
     {
         var model = await service.GetEditorAsync();
-        if (!model.Revision.HasValue && model.LatestPublishedDate < service.Today)
-            model.EffectiveDate = service.Today;
+        if (!model.Revision.HasValue)
+        {
+            model.EffectiveDate = model.LatestPublishedDate is { } last && last >= service.Today
+                ? last.AddDays(1) : service.Today;
+            model.Source = model.Current?.Source;
+        }
         return View(model);
     }
 
+    [HttpGet("Edit")]
+    [HttpGet("Updated")]
+    [HttpGet("Traditional")]
+    [HttpGet("EJeep")]
     [HttpGet("History")]
-    public async Task<IActionResult> History()
-    {
-        var editor = await service.GetEditorAsync();
-        ViewData["Today"] = service.Today;
-        ViewData["Editor"] = editor;
-        return View(await service.HistoryAsync());
-    }
-
     [HttpGet("Review")]
-    public async Task<IActionResult> Review()
+    public IActionResult LegacyEditor() => RedirectToAction(nameof(Manage));
+
+    [HttpPost("SaveChanges")]
+    public async Task<IActionResult> SaveChanges([FromForm] FareMatrixDraftModel model,
+        [FromServices] FareLang.Data.FareLangDbContext db)
     {
-        var model = await service.GetEditorAsync();
-        if (model.Revision == null) return RedirectToAction(nameof(Manage));
-        try
+        var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(actor)) return Forbid();
+        if (ModelState.IsValid)
         {
-            await service.PreviewAsync(model);
-            return View(model);
+            try
+            {
+                // Keep both writes atomic so a failed publication leaves no partial edit.
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                var revision = await service.SaveAsync(model, actor);
+                await service.PublishAsync(revision, true, actor);
+                await transaction.CommitAsync();
+                TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:MMM d, yyyy}.";
+                return RedirectToAction(nameof(Manage));
+            }
+            catch (Exception ex) when (ex is ValidationException or InvalidFareRuleException)
+            {
+                ModelState.AddModelError("", ex.Message);
+            }
+            catch (DbUpdateConcurrencyException) { return StaleDraft(); }
+            catch (DbUpdateException)
+            {
+                ModelState.AddModelError("", "Could not save rates. Reload and try again.");
+            }
         }
-        catch (DbUpdateConcurrencyException) { return StaleDraft(); }
-        catch (ValidationException ex) { return BadRequest(ex.Message); }
+        return View(nameof(Manage), model);
     }
 
+    // Older API clients still submit individual draft operations.
     [HttpPost("Publish")]
     public Task<IActionResult> Publish([FromForm] Guid revision, [FromForm] bool confirmed) =>
-        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(History));
+        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(Manage));
 
     [HttpPost("Restore")]
     public Task<IActionResult> Restore([FromForm] int versionNumber, [FromForm] DateOnly effectiveDate,
@@ -145,59 +165,13 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
         }
     }
 
-    private IActionResult StaleDraft() =>
-        Problem(statusCode: StatusCodes.Status409Conflict,
-            detail: "The draft changed since you opened it. Reload before making another change.");
-
-    // These development-only screens do not write to the shared draft.
-    [HttpGet("Traditional")]
-    public IActionResult Traditional() => Guide(isModern: false);
-
-    [HttpGet("EJeep")]
-    public IActionResult EJeep() => Guide(isModern: true);
-
-    [HttpGet("Edit")]
-    public IActionResult Edit(string? category)
+    private IActionResult StaleDraft()
     {
-        if (!environment.IsDevelopment()) return NotFound();
+        const string message = "Rates changed. Reload before saving again.";
+        if (Request.GetTypedHeaders().Accept?.Any(t => t.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)) != true)
+            return Problem(statusCode: StatusCodes.Status409Conflict, detail: "The draft changed. Reload before saving again.");
 
-        var isModern = category == "EJeep";
-        var published = FareMatrixPageModel.Load(repository, isModern, admin: true).Version;
-        if (published is null)
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, "Published fares are unavailable.");
-        var rule = published.Rules[isModern ? JeepneyType.Modern : JeepneyType.Traditional];
-        var model = new FareMatrixEditModel
-        {
-            Category = isModern ? "EJeep" : "Traditional",
-            EffectiveDate = published.EffectiveDate,
-            MinimumFare = rule.BaseFare,
-            BaseDistance = FareCalculationService.BaseDistanceKm,
-            ExtraPerKilometer = rule.RatePerKm
-        };
-
-        return View(model);
-    }
-
-    [HttpPost("Edit")]
-    [ValidateAntiForgeryToken]
-    public IActionResult Edit(FareMatrixEditModel model)
-    {
-        if (!environment.IsDevelopment()) return NotFound();
-        if (!ModelState.IsValid) return View(model);
-
-        return View(nameof(Updated), model);
-    }
-
-    [HttpGet("Updated")]
-    public IActionResult Updated() => environment.IsDevelopment() ? View() : NotFound();
-
-    private IActionResult Guide(bool isModern)
-    {
-        if (!environment.IsDevelopment())
-        {
-            return NotFound();
-        }
-
-        return View("~/Views/FareMatrix/Index.cshtml", FareMatrixPageModel.Load(repository, isModern, admin: true));
+        TempData["Conflict"] = message;
+        return RedirectToAction(nameof(Manage));
     }
 }

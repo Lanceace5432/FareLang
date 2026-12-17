@@ -26,7 +26,9 @@ test('an unmatched selection uses the chosen vehicle table without claiming a ro
     const data = { ...snapshot, estimateFares };
     const college = { id: 'b', lat: 14.53996, lng: 120.98827 };
     const seaside = { id: 'a', lat: 14.54358, lng: 120.98773 };
-    for (const vehicle of ['Traditional', 'Modern']) {
+    assert.equal(fareForStops(data, college, seaside, 'Traditional').quote, undefined);
+    {
+        const vehicle = 'Modern';
         const { journey, quote } = fareForStops(data, college, seaside, vehicle);
         assert.equal(journey, undefined);
         assert.equal(quote.confidence, 'Estimated');
@@ -65,7 +67,16 @@ test('mapped fares use server precision without granting distance or vehicle app
     assert.equal(result.distanceKm, null);
     assert.deepEqual(quote, { mappedKm: 11.473, regularFare: 35, discountedFare: 28, confidence: 'Estimated' });
     assert.ok(fareForStops(data, b, a, 'Modern').quote.straightLineKm);
-    assert.ok(fareForStops(data, a, b, 'Traditional').quote.straightLineKm);
+    assert.equal(fareForStops(data, a, b, 'Traditional').quote, undefined);
+    const line = [[a.lat, a.lng], [14.619, 121.043], [b.lat, b.lng]];
+    const mapped = { ...data, paths: { M: { stopIds: ['a', 'b'], legs: [line] } } };
+    const traditional = fareForStops(mapped, a, b, 'Traditional');
+    assert.equal(traditional.journey, undefined);
+    assert.deepEqual(traditional.path.line, line);
+    assert.equal(traditional.quote.mappedKm, 11.473);
+    assert.equal(traditional.quote.regularFare, estimateFares.Traditional.regular[114]);
+    assert.equal(traditional.quote.discountedFare, estimateFares.Traditional.discounted[114]);
+    assert.equal(fareForStops(mapped, b, a, 'Traditional').quote, undefined);
     for (const change of [{distanceKm: 0}, {distanceKm: 51}, {discountedFare: 36}, {regularFare: null}]) {
         assert.equal(validSnapshot({...data, journeys: [{...row, mapEstimate: {...mapEstimate, ...change}}]},
             'database'), false);
@@ -81,7 +92,7 @@ test('invalid selections and old snapshots never create estimates', () => {
     }
     assert.equal(fareForStops(snapshot, a, b, 'Modern').quote, undefined);
     const close = { ...a, id: 'b', lat: a.lat + 0.0001 };
-    assert.equal(fareForStops(data, a, close, 'Traditional').quote.regularFare, 14);
+    assert.equal(fareForStops(data, a, close, 'Traditional').quote, undefined);
 });
 
 test('malformed estimate tables are rejected before caching', () => {

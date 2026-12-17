@@ -3,7 +3,6 @@ using Microsoft.EntityFrameworkCore;
 using FareLang.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 
 namespace FareLang
@@ -29,7 +28,17 @@ namespace FareLang
                     throw new InvalidOperationException("Use a backend profile for migrations.");
                 await using var scope = app.Services.CreateAsyncScope();
                 var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
-                await db.Database.MigrateAsync();
+                if (db.Database.IsSqlServer())
+                {
+                    await db.Database.EnsureCreatedAsync();
+                    if (!await db.Set<RouteStop>().AnyAsync())
+                    {
+                        db.AddRange(PilotMap.UnverifiedStops());
+                        await db.SaveChangesAsync();
+                    }
+                }
+                else
+                    await db.Database.MigrateAsync();
                 return;
             }
 
@@ -74,28 +83,23 @@ namespace FareLang
 
             builder.Services.AddRateLimiter(options =>
             {
-                foreach (var policy in new[] { "AdminLogin", "AccountRequest" })
-                {
-                    options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
-                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 5,
-                            Window = TimeSpan.FromMinutes(1)
-                        }));
-                }
+                options.AddPolicy("AdminLogin", context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1)
+                    }));
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
-                    var message = policy?.PolicyName == "AccountRequest"
-                        ? "Too many account requests. Try again in one minute."
-                        : "Too many sign-in attempts. Try again in one minute.";
+                    var message = "Too many sign-in attempts. Try again in one minute.";
                     await context.HttpContext.Response.WriteAsync(message, cancellationToken);
                 };
             });
 
             var frontend = builder.Environment.IsEnvironment("Frontend");
+            var localSql = builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("LocalSql");
             if (frontend)
             {
                 // A factory avoids DI supplying an empty IEnumerable in place of the fixture.
@@ -107,14 +111,18 @@ namespace FareLang
                 if (builder.Configuration["FARELANG_SECRETS_DIR"] is { Length: > 0 } directory)
                     builder.Configuration.AddKeyPerFile(directory, optional: false);
 
-                var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
+                var connectionString = localSql
+                    ? builder.Configuration.GetConnectionString("LocalSql")
+                        ?? @"Server=(localdb)\MSSQLLocalDB;Database=FareLangRider;Integrated Security=true;TrustServerCertificate=true"
+                    : builder.Configuration.GetConnectionString("FareLangDb");
                 if (string.IsNullOrWhiteSpace(connectionString))
                     throw new InvalidOperationException(
                         "Set ConnectionStrings:FareLangDb on the backend or use the frontend launch profile.");
 
-                builder.Services.AddDbContext<FareLangDbContext>(options => options
-                    .UseNpgsql(connectionString, postgres =>
-                        postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
+                builder.Services.AddDbContext<FareLangDbContext>(options => (localSql
+                    ? options.UseSqlServer(connectionString)
+                    : options.UseNpgsql(connectionString, postgres =>
+                        postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang")))
                     .UseAsyncSeeding((context, _, _) =>
                         FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
                     .UseSeeding((context, _) =>
@@ -139,7 +147,7 @@ namespace FareLang
                 app.UseCookiePolicy(new CookiePolicyOptions { Secure = CookieSecurePolicy.Always });
             }
 
-            if (!frontend)
+            if (!frontend && !localSql)
                 app.UseHttpsRedirection();
             if (app.Environment.IsDevelopment() || frontend)
             {

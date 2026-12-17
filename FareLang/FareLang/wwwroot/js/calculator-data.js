@@ -188,18 +188,29 @@ export function fareForStops(data, origin, destination, vehicle) {
 
     const table = data.estimateFares?.[vehicle];
     if (!table) return { journey };
-    const km = journey?.distanceKm ?? straightLineKm(origin, destination);
+    // Share only the forward mapped interval, never Modern prices or eligibility.
+    let path = null;
+    let mappedKm;
+    if (vehicle === 'Traditional' && journey?.distanceKm == null) {
+        const reference = matchJourney(data, origin.id, destination.id, 'Modern');
+        path = journeyPath(data, reference);
+        mappedKm = reference?.mapEstimate?.distanceKm;
+        if (!path || !mappedKm) return { journey };
+    }
+    const km = journey?.distanceKm ?? mappedKm ?? straightLineKm(origin, destination);
     if (!positive(km) || km > maxTenths / 10) return { journey };
 
     // The server prices each tenth of a kilometer, starting at 0.1 km.
     const tenths = Math.max(1, Math.round(km * 10));
     return {
         journey,
+        path,
         quote: {
             regularFare: table.regular[tenths - 1],
             discountedFare: table.discounted[tenths - 1],
             confidence: 'Estimated',
-            straightLineKm: journey?.distanceKm == null ? km : null
+            mappedKm,
+            straightLineKm: !mappedKm && journey?.distanceKm == null ? km : null
         }
     };
 }

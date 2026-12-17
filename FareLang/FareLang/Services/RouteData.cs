@@ -20,17 +20,19 @@ public static class RouteDataRegistration
         if (demo)
             services.AddSingleton<IRouteData, DemoRouteData>();
         else
-            services.AddScoped<IRouteData, PostgresRouteData>();
+            services.AddScoped<IRouteData, DatabaseRouteData>();
     }
 }
 
-internal sealed class PostgresRouteData(FareLangDbContext db) : IRouteData
+internal sealed class DatabaseRouteData(FareLangDbContext db) : IRouteData
 {
     public string Source => "database";
 
     // Read one extra row so an oversized feed is rejected, never silently truncated.
     public async Task<IReadOnlyList<RouteStop>> ReadAsync(CancellationToken cancellationToken) =>
-        await db.Database.SqlQuery<RouteStop>($"""
+        db.Database.IsSqlServer()
+            ? await db.Set<RouteStop>().AsNoTracking().Take(RouteSnapshot.MaxReadings + 1).ToListAsync(cancellationToken)
+            : await db.Database.SqlQuery<RouteStop>($"""
             SELECT route_id AS "RouteId", trip_id AS "TripId", vehicle AS "Vehicle",
                    stop_sequence AS "Sequence", stop_id AS "StopId", stop_name AS "Name",
                    latitude AS "Lat", longitude AS "Lng", cumulative_km AS "CumulativeKm",

@@ -1,6 +1,4 @@
 import { fetchRoutes, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
-import { setupCoverage, tripFare } from './coverage.js';
-import { segmentLine } from './coverage-path.js';
 
 const $ = id => document.getElementById(id);
 const source = document.body.dataset.routeSource;
@@ -9,13 +7,11 @@ const picker = $('platformPicker');
 const radiusMetres = 150;
 const points = { origin: null, destination: null };
 const pesos = amount => '₱' + amount.toFixed(2);
-const date = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 let snapshot = savedRoutes(source);
 let saved = true;
 let activeRefresh = null;
 let selecting = 'origin';
 let stops = [];
-let mappedTrip = null;
 let map, routeLayer, stopLayer, pinLayer, messageTimer;
 
 function showMessage(text) {
@@ -42,126 +38,46 @@ function setStops(list) {
     pointsChanged();
 }
 
-function useTrip(trip, start, end, name) {
-    const path = trip && snapshot.data.paths?.['MJ_OSM_' + trip.id];
-    // Pilot trips use the original platforms and the server's review status.
-    mappedTrip = path ? null : trip;
-    const list = mappedTrip ? trip.visits.map((visit, index) => {
-        const duplicate = trip.visits.some((v, i) => i !== index &&
-            v.name.toLowerCase() === visit.name.toLowerCase());
-        return { ...visit, index, id: trip.id + ':' + index,
-            label: duplicate ? visit.name + ' (stop ' + (index + 1) + ')' : visit.name };
-    }) : labelStops(snapshot.data);
-    const stopAt = i => path ? list.find(s => s.id === path.stopIds[i]) : list[i];
-    points.origin = trip ? stopAt(start) : null;
-    points.destination = trip ? stopAt(end) : null;
-    $('mappedTrip').hidden = !mappedTrip;
-    $('mappedTripName').textContent = mappedTrip ? name : '';
-    if (trip) $('vehicleModern').checked = true;
-    else inputs.origin.value = inputs.destination.value = '';
-    selecting = 'origin';
-    setStops(list);
-    if (trip) $('fareAmount').scrollIntoView({ block: 'nearest' });
-    else inputs.origin.focus();
-}
-
-const updateCoverage = setupCoverage(() => snapshot && { data: snapshot.data, saved }, useTrip);
-$('clearMappedTrip')?.addEventListener('click', () => useTrip(null));
-
 function renderFare() {
     const { origin, destination } = points;
     const vehicle = document.querySelector('[name=vehicle]:checked').value;
     const discounted = $('passengerDiscounted').checked;
-    const { journey, quote } = mappedTrip
-        ? (origin && destination && vehicle === 'Modern'
-            ? tripFare(snapshot.data, mappedTrip, origin.index, destination.index) : {})
-        : fareForStops(snapshot?.data, origin, destination, vehicle);
+    const { journey, quote, path: estimatePath } = fareForStops(snapshot?.data, origin, destination, vehicle);
     const distance = journey?.distanceKm;
-    const confidence = journey?.confidence;
     const straightLine = quote?.straightLineKm;
     const mapped = quote?.mappedKm;
     const fare = discounted ? quote?.discountedFare : quote?.regularFare;
 
     $('originText').textContent = origin?.name ?? '—';
     $('destText').textContent = destination?.name ?? '—';
-    $('routeLabel').textContent = journey ? 'Selected route · ' + journey.routeId : 'Selected stops';
+    $('routeLabel').textContent = 'Selected Route';
     $('routeText').textContent = origin && destination
         ? origin.label + ' → ' + destination.label
         : 'Choose two stops';
-    $('distLabel').textContent = mapped ? 'Mapped route' : straightLine ? 'Straight line' : confidence ?? 'Distance';
+    $('distLabel').textContent = straightLine ? 'Straight line' : 'Distance';
     $('distText').textContent = straightLine
         ? (straightLine < 0.1 ? '<0.1 km' : straightLine.toFixed(1) + ' km')
         : mapped ? mapped + ' km' : distance ? distance + ' km' : '—';
     const matrixFare = source === 'database' && quote?.isMatrixFare === true;
-    $('fareLabel').textContent = !fare ? 'FARE' : !matrixFare ? 'ESTIMATED FARE'
-        : saved ? 'SAVED FARE' : 'MATRIX FARE';
-    $('fareBadge').textContent = vehicle + (discounted ? ' · Discounted' : ' · Regular');
+    $('fareBadge').textContent = discounted ? 'Discounted' : 'Regular';
     $('fareAmount').textContent = fare ? pesos(fare) : '—';
-    $('fareBreakdown').textContent = fare && discounted
-        ? 'Regular ' + pesos(quote.regularFare) + ' · Discount ' + pesos(quote.regularFare - fare)
-        : '';
+    $('regularAmount').textContent = fare ? pesos(quote.regularFare) : '-';
+    $('discountAmount').textContent = fare && discounted ? pesos(quote.regularFare - fare) : '-';
 
-    $('tripChecks').hidden = !journey;
-    const note = $('serviceNote');
-    if (note) {
-        const pending = source === 'database' && journey?.vehicle === 'Modern' && !journey.fareEligible;
-        const outbound = pending && journey.routeId === 'MJ_OSM_9279677' && journey.destinationId === 'S_1ED20FFCC505';
-        const inbound = pending && journey.routeId === 'MJ_OSM_9279638';
-        note.hidden = !outbound && !inbound;
-        note.textContent = outbound ? 'PITX arrival platform. Confirm the operator and posted fare before boarding.'
-            : inbound ? (journey.originId === 'S_20A62E9B0A1B'
-                ? 'PITX departure platform. Stops before R. Layug are unconfirmed. Check with the dispatcher.'
-                : 'Toward Plaza Lawton. Confirm the operator and posted fare before boarding.') : '';
-    }
     let hint = '';
-    if (journey) {
-        $('distanceStatus').textContent = distance ? confidence + ' · ' + distance + ' km' : confidence;
-        $('eligibilityStatus').textContent = source === 'demo' ? 'Demo only'
-            : journey.fareEligible === true ? (saved ? 'Confirmed when saved' : 'Confirmed')
-            : journey.fareEligible === false ? 'Pending' : 'Unknown';
-        if (!fare) hint = 'Fare unavailable.';
-        else if (source === 'database' && journey.fareEligible !== true)
-            hint = 'Vehicle fare class unconfirmed.';
-        else if (matrixFare) hint = saved ? 'Reconnect to check the current fare.'
-            : 'Verified route distance and confirmed vehicle class.';
-        else if (confidence === 'Verified' && distance > 4 && !Number.isInteger(distance))
-            hint = 'Distance verified. The fare uses a proportional charge for the partial kilometer.';
-        else if (!straightLine) hint = 'Fare may vary.';
-    } else if (mappedTrip) {
-        hint = vehicle !== 'Modern' ? 'Choose Modern to estimate this mapped trip.'
-            : !snapshot.data.modernMapRates ? 'Refresh routes to load Modern fare rates.'
-            : 'Choose a boarding stop and a later drop-off on this route.';
+    if (fare) {
+        hint = matrixFare ? (saved ? 'Saved matrix fare.' : 'Matrix fare.')
+            : 'This is an estimate. Fares may be higher.';
     } else if (snapshot) {
-        if (origin && destination) {
-            hint = origin.id === destination.id ? 'Choose two different stops.'
-                : 'No matching ' + vehicle.toLowerCase() + ' trip in this direction.';
-        } else if (origin) hint = 'Origin matched. Choose a destination.';
-        else if (destination) hint = 'Destination matched. Choose an origin.';
-        else hint = 'Choose two stops to see a fare.';
+        if (!origin && !destination) hint = 'Choose two stops to see a fare.';
+        else if (!origin) hint = 'Choose an origin.';
+        else if (!destination) hint = 'Choose a destination.';
+        else if (origin.id === destination.id) hint = 'Choose two different stops.';
+        else hint = 'No fare for this trip. Try another stop.';
     }
-    if (mapped) {
-        hint = 'Mapped route · ' + mapped + ' km. ' +
-            (journey.fareEligible ? 'Distance unverified.' : 'Vehicle fare class unconfirmed.');
-    } else if (straightLine) {
-        hint = (hint ? hint + ' ' : '') + 'Straight-line estimate. Actual fares may be higher.';
-    }
+    $('tripHint').classList.toggle('no-fare', Boolean(snapshot && origin && destination && !fare));
     $('tripHint').textContent = hint;
-    let path = mappedTrip ? null : journeyPath(snapshot?.data, journey);
-    if (mappedTrip && quote) {
-        const line = segmentLine(mappedTrip, origin.index, destination.index);
-        if (line) path = { line, stops: stops.slice(origin.index, destination.index + 1).map(s => s.id) };
-    }
-    $('mapCredit').hidden = !mapped && !path;
-    const details = $('mappedStops');
-    if (details) {
-        details.hidden = !path;
-        details.querySelector('summary').textContent = path ? 'Mapped path · ' + path.stops.length + ' stops' : '';
-        details.querySelector('ol').replaceChildren(...(path?.stops ?? []).map(id => {
-            const item = document.createElement('li');
-            item.textContent = stops.find(stop => stop.id === id).label;
-            return item;
-        }));
-    }
+    const path = estimatePath ?? journeyPath(snapshot?.data, journey);
     if (map) {
         routeLayer.clearLayers();
         const selected = new Set(path?.stops);
@@ -262,23 +178,9 @@ document.querySelectorAll('.toggle-input').forEach(input => input.addEventListen
     else renderFare();
 }));
 
-function renderStatus(cached) {
-    saved = cached;
-    const { data, savedAt } = snapshot;
-    const origin = data.source === 'demo' ? 'Demo fares only' : 'Published fares';
-    const warning = cached ? ' · Saved ' + date.format(savedAt) + '. May be outdated.' : '';
-    $('dataStatus').textContent = origin + ' · v' + data.version + ' effective ' + data.effectiveDate + warning;
-    $('dataStatus').toggleAttribute('data-warning', cached || data.source === 'demo');
-    $('retryRoutes').hidden = !cached;
-}
-
 function renderSnapshot(cached) {
-    renderStatus(cached);
-    updateCoverage();
-    if (mappedTrip) {
-        renderFare();
-        return;
-    }
+    saved = cached;
+    $('dataStatus').textContent = '';
     const nextStops = labelStops(snapshot.data);
     // A fare-only change should leave the viewport, pins and open platform picker alone.
     if (nextStops.length === stops.length && nextStops.every((stop, index) => {
@@ -299,7 +201,7 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
     activeRefresh?.abort();
     const request = new AbortController();
     activeRefresh = request;
-    $('retryRoutes').disabled = true;
+    if (!snapshot) $('dataStatus').textContent = 'Loading routes...';
     let next;
     try {
         next = await fetchRoutes(source, 20000, currentFareVersion, request);
@@ -307,15 +209,13 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
         if (activeRefresh !== request) return;
         if (snapshot) renderSnapshot(true);
         else {
-            $('dataStatus').textContent = 'Routes unavailable. Connect to load data for the first time.';
-            $('retryRoutes').hidden = false;
+            $('dataStatus').textContent = 'Routes unavailable. Check your connection and reload.';
             renderFare();
         }
         return;
     } finally {
         if (activeRefresh === request) {
             activeRefresh = null;
-            $('retryRoutes').disabled = false;
         }
     }
     if (next && !request.signal.aborted) {
@@ -325,14 +225,6 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
 }
 
 if (snapshot) renderSnapshot(true);
-$('retryRoutes').addEventListener('click', () => refresh());
-function updateManualQuote() {
-    const link = $('manualQuote');
-    if (link) link.hidden = !navigator.onLine;
-}
-updateManualQuote();
-window.addEventListener('offline', updateManualQuote);
-window.addEventListener('online', updateManualQuote);
 window.addEventListener('online', () => {
     refresh(null, true);
     loadMap();
@@ -453,20 +345,35 @@ function initMap() {
     pointsChanged();
 }
 
-// The offline shell deliberately omits map assets. Retry failed loads on reconnection.
-const leafletBase = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet';
+// Retry transient asset failures even if the browser never went offline.
+const leafletBase = '/lib/leaflet/leaflet';
 const stylesheet = document.createElement('link');
 stylesheet.rel = 'stylesheet';
 stylesheet.href = leafletBase + '.css';
 
-function loadMap() {
-    if (map || !navigator.onLine) return;
+let mapRetry;
+function retryAsset(event) {
+    event.target.remove();
+    clearTimeout(mapRetry);
+    mapRetry = setTimeout(() => {
+        if (!map) loadMap(false);
+    }, 1200);
+}
+
+function loadMap(retry = true) {
+    if (!navigator.onLine) return;
+    if (map) {
+        map.eachLayer(layer => {
+            if (layer instanceof L.TileLayer) layer.redraw();
+        });
+        return;
+    }
     function whenReady() {
         if (!map && window.L && stylesheet.sheet) initMap();
     }
     if (!stylesheet.isConnected) {
         stylesheet.onload = whenReady;
-        stylesheet.onerror = () => stylesheet.remove();
+        stylesheet.onerror = retry ? retryAsset : () => stylesheet.remove();
         document.head.append(stylesheet);
     }
     if (!document.getElementById('leafletScript')) {
@@ -474,7 +381,7 @@ function loadMap() {
         script.id = 'leafletScript';
         script.src = leafletBase + '.js';
         script.onload = whenReady;
-        script.onerror = () => script.remove();
+        script.onerror = retry ? retryAsset : () => script.remove();
         document.head.append(script);
     }
 }

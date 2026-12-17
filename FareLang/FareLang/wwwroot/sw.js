@@ -1,11 +1,12 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v13';
+const cacheName = 'farelang-calculator-v28';
 const shell = '/Calculator/Offline';
 const assets = [
+    '/lib/leaflet/leaflet.css', '/lib/leaflet/leaflet.js',
+    '/fonts/inter.woff2', '/fonts/jockey-one.woff2',
+    '/lib/bootstrap/dist/css/bootstrap.min.css', '/lib/bootstrap/dist/js/bootstrap.bundle.min.js',
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
-    '/js/coverage.js', '/js/coverage-path.js', '/js/coverage-index.js', '/css/coverage.css',
-    ...Array.from({ length: 6 }, (_, i) => '/coverage/osm-20261206-' + (i + 1) + '.json'),
     '/css/public.css', '/css/mobile-tabs.css', '/css/calculator.css',
     '/images/admin-login/logo-mark.png'
 ];
@@ -18,7 +19,7 @@ self.addEventListener('install', event => {
         // Vercel may serve new scripts while Render is still building the Razor
         // view. Leave the previous worker active until the shell also supports fares.
         const offline = await cache.match(shell);
-        if (!offline || !(await offline.text()).includes('id="coverageUse"')) {
+        if (!offline || !(await offline.text()).includes('id="discountAmount"')) {
             throw new Error('Waiting for the matching calculator view');
         }
         await self.skipWaiting();
@@ -40,16 +41,12 @@ self.addEventListener('fetch', event => {
     const url = new URL(request.url);
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
 
+    // Let the browser load the landing page even during a slow server start.
     const navigation = request.mode === 'navigate' &&
-        /^\/(?:calculator(?:\/(?:index|offline))?\/?)?$/i.test(url.pathname);
+        /^\/calculator(?:\/(?:index|offline))?\/?$/i.test(url.pathname);
     if (!navigation && !assets.includes(url.pathname)) return;
 
     event.respondWith((async () => {
-        // Dated public extracts are immutable. A trip selection does not need a network request.
-        if (url.pathname.startsWith('/coverage/')) {
-            const cached = await (await caches.open(cacheName)).match(url.pathname);
-            if (cached) return cached;
-        }
         try {
             const response = await fetch(request, { signal: AbortSignal.timeout(4500) });
             if (response.status < 500) return response;
