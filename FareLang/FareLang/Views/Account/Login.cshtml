@@ -19,16 +19,16 @@
                 @Html.AntiForgeryToken()
                 @Html.ValidationSummary(true, "", new { @class = "login-errors", role = "alert" })
                 <div class="login-field">
-                    <label for="Email">Email address</label>
-                    <input asp-for="Email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
+                    <label asp-for="Email">Email address</label>
+                    <input asp-for="Email" aria-describedby="Email-error" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
                            placeholder="Enter email address" required />
-                    @Html.ValidationMessage("Email", new { @class = "login-field-error" })
+                    <span asp-validation-for="Email" id="Email-error" class="login-field-error"></span>
                 </div>
                 <div class="login-field">
-                    <label for="Password">Password</label>
-                    <input asp-for="Password" type="password" autocomplete="current-password"
+                    <label asp-for="Password">Password</label>
+                    <input asp-for="Password" aria-describedby="Password-error" type="password" autocomplete="current-password"
                            placeholder="Enter your password" required />
-                    @Html.ValidationMessage("Password", new { @class = "login-field-error" })
+                    <span asp-validation-for="Password" id="Password-error" class="login-field-error"></span>
                 </div>
                 <button class="login-submit" type="submit" disabled="@Environment.IsEnvironment("Frontend")">Login</button>
             </form>
