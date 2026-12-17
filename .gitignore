@@ -481,7 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Local FareLang data and deployment settings
+# Local FareLang data and settings
 FareLang-Modern-*/
 FareLang-Modern-*.zip
 FareLang-Modern-*.xlsx
@@ -496,6 +496,5 @@ stop_times.csv
 *.db
 *.db-shm
 *.db-wal
-.vercel/
 .env.*
 !.env.example

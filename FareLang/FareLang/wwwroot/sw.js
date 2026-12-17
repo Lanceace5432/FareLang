@@ -15,8 +15,7 @@ self.addEventListener('install', event => {
         const cache = await caches.open(cacheName);
         await cache.addAll([shell, ...assets].map(path =>
             new Request(path, { credentials: 'omit', redirect: 'error', cache: 'reload' })));
-        // Vercel may serve new scripts while Render is still building the Razor
-        // view. Leave the previous worker active until the shell also supports fares.
+        // Activate only when the cached Razor view supports the new fare controls.
         const offline = await cache.match(shell);
         if (!offline || !(await offline.text()).includes('id="coverageUse"')) {
             throw new Error('Waiting for the matching calculator view');
