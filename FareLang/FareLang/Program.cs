@@ -74,23 +74,17 @@ namespace FareLang
 
             builder.Services.AddRateLimiter(options =>
             {
-                foreach (var policy in new[] { "AdminLogin", "AccountRequest" })
-                {
-                    options.AddPolicy(policy, context => RateLimitPartition.GetFixedWindowLimiter(
-                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-                        _ => new FixedWindowRateLimiterOptions
-                        {
-                            PermitLimit = 5,
-                            Window = TimeSpan.FromMinutes(1)
-                        }));
-                }
+                options.AddPolicy("AdminLogin", context => RateLimitPartition.GetFixedWindowLimiter(
+                    context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = 5,
+                        Window = TimeSpan.FromMinutes(1)
+                    }));
                 options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
                 options.OnRejected = async (context, cancellationToken) =>
                 {
-                    var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>();
-                    var message = policy?.PolicyName == "AccountRequest"
-                        ? "Too many account requests. Try again in one minute."
-                        : "Too many sign-in attempts. Try again in one minute.";
+                    const string message = "Too many sign-in attempts. Try again in one minute.";
                     await context.HttpContext.Response.WriteAsync(message, cancellationToken);
                 };
             });

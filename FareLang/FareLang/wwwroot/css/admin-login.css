@@ -124,14 +124,6 @@
 .login-errors ul { margin: 0; padding: 0; list-style: none; }
 .login-field-error { display: block; margin-top: 8px; }
 
-.admin-requests { margin-top: 22px; font-size: var(--text-label); }
-.admin-requests h2 { font-size: 1.125rem; }
-.admin-requests article { padding-block: 16px; border-top: 1px solid var(--login-border); }
-.admin-requests h3 { margin: 0; font-size: 1rem; }
-.admin-requests p { margin: 6px 0 14px; color: var(--color-grey-text); }
-.admin-requests form { display: flex; gap: 10px; }
-.admin-requests button { margin: 0; padding-inline: 6px; }
-.admin-requests .decline-request { background: transparent; border-color: #cdc7c7; }
 
 /* Keep the clouds proportional to the original 1440px artwork. */
 .login-art {
