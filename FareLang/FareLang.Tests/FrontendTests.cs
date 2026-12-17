@@ -19,7 +19,9 @@ public class FrontendTests
             EnvironmentName = environment
         });
         builder.WebHost.UseTestServer();
+        builder.Configuration["FARELANG_SECRETS_DIR"] = null;
         builder.Configuration["ConnectionStrings:FareLangDb"] = "";
+        builder.Configuration["ConnectionStrings:FareLangSqlServer"] = "";
         return builder;
     }
 
@@ -31,8 +33,11 @@ public class FrontendTests
         using var client = app.GetTestClient();
         using var scope = app.Services.CreateScope();
         Assert.Null(scope.ServiceProvider.GetService<FareLangDbContext>());
+        Assert.Null(scope.ServiceProvider.GetService<ApplicationDbContext>());
         Assert.Null(scope.ServiceProvider.GetService<IFareMatrixDraftRepository>());
-        Assert.Equal(System.Net.HttpStatusCode.NotFound, (await client.GetAsync("/Admin/Account/Request")).StatusCode);
+        var login = await client.GetStringAsync("/Admin/Account/Login");
+        Assert.Contains("Sign-in is disabled", login);
+        Assert.DoesNotContain("Account/Request", login);
         Assert.Contains("data-route-source=\"demo\"", await client.GetStringAsync("/Calculator"));
         var data = await client.GetFromJsonAsync<RouteSnapshot>("/api/routes");
         Assert.Equal("demo", data!.Source);
@@ -51,12 +56,13 @@ public class FrontendTests
         const string email = "test@example.test";
         var password = Guid.NewGuid().ToString();
         builder.Configuration["ConnectionStrings:FareLangDb"] = "Host=unused";
+        builder.Configuration["ConnectionStrings:FareLangSqlServer"] = "Server=unused;Database=unused";
         builder.Configuration["Admin:Email"] = email;
         builder.Configuration["Admin:PasswordHash"] = new PasswordHasher<string>().HashPassword(email, password);
         await using var app = Program.CreateApp(builder);
         Assert.IsType<InMemoryFareMatrixRepository>(app.Services.GetRequiredService<IFareMatrixRepository>());
         using var scope = app.Services.CreateScope();
-        Assert.Null(await scope.ServiceProvider.GetRequiredService<AdminCredentials>().AuthenticateAsync(email, password));
+        Assert.Null(scope.ServiceProvider.GetRequiredService<AdminCredentials>().Authenticate(email, password));
     }
 
     [Theory]
@@ -64,7 +70,9 @@ public class FrontendTests
     [InlineData("Production")]
     public void BackendRequiresAConnection(string environment)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => Program.CreateApp(Builder(environment)));
-        Assert.Contains("ConnectionStrings:FareLangDb", error.Message);
+        var builder = Builder(environment);
+        builder.Configuration["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=legacy";
+        var error = Assert.Throws<InvalidOperationException>(() => Program.CreateApp(builder));
+        Assert.Contains("ConnectionStrings:FareLangSqlServer", error.Message);
     }
 }

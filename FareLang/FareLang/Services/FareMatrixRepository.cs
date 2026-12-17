@@ -1,5 +1,6 @@
 
 using FareLang.Data;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace FareLang.Services
@@ -38,9 +39,9 @@ namespace FareLang.Services
             {
                 await _db.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
-                { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName:
-                    "IX_FareMatrixVersions_Status" or "IX_FareMatrixVersions_VersionNumber" })
+            catch (DbUpdateException ex) when (
+                IsDuplicateKey(ex, "IX_FareMatrixVersions_Status") ||
+                IsDuplicateKey(ex, "IX_FareMatrixVersions_VersionNumber"))
             {
                 throw new DbUpdateConcurrencyException("Another administrator saved a draft.", ex);
             }
@@ -73,12 +74,21 @@ namespace FareLang.Services
             {
                 await _db.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
-                { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_FarePublications" })
+            catch (DbUpdateException ex) when (IsDuplicateKey(ex, "PK_FarePublications"))
             {
                 throw new DbUpdateConcurrencyException("This version has already been published.", ex);
             }
         }
+
+        private static bool IsDuplicateKey(DbUpdateException error, string constraint) =>
+            error.InnerException switch
+            {
+                SqlException { Number: 2601 or 2627 } sql =>
+                    sql.Message.Contains($"'{constraint}'", StringComparison.OrdinalIgnoreCase),
+                Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } pg =>
+                    pg.ConstraintName == constraint,
+                _ => false
+            };
 
         public async Task<IReadOnlyList<PublishedMatrix>> HistoryAsync()
         {

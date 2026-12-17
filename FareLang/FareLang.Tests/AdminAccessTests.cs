@@ -38,8 +38,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         // Quotes and draft edits use the same isolated database across HTTP requests.
         await _connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<FareLangDbContext>().UseSqlite(_connection).Options;
-        await using var db = new FareLangDbContext(options);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options;
+        await using var db = new ApplicationDbContext(options);
         await db.Database.EnsureCreatedAsync();
         await FareMatrixSeeder.SeedAsync(db);
         (await db.FareMatrixVersions.SingleAsync()).EffectiveDate = new DateOnly(2020, 1, 1);
@@ -48,7 +48,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
             services.Replace(ServiceDescriptor.Singleton(options)));
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=unused",
+            ["FARELANG_SECRETS_DIR"] = null,
+            ["ConnectionStrings:FareLangSqlServer"] = "Server=localhost;Database=unused;Integrated Security=True",
             ["Admin:Email"] = Email,
             ["Admin:PasswordHash"] = new PasswordHasher<string>().HashPassword(Email, _password)
         });
@@ -89,8 +90,9 @@ public sealed class AdminAccessTests : IAsyncLifetime
         return await Token(page);
     }
 
-    private async Task<HttpResponseMessage> Login(string email, string password, string path = "/Admin/Account/Login")
+    private async Task<HttpResponseMessage> Login(string email, string password)
     {
+        const string path = "/Admin/Account/Login";
         return await _client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["Email"] = email,
@@ -101,7 +103,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
 
     [Theory]
     [InlineData("/Admin/Account/Login", "Email", "Enter your email address.")]
-    [InlineData("/Account/Login", "Password", "Enter your password.")]
+    [InlineData("/Admin/Account/Login", "Password", "Enter your password.")]
     public async Task QueryCannotSupplyMissingLoginField(string path, string missingField, string error)
     {
         var form = new Dictionary<string, string>
@@ -600,16 +602,19 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task DraftRoutesRequireAdminAndEveryPostRequiresAntiforgery()
+    public async Task EditorRoutesRequireAdminAndEveryPostRequiresAntiforgery()
     {
-        string[] actions = ["Preview", "Save", "Discard", "Publish", "Restore"];
-        Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor)).StatusCode);
+        string[] pages = ["", "/Manage", "/History", "/Review", "/Traditional", "/EJeep", "/Edit", "/Updated"];
+        string[] actions = ["Preview", "Save", "Discard", "Publish", "Restore", "Edit"];
+        foreach (var page in pages)
+            Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor + page)).StatusCode);
         foreach (var action in actions)
             Assert.Equal(HttpStatusCode.Redirect, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
 
         using var session = await _client.PostAsync("/test/commuter", null);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(session, "FareLang.Admin="));
-        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(Editor)).StatusCode);
+        foreach (var page in pages)
+            Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(Editor + page)).StatusCode);
         foreach (var action in actions)
             Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
 
@@ -804,13 +809,13 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Fact]
     public async Task LoginRequiresAntiforgeryToken()
     {
-        using var response = await _client.PostAsync("/Account/Login", null);
+        using var response = await _client.PostAsync("/Admin/Account/Login", null);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
     }
 
     [Fact]
-    public async Task InvalidCredentialsUseOneErrorAndBothLoginRoutesShareTheLimit()
+    public async Task InvalidCredentialsUseOneErrorAndTriggerRateLimit()
     {
         for (var i = 0; i < 5; i++)
         {
@@ -822,9 +827,50 @@ public sealed class AdminAccessTests : IAsyncLifetime
             Assert.DoesNotContain(_password, html);
             Assert.DoesNotContain("wrong-password", html);
         }
-        using var limited = await Login(Email, _password, "/Account/Login");
+        using var limited = await Login(Email, _password);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Contains("Too many sign-in attempts", await limited.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task OnlyTheConfiguredAdministratorCanSignIn()
+    {
+        var page = await _client.GetStringAsync("/Admin/Account/Login");
+        Assert.DoesNotContain("Account/Request", page);
+        Assert.DoesNotContain("Request account", page);
+
+        using var rejected = await Login("another@example.test", _password);
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        Assert.Contains("The email or password is incorrect.", await rejected.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(rejected.Headers, header =>
+            header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith("FareLang.Admin=")));
+
+        using var login = await Login(Email.ToUpperInvariant(), _password);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        var account = await _client.GetStringAsync("/Admin");
+        Assert.Contains(Email, account);
+        Assert.Contains("Manage published fares", account);
+        Assert.DoesNotContain("Pending requests", account);
+        Assert.DoesNotContain("Account/Requests", account);
+    }
+
+    [Theory]
+    [InlineData("/Account/Login")]
+    [InlineData("/Account/Request")]
+    [InlineData("/Admin/Account/Request")]
+    [InlineData("/Account/RequestFailed")]
+    [InlineData("/Admin/Account/RequestFailed")]
+    [InlineData("/Account/RequestSubmitted")]
+    [InlineData("/Admin/Account/RequestSubmitted")]
+    [InlineData("/Admin/Account/Requests/1a7fc4d9-bc95-4e7a-85d7-e63655030ac0")]
+    public async Task LegacyAccountEndpointsAreRemoved(string path)
+    {
+        using var get = await _client.GetAsync(path);
+        using var post = await _client.PostAsync(path, null);
+
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, post.StatusCode);
     }
 
     [Fact]
@@ -846,47 +892,5 @@ public sealed class AdminAccessTests : IAsyncLifetime
         using var stale = await Save();
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Contains("Reload latest rates", await stale.Content.ReadAsStringAsync());
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ExistingAccountsStillRequireApproval(bool approved)
-    {
-        const string email = "editor@example.test";
-        using var scope = _app.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
-        db.AdminAccounts.Add(new AdminAccount
-        {
-            Id = Guid.NewGuid(), FullName = "Test editor", Email = email,
-            NormalizedEmail = email.ToUpperInvariant(),
-            PasswordHash = new PasswordHasher<string>().HashPassword(email, _password),
-            RequestedAtUtc = DateTime.UtcNow,
-            ApprovedAtUtc = approved ? DateTime.UtcNow : null
-        });
-        await db.SaveChangesAsync();
-        using var response = await Login(email, _password);
-        Assert.Equal(approved ? HttpStatusCode.Redirect : HttpStatusCode.OK, response.StatusCode);
-        if (!approved) Assert.Contains("incorrect", await response.Content.ReadAsStringAsync());
-    }
-
-    [Fact]
-    public async Task LoginAndAccountHaveNoApplicationOrApprovalControls()
-    {
-        var page = await _client.GetStringAsync("/Admin/Account/Login");
-        Assert.DoesNotContain("Request account", page);
-        using var login = await Login(Email, _password);
-        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
-        var account = await _client.GetStringAsync("/Admin");
-        Assert.Contains("Sign out", account);
-        Assert.DoesNotContain("Pending requests", account);
-        Assert.DoesNotContain("Preview guide design", account);
-        foreach (var prefix in new[] { "/Admin/Account", "/Account" })
-        {
-            foreach (var suffix in new[] { "/Request", "/RequestFailed", "/RequestSubmitted" })
-                Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(prefix + suffix)).StatusCode);
-            Assert.Equal(HttpStatusCode.MethodNotAllowed, (await _client.PostAsync(prefix + "/Request", null)).StatusCode);
-        }
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await _client.PostAsync($"/Admin/Account/Requests/{Guid.NewGuid()}", null)).StatusCode);
     }
 }

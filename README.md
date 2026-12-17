@@ -13,7 +13,7 @@ FareLang runs on **localhost**. Try the sample trips without a database, or conn
 
 ## Build from a clean checkout
 
-Use Git, the **.NET 10 SDK** and PowerShell 7. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet.
+Use Git, the **.NET 10 SDK** and PowerShell 7. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet. To review [#139](https://github.com/Lanceace5432/FareLang/pull/139) before it merges, replace `revision` in the clone command with `rev-02-01-sqlserver-context`.
 
 ```powershell
 git clone --branch revision https://github.com/Lanceace5432/FareLang.git
@@ -36,34 +36,43 @@ The default `frontend` profile uses synthetic trips and in-memory fares. It disa
 
 ## Set up the backend
 
-Run the web app and database on the same machine. Use a new development database for the examples. Keep passwords, password hashes and private route data out of Git.
+The backend uses **SQL Server**. [Program.cs](FareLang/FareLang/Program.cs) calls `AddFareLangDatabase`. [Data/SqlServerSetup.cs](FareLang/FareLang/Data/SqlServerSetup.cs) registers `ApplicationDbContext` with `UseSqlServer`. Services that request `FareLangDbContext` share the same instance within each request.
 
-A clean checkout of `revision` uses PostgreSQL until [the SQL Server migration](https://github.com/Lanceace5432/FareLang/issues/97) is merged. Run these checks to identify the provider in your copy and verify the local HTTPS certificate.
+To confirm the provider in your checkout, run this from the repository root.
 
 ```powershell
-Select-String -Path FareLang/FareLang/Program.cs -Pattern 'UseSqlServer|UseNpgsql'
-dotnet dev-certs https --check --trust
+Select-String -Path FareLang/FareLang/Data/SqlServerSetup.cs -Pattern 'UseSqlServer'
 ```
 
-If the certificate check fails, run `dotnet dev-certs https --trust` and approve the local development certificate. Keep this PowerShell session open through startup. If you previously set `FARELANG_SECRETS_DIR`, clear it in this session first so it cannot override your local connection. Choose the setup that matches the result of `Select-String`.
+If the file is missing, check your branch. Older revisions used PostgreSQL. The `FareLangDb` setting and historical PostgreSQL migrations do not configure this SQL Server connection.
 
-| Provider in `Program.cs` | Setup | Connection variable |
-|---|---|---|
-| `UseSqlServer` | [SQL Server](#sql-server) | `ConnectionStrings__FareLangSqlServer` |
-| `UseNpgsql` | [PostgreSQL](#postgresql) | `ConnectionStrings__FareLangDb` |
+### Check the SQL Server connection
 
-### SQL Server
-
-In this version, [Program.cs](FareLang/FareLang/Program.cs) registers `ApplicationDbContext`. Start a local SQL Server instance. The example uses SQL Server Express, Windows Authentication and a certificate exception for local development. Change `.\SQLEXPRESS` if your instance has a different name.
+1. In SQL Server Management Studio (SSMS), connect to your local instance with Windows Authentication. Select an existing development database or create an empty `FareLangDev` database. Select it in the query window.
+2. In PowerShell, replace `.\SQLEXPRESS` with your instance, for example `(localdb)\MSSQLLocalDB`, and use the database name you selected in SSMS. The certificate exception below is for local development only. If `FARELANG_SECRETS_DIR` is set, check that its files will not override your local connection.
 
 ```powershell
-$env:ConnectionStrings__FareLangSqlServer = 'Server=.\SQLEXPRESS;Database=FareLangDemo;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+$env:ConnectionStrings__FareLangSqlServer = 'Server=.\SQLEXPRESS;Database=FareLangDev;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --check-database
+```
+
+3. In the same SSMS query window, run [verify-sql-server.sql](docs/verify-sql-server.sql). Check that **both the server and database names** match the app output. Report only whether they match. Keep machine names, credentials and private data out of GitHub.
+
+The command reads the two names and exits without starting the website or changing the database. Keep the PowerShell session open to reuse the setting. For Visual Studio, use `ConnectionStrings:FareLangSqlServer` in the web project's **Manage User Secrets**.
+
+**Stop here on an empty database until [#97](https://github.com/Lanceace5432/FareLang/issues/97) provides SQL Server migrations for `ApplicationDbContext`.** The connection check works without tables. Use the [frontend](#run-the-frontend) to try sample fares in the meantime.
+
+### Prepare a sample database after #97
+
+The remaining backend examples require the SQL Server schema. Use a separate, disposable `FareLangDemo` database for sample data. Repeat the [connection check](#check-the-sql-server-connection) with `Database=FareLangDemo` and confirm the target in SSMS before continuing.
+
+```powershell
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
 ```
 
-Your Windows account needs permission to create the database or apply migrations to an existing empty one. To prepare an empty import target, use `--schema-only` **in place of** `--migrate`. This skips the sample rates and leaves existing rows intact.
+Run one database command at a time. `--migrate` applies the schema and seeds sample fares if no versions exist. For an empty import target, use `--schema-only` instead and skip the sample data steps. Both commands stop if EF Core finds no migrations for `ApplicationDbContext`. Specify `--context ApplicationDbContext` when using EF tools.
 
-In SQL Server Management Studio (SSMS), connect to the same instance and select `FareLangDemo`. On a fresh sample database, running `--migrate` twice leaves one version and two rules.
+After running `--migrate` twice on a fresh sample database, check in SSMS for one version and two rules.
 
 ```sql
 SELECT DB_NAME() AS DatabaseName,
@@ -71,24 +80,9 @@ SELECT DB_NAME() AS DatabaseName,
        (SELECT COUNT(*) FROM farelang.FareRules) AS Rules;
 ```
 
-Continue to [start the backend](#start-the-backend).
-
-### PostgreSQL
-
-This version uses `FareLangDbContext`. Start a local PostgreSQL server with `createdb` and `psql` on your PATH. Replace `farelang_local` and `5432` with your local login and port throughout. Use a login that can create databases, or skip `createdb` if you already own an empty `farelang_demo` database.
-
-```powershell
-$env:PGPASSWORD = Read-Host 'Local PostgreSQL password' -MaskInput
-createdb -h 127.0.0.1 -p 5432 -U farelang_local farelang_demo
-$env:ConnectionStrings__FareLangDb = 'Host=127.0.0.1;Port=5432;Database=farelang_demo;Username=farelang_local'
-dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
-```
-
-The password stays in the environment of this shell and its child processes. Close the shell after testing or run `Remove-Item Env:PGPASSWORD` when finished.
-
 ## Start the backend
 
-`--migrate` applies EF Core migrations, seeds version 1 if there are no fare versions, and exits. Start the web server separately. Normal startup leaves the schema unchanged.
+After preparing the sample database, check the local certificate with `dotnet dev-certs https --check --trust`. If needed, run `dotnet dev-certs https --trust` and approve the local development certificate. Start the web server in the same PowerShell session. Normal startup leaves the schema unchanged.
 
 ```powershell
 dotnet run --project FareLang/FareLang --no-build --launch-profile https
@@ -102,7 +96,7 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https
 
 This optional fixture gives the [local calculator](https://localhost:7044/Calculator) one synthetic Modern trip. Use it only in the disposable database created above. Skip it if you already have reviewed stops or plan to import real data.
 
-**SQL Server.** Run this in SSMS with `FareLangDemo` selected. It inserts two rows only when the table is empty.
+Once the SQL Server schema includes `farelang.reviewed_route_stops`, run this in SSMS with `FareLangDemo` selected. It inserts two rows only when the table is empty.
 
 ```sql
 IF DB_NAME() <> N'FareLangDemo' THROW 50000, 'Select FareLangDemo first.', 1;
@@ -113,19 +107,6 @@ IF NOT EXISTS (SELECT 1 FROM farelang.reviewed_route_stops)
     VALUES
         ('DEMO-M', 'out', 'Modern', 1, 'cubao', 'Cubao', 14.6196, 121.0530, 0, 'Estimated', 1),
         ('DEMO-M', 'out', 'Modern', 2, 'quiapo', 'Quiapo', 14.5995, 120.9842, 10, 'Estimated', 1);
-```
-
-**PostgreSQL.** Connect to the local demo database using `psql -h 127.0.0.1 -p 5432 -U farelang_local -d farelang_demo` in a second terminal. Run this once to create the view expected by [RouteData.cs](FareLang/FareLang/Services/RouteData.cs). If the view already exists, inspect it before proceeding.
-
-```sql
-CREATE VIEW farelang.reviewed_route_stops
-    (route_id, trip_id, vehicle, stop_sequence, stop_id, stop_name,
-     latitude, longitude, cumulative_km, confidence, fare_eligible) AS
-VALUES
-    ('DEMO-M', 'out', 'Modern', 1, 'cubao', 'Cubao',
-     14.6196::float8, 121.0530::float8, 0::numeric, 'Estimated', true),
-    ('DEMO-M', 'out', 'Modern', 2, 'quiapo', 'Quiapo',
-     14.5995::float8, 120.9842::float8, 10::numeric, 'Estimated', true);
 ```
 
 Refresh [the route API](https://localhost:7044/api/routes). Expect `source` equal to `database` and two stops. **Cubao → Quiapo** should show 10 km, ₱31.50 regular and ₱25.00 discounted with version 1. The reverse direction has no matching trip.
@@ -143,7 +124,7 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https
 2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Saving a draft leaves public prices unchanged. Use the demo database for edits.
 3. Sign out and revisit the editor. It should redirect to login again.
 
-The SQL Server revision uses one configured administrator. On the earlier PostgreSQL build, the configured owner can sign in directly without submitting an account request.
+The configured owner can sign in directly. The [single-administrator change](https://github.com/Lanceace5432/FareLang/pull/134) removes account requests separately.
 
 ## How fares work
 
@@ -189,7 +170,7 @@ Expect six NUnit cases covering invalid login fields and draft restoration. See 
 | Symptom | What to check |
 |---|---|
 | Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
-| The database cannot be opened | Check the provider in `Program.cs`, the local database service and the connection variable in the current shell. Reapply the local settings after opening a new terminal. |
+| The database cannot be opened | Check `UseSqlServer` in `Data/SqlServerSetup.cs`, the local SQL Server service and `ConnectionStrings__FareLangSqlServer` in this shell. Repeat the [connection check](#check-the-sql-server-connection) before starting the app. |
 | The calculator shows old data | Check `/api/routes` on the same port, then use **Refresh routes**. The browser may be using a saved snapshot. |
 | The map background is blank | Leaflet and map tiles may require internet access. The manual quote works locally. **Report a problem** also opens an external LTFRB form. |
 | Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |

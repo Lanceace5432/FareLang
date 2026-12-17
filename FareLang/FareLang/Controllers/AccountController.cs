@@ -14,19 +14,18 @@ public class AccountController(AdminCredentials credentials, ILogger<AccountCont
 {
     [AllowAnonymous]
     [HttpGet("/Admin/Account/Login")]
-    [HttpGet("/Account/Login")]
     public IActionResult Login() => User.IsInRole(AdminCredentials.Role)
         ? LocalRedirect("~/Admin") : View(new AdminLoginViewModel());
 
     [AllowAnonymous]
     [EnableRateLimiting("AdminLogin")]
+    [ValidateAntiForgeryToken]
     [HttpPost("/Admin/Account/Login")]
-    [HttpPost("/Account/Login")]
     public async Task<IActionResult> Login([FromForm] AdminLoginViewModel model)
     {
         if (ModelState.IsValid)
         {
-            var email = await credentials.AuthenticateAsync(model.Email, model.Password);
+            var email = credentials.Authenticate(model.Email, model.Password);
             if (email != null)
             {
                 var identity = new ClaimsIdentity(
@@ -51,6 +50,7 @@ public class AccountController(AdminCredentials credentials, ILogger<AccountCont
     [HttpGet("/Admin")]
     public IActionResult Index() => View();
 
+    [ValidateAntiForgeryToken]
     [HttpPost("/Admin/Account/Logout")]
     [HttpPost("/Account/Logout")]
     public async Task<IActionResult> Logout()

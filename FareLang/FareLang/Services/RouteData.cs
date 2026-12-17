@@ -20,11 +20,11 @@ public static class RouteDataRegistration
         if (demo)
             services.AddSingleton<IRouteData, DemoRouteData>();
         else
-            services.AddScoped<IRouteData, PostgresRouteData>();
+            services.AddScoped<IRouteData, DatabaseRouteData>();
     }
 }
 
-internal sealed class PostgresRouteData(FareLangDbContext db) : IRouteData
+internal sealed class DatabaseRouteData(FareLangDbContext db) : IRouteData
 {
     public string Source => "database";
 
@@ -36,8 +36,10 @@ internal sealed class PostgresRouteData(FareLangDbContext db) : IRouteData
                    latitude AS "Lat", longitude AS "Lng", cumulative_km AS "CumulativeKm",
                    confidence AS "Confidence", fare_eligible AS "FareEligible"
             FROM farelang.reviewed_route_stops
-            LIMIT {RouteSnapshot.MaxReadings + 1}
-            """).ToListAsync(cancellationToken);
+            """)
+            .OrderBy(row => row.RouteId).ThenBy(row => row.TripId).ThenBy(row => row.Sequence)
+            .Take(RouteSnapshot.MaxReadings + 1)
+            .ToListAsync(cancellationToken);
 }
 
 internal sealed class DemoRouteData : IRouteData

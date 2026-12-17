@@ -50,15 +50,15 @@
     text-align: center;
 }
 
-.login-subtitle, .login-request {
+.login-subtitle, .account-link {
     color: var(--color-grey-text);
     font-size: var(--text-label);
     text-align: center;
 }
 
 .login-subtitle { margin: 10px 0 24px; }
-.login-request { margin: 18px 0 0; }
-.login-request a {
+.account-link { margin: 18px 0 0; }
+.account-link a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -107,11 +107,6 @@
 }
 .login-submit:active { transform: translateY(1px); }
 
-.request-result-card { max-width: 400px; text-align: center; }
-.request-result-card h1 { font-size: 1.375rem; }
-.request-result-icon { display: block; margin: 0 auto 24px; object-fit: contain; }
-.request-result-card .login-submit { max-width: 260px; margin-inline: auto; }
-
 .login-errors.validation-summary-valid, .login-field-error:empty { display: none; }
 .login-errors, .login-field-error { color: #b42318; font-size: var(--text-label); }
 .login-errors.validation-summary-errors {
@@ -123,7 +118,6 @@
 }
 .login-errors ul { margin: 0; padding: 0; list-style: none; }
 .login-field-error { display: block; margin-top: 8px; }
-
 
 /* Keep the clouds proportional to the original 1440px artwork. */
 .login-art {
