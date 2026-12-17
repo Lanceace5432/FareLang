@@ -742,11 +742,12 @@ body {
         max-height: max(190px, min(60dvh, 100dvh - 296px));
     }
 
-    .left-col.open .panel { scroll-behavior: smooth; }
+    .left-col.open .panel { scroll-behavior: smooth; scroll-padding-top: 52px; }
 
     .left-col.open .tab {
         position: sticky;
-        top: 0;
+        top: -4px;
+        box-shadow: 0 4px white;
         z-index: 2;
         background: #fff;
     }
@@ -848,3 +849,8 @@ body {
 
 #map .route-sketch { display: block; width: 100%; height: 100%; background-color: #eef3fa; }
 #map .route-sketch-label { position: absolute; bottom: 23%; left: 5%; font-size: .8rem; font-weight: 700; color: #123d88; }
+
+.stop-error:empty { display: none; }
+@media (max-width: 900px) {
+    .left-col:not(.open) .stop-error, .fare-expanded .locate-btn { display: none; }
+}

@@ -1,8 +1,9 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v13';
+const cacheName = 'farelang-calculator-v14';
 const shell = '/Calculator/Offline';
 const assets = [
+    '/lib/bootstrap/dist/css/bootstrap.min.css',
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
     '/js/coverage.js', '/js/coverage-path.js', '/js/coverage-index.js', '/css/coverage.css',
     ...Array.from({ length: 6 }, (_, i) => '/coverage/osm-20261206-' + (i + 1) + '.json'),

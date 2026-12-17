@@ -240,6 +240,9 @@ function pointsChanged() {
 
 function select(kind, stop) {
     $('mapMessage').hidden = true;
+    const field = inputs[kind];
+    field.removeAttribute('aria-invalid');
+    $(field.id + 'Error').textContent = '';
     points[kind] = stop;
     selecting = kind === 'origin' && stop ? 'destination' : kind;
     pointsChanged();
@@ -253,7 +256,10 @@ for (const [kind, input] of Object.entries(inputs)) {
         select(kind, stops.find(stop => stop.label.toLowerCase() === value) ?? null);
     });
     input.addEventListener('change', () => {
-        if (input.value && !points[kind]) showMessage('Choose a stop from the list.');
+        if (input.value && !points[kind]) {
+            input.setAttribute('aria-invalid', 'true');
+            $(input.id + 'Error').textContent = 'Choose a stop from the list.';
+        }
     });
 }
 
