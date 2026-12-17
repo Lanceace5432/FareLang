@@ -70,15 +70,22 @@ namespace FareLang.Tests
         }
 
         [Theory]
-        [InlineData(-1)]
-        [InlineData(99)]
-        public void UndefinedPassenger_IsRejectedBeforeMatrixLookup(int value)
+        [InlineData(JeepneyType.Modern, 0, PassengerType.Student, "distanceKm")]
+        [InlineData(JeepneyType.Modern, 51, PassengerType.Student, "distanceKm")]
+        [InlineData((JeepneyType)99, 7, PassengerType.Student, "type")]
+        [InlineData(JeepneyType.Modern, 7, (PassengerType)(-1), "passengerType")]
+        [InlineData(JeepneyType.Modern, 7, (PassengerType)99, "passengerType")]
+        public async Task InvalidQuote_IsRejectedBeforeMatrixLookup(
+            JeepneyType type, int distanceKm, PassengerType passenger, string parameter)
         {
-            var service = new FareCalculationService(
-                new InMemoryFareMatrixRepository(Array.Empty<FareMatrixVersion>()));
+            var repository = new RecordingRepository();
+            var service = new FareCalculationService(repository);
 
-            Assert.Throws<ArgumentOutOfRangeException>(() =>
-                service.CalculateFareQuote(JeepneyType.Modern, 7m, (PassengerType)value));
+            var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+                service.CalculateFareQuoteAsync(type, distanceKm, passenger));
+
+            Assert.Equal(parameter, error.ParamName);
+            Assert.Empty(repository.LookupDates);
         }
 
         [Fact]
@@ -95,11 +102,11 @@ namespace FareLang.Tests
             Assert.Equal(quote.RegularFare, quote.FinalFare);
         }
 
-        private sealed class RecordingRepository(FareMatrixVersion version) : IFareMatrixRepository
+        private sealed class RecordingRepository(FareMatrixVersion? version = null) : IFareMatrixRepository
         {
             public List<DateOnly> LookupDates { get; } = new();
 
-            public FareMatrixVersion GetVersionInEffect(DateOnly date)
+            public FareMatrixVersion? GetVersionInEffect(DateOnly date)
             {
                 LookupDates.Add(date);
                 return version;
