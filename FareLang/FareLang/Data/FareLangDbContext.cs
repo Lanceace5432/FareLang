@@ -12,6 +12,10 @@ namespace FareLang.Data
         {
         }
 
+        protected FareLangDbContext(DbContextOptions options) : base(options)
+        {
+        }
+
         public DbSet<FareMatrixVersionEntity> FareMatrixVersions
             => Set<FareMatrixVersionEntity>();
 

@@ -4,39 +4,79 @@ using FareLang.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Data.SqlClient;
 using System.Threading.RateLimiting;
 
 namespace FareLang
 {
     public class Program
     {
-        public static async Task Main(string[] args)
+        private static readonly string[] DatabaseCommands = ["--check-database", "--migrate", "--schema-only"];
+
+        public static async Task<int> Main(string[] args)
         {
             if (args is ["--hash-admin-password"])
             {
                 AdminCredentials.WritePasswordHash();
-                return;
+                return 0;
             }
 
-            var migrate = args is ["--migrate"];
-            var builder = WebApplication.CreateBuilder(migrate ? [] : args);
-            await using var app = CreateApp(builder);
-
-            // Only the backend setup command may apply migrations or seed rates.
-            if (migrate)
+            // A malformed database command must never fall through to the web server.
+            if (args.Any(arg => DatabaseCommands.Contains(arg.Split('=', 2)[0], StringComparer.OrdinalIgnoreCase)))
             {
-                if (app.Environment.IsEnvironment("Frontend"))
-                    throw new InvalidOperationException("Use a backend profile for migrations.");
-                await using var scope = app.Services.CreateAsyncScope();
-                var db = scope.ServiceProvider.GetRequiredService<FareLangDbContext>();
-                await db.Database.MigrateAsync();
-                return;
+                if (args.Length != 1 || !DatabaseCommands.Contains(args[0]))
+                {
+                    Console.Error.WriteLine("Use exactly one database command with no extra arguments: " +
+                        string.Join(", ", DatabaseCommands));
+                    return 2;
+                }
+                return await RunDatabaseCommandAsync(args[0]);
             }
 
+            await using var app = CreateApp(WebApplication.CreateBuilder(args));
             await app.RunAsync();
+            return 0;
         }
 
-        public static WebApplication CreateApp(WebApplicationBuilder builder)
+        private static async Task<int> RunDatabaseCommandAsync(string command)
+        {
+            try
+            {
+                var builder = WebApplication.CreateBuilder();
+                if (builder.Environment.IsEnvironment("Frontend"))
+                    throw new InvalidOperationException("Use the https backend profile for database commands.");
+
+                await using var app = CreateApp(builder, seedSampleFares: command == "--migrate");
+                await using var scope = app.Services.CreateAsyncScope();
+                var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+                if (command == "--check-database")
+                {
+                    await SqlServerSetup.CheckDatabaseAsync(db);
+                    return 0;
+                }
+
+                if (!db.Database.GetMigrations().Any())
+                    throw new InvalidOperationException(
+                        "No SQL Server migrations found for ApplicationDbContext. " +
+                        "Use --check-database to verify the connection before schema setup.");
+                await db.Database.MigrateAsync();
+                return 0;
+            }
+            catch (InvalidOperationException ex)
+            {
+                Console.Error.WriteLine(ex.Message);
+            }
+            catch (SqlException ex)
+            {
+                Console.Error.WriteLine($"SQL Server error {ex.Number}. Check the instance, database and access permissions.");
+            }
+            return 1;
+        }
+
+        public static WebApplication CreateApp(WebApplicationBuilder builder) =>
+            CreateApp(builder, seedSampleFares: false);
+
+        private static WebApplication CreateApp(WebApplicationBuilder builder, bool seedSampleFares)
         {
             builder.Services.AddControllersWithViews(options =>
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
@@ -107,18 +147,7 @@ namespace FareLang
                 if (builder.Configuration["FARELANG_SECRETS_DIR"] is { Length: > 0 } directory)
                     builder.Configuration.AddKeyPerFile(directory, optional: false);
 
-                var connectionString = builder.Configuration.GetConnectionString("FareLangDb");
-                if (string.IsNullOrWhiteSpace(connectionString))
-                    throw new InvalidOperationException(
-                        "Set ConnectionStrings:FareLangDb on the backend or use the frontend launch profile.");
-
-                builder.Services.AddDbContext<FareLangDbContext>(options => options
-                    .UseNpgsql(connectionString, postgres =>
-                        postgres.MigrationsHistoryTable("__EFMigrationsHistory", "farelang"))
-                    .UseAsyncSeeding((context, _, _) =>
-                        FareMatrixSeeder.SeedAsync((FareLangDbContext)context))
-                    .UseSeeding((context, _) =>
-                        FareMatrixSeeder.Seed((FareLangDbContext)context)));
+                builder.Services.AddFareLangDatabase(builder.Configuration, seedSampleFares);
                 builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
                 builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
                 builder.Services.AddScoped<FareMatrixService>();

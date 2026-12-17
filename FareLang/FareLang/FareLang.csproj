@@ -10,6 +10,10 @@
   <ItemGroup>
     <Content Remove="Data/PilotMap.json" />
     <EmbeddedResource Include="Data/PilotMap.json" LogicalName="FareLang.PilotMap.json" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.14" />
+    <!-- Override the vulnerable 9.0.11 dependency of SqlClient 6.1.7. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <!-- Required to compile the historical PostgreSQL migrations. -->
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.14">
       <PrivateAssets>all</PrivateAssets>
