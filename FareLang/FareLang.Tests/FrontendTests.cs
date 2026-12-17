@@ -19,7 +19,9 @@ public class FrontendTests
             EnvironmentName = environment
         });
         builder.WebHost.UseTestServer();
+        builder.Configuration["FARELANG_SECRETS_DIR"] = null;
         builder.Configuration["ConnectionStrings:FareLangDb"] = "";
+        builder.Configuration["ConnectionStrings:FareLangSqlServer"] = "";
         return builder;
     }
 
@@ -31,6 +33,7 @@ public class FrontendTests
         using var client = app.GetTestClient();
         using var scope = app.Services.CreateScope();
         Assert.Null(scope.ServiceProvider.GetService<FareLangDbContext>());
+        Assert.Null(scope.ServiceProvider.GetService<ApplicationDbContext>());
         Assert.Null(scope.ServiceProvider.GetService<IFareMatrixDraftRepository>());
         var request = await client.GetStringAsync("/Admin/Account/Request");
         Assert.Contains("Account requests unavailable", request);
@@ -53,6 +56,7 @@ public class FrontendTests
         const string email = "test@example.test";
         var password = Guid.NewGuid().ToString();
         builder.Configuration["ConnectionStrings:FareLangDb"] = "Host=unused";
+        builder.Configuration["ConnectionStrings:FareLangSqlServer"] = "Server=unused;Database=unused";
         builder.Configuration["Admin:Email"] = email;
         builder.Configuration["Admin:PasswordHash"] = new PasswordHasher<string>().HashPassword(email, password);
         await using var app = Program.CreateApp(builder);
@@ -66,7 +70,9 @@ public class FrontendTests
     [InlineData("Production")]
     public void BackendRequiresAConnection(string environment)
     {
-        var error = Assert.Throws<InvalidOperationException>(() => Program.CreateApp(Builder(environment)));
-        Assert.Contains("ConnectionStrings:FareLangDb", error.Message);
+        var builder = Builder(environment);
+        builder.Configuration["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=legacy";
+        var error = Assert.Throws<InvalidOperationException>(() => Program.CreateApp(builder));
+        Assert.Contains("ConnectionStrings:FareLangSqlServer", error.Message);
     }
 }

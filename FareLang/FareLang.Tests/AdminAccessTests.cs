@@ -38,8 +38,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         // Quotes and draft edits use the same isolated database across HTTP requests.
         await _connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<FareLangDbContext>().UseSqlite(_connection).Options;
-        await using var db = new FareLangDbContext(options);
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options;
+        await using var db = new ApplicationDbContext(options);
         await db.Database.EnsureCreatedAsync();
         await FareMatrixSeeder.SeedAsync(db);
         (await db.FareMatrixVersions.SingleAsync()).EffectiveDate = new DateOnly(2020, 1, 1);
@@ -48,7 +48,8 @@ public sealed class AdminAccessTests : IAsyncLifetime
             services.Replace(ServiceDescriptor.Singleton(options)));
         builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=unused",
+            ["FARELANG_SECRETS_DIR"] = null,
+            ["ConnectionStrings:FareLangSqlServer"] = "Server=localhost;Database=unused;Integrated Security=True",
             ["Admin:Email"] = Email,
             ["Admin:PasswordHash"] = new PasswordHasher<string>().HashPassword(Email, _password)
         });

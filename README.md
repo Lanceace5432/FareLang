@@ -118,6 +118,26 @@ On HTTPS or localhost, a service worker saves the anonymous calculator page, loc
 
 ## Set up the backend
 
+### Check the SQL Server connection before creating tables ([#96](https://github.com/Lanceace5432/FareLang/issues/96))
+
+The backend on this branch uses [SQL Server](FareLang/FareLang/Data/SqlServerSetup.cs) through `ApplicationDbContext`. The PostgreSQL instructions below apply only to older checkouts that call `UseNpgsql`. The frontend profile uses sample data and skips database registration.
+
+1. In SQL Server Management Studio (SSMS), use Windows Authentication to connect to a local development instance. Create an empty `FareLangDev` database if needed, then select it in the query window.
+2. After building the solution, run the following from the repository root in PowerShell. Change `.\SQLEXPRESS` to your instance, such as `(localdb)\MSSQLLocalDB`, and change the database name if needed. The certificate exception is for local development only.
+
+```powershell
+$env:ConnectionStrings__FareLangSqlServer = 'Server=.\SQLEXPRESS;Database=FareLangDev;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --check-database
+```
+
+3. Run [verify-sql-server.sql](docs/verify-sql-server.sql) in SSMS. Both names must match the command output. The command reads the names and exits without starting the website, applying migrations or inserting data.
+
+The PowerShell setting lasts for the current session. For Visual Studio, set `ConnectionStrings:FareLangSqlServer` in the web project's **Manage User Secrets**. Keep credentials out of Git. The old `FareLangDb` key cannot supply the runtime connection. If you use `FARELANG_SECRETS_DIR`, check that its files do not override your local settings.
+
+**Stop here on an empty database until [#97](https://github.com/Lanceace5432/FareLang/issues/97) supplies the SQL Server migration.** The check above verifies connectivity only. Database-backed pages need their tables and data. Both `--migrate` and `--schema-only` stop when there are no migrations for `ApplicationDbContext`. Use one database command at a time. Select `--context ApplicationDbContext` with EF tools.
+
+### Backend setup for other project stages
+
 Use the [`https` profile](FareLang/FareLang/Properties/launchSettings.json) for local backend development. Run the restore and build steps above first. Check the development certificate with `dotnet dev-certs https --check --trust`. If necessary, trust it with `dotnet dev-certs https --trust`.
 
 Choose **one** setup below. Confirm the target is a disposable development database before applying migrations. Normal startup leaves the schema alone. Keep secrets out of source control, screenshots and logs.
