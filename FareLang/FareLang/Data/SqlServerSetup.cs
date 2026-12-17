@@ -39,7 +39,7 @@ internal static class SqlServerSetup
             }
         });
 
-        // Repositories and account services share the same scoped SQL Server connection.
+        // Existing fare repositories share the same scoped SQL Server context.
         services.AddScoped<FareLangDbContext>(sp => sp.GetRequiredService<ApplicationDbContext>());
     }
 

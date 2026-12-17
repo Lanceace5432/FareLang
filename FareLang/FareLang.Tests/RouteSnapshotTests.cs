@@ -477,7 +477,7 @@ public sealed class RouteSnapshotTests
         builder.Services.AddControllers();
         builder.Services.AddSingleton<IFareMatrixRepository>(new InMemoryFareMatrixRepository([Matrix]));
         if (connection != null)
-            builder.Services.AddDbContext<FareLangDbContext>(o => o.UseSqlite(connection));
+            builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(connection));
         builder.Services.AddRouteData(demo: connection == null);
         var app = builder.Build();
         app.MapControllers();

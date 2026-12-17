@@ -8,12 +8,12 @@ FareLang runs on **localhost**. Try the sample trips without a database, or conn
 |---|---|---|
 | Try the calculator without a database | [Run the frontend](#run-the-frontend) | [Calculator](http://localhost:5020/Calculator) |
 | Work with stored fares and drafts | [Set up the backend](#set-up-the-backend) | [Manual quote](https://localhost:7044/FareQuote) |
-| Test the map against a database | [Add sample stops](#add-sample-stops) | [Route data](https://localhost:7044/api/routes) |
+| Test the map against a database | [Check route data](#check-route-data) | [Route data](https://localhost:7044/api/routes) |
 | Manage fares | [Administrator sign-in](#administrator-sign-in) | [Admin](https://localhost:7044/Admin) |
 
 ## Build from a clean checkout
 
-Use Git, the **.NET 10 SDK** and PowerShell 7. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet. To review [#139](https://github.com/Lanceace5432/FareLang/pull/139) before it merges, replace `revision` in the clone command with `rev-02-01-sqlserver-context`.
+Use Git, the **.NET 10 SDK** and PowerShell 7. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet.
 
 ```powershell
 git clone --branch revision https://github.com/Lanceace5432/FareLang.git
@@ -60,11 +60,26 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --ch
 
 The command reads the two names and exits without starting the website or changing the database. Keep the PowerShell session open to reuse the setting. For Visual Studio, use `ConnectionStrings:FareLangSqlServer` in the web project's **Manage User Secrets**.
 
-**Stop here on an empty database until [#97](https://github.com/Lanceace5432/FareLang/issues/97) provides SQL Server migrations for `ApplicationDbContext`.** The connection check works without tables. Use the [frontend](#run-the-frontend) to try sample fares in the meantime.
+### Prepare an empty import database
 
-### Prepare a sample database after #97
+Use **SQL Server 2019 or later** with a fresh database for the [Code First migration](docs/REV-02.02.md). Keep earlier prototype databases separate. After confirming the target above, run the following command twice.
 
-The remaining backend examples require the SQL Server schema. Use a separate, disposable `FareLangDemo` database for sample data. Repeat the [connection check](#check-the-sql-server-connection) with `Database=FareLangDemo` and confirm the target in SSMS before continuing.
+```powershell
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --schema-only
+```
+
+Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. Use an empty target for [#99](https://github.com/Lanceace5432/FareLang/issues/99).
+
+### Prepare a sample database
+
+Create a separate, disposable `FareLangDemo` database in SSMS. Switch the PowerShell connection to it so the import target stays empty. Adjust the instance name if needed.
+
+```powershell
+$env:ConnectionStrings__FareLangSqlServer = 'Server=.\SQLEXPRESS;Database=FareLangDemo;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --check-database
+```
+
+Confirm the [connection check](#check-the-sql-server-connection) shows `FareLangDemo` on the same server as SSMS. Then run the sample setup twice.
 
 ```powershell
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
@@ -90,26 +105,13 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https
 
 1. Open [Fare Quote](https://localhost:7044/FareQuote). Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
 2. Compare the result with the 7 km row in the [Modern](https://localhost:7044/FareMatrix/EJeep) guide. The [Traditional guide](https://localhost:7044/FareMatrix/Traditional) shows ₱20.00 regular and ₱16.00 discounted at 7 km.
-3. For stop selection, [add sample stops](#add-sample-stops). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) while manual quotes still work.
+3. For stop selection, [check route data](#check-route-data). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) while manual quotes still work.
 
-## Add sample stops
+## Check route data
 
-This optional fixture gives the [local calculator](https://localhost:7044/Calculator) one synthetic Modern trip. Use it only in the disposable database created above. Skip it if you already have reviewed stops or plan to import real data.
+The backend reads `farelang.reviewed_route_stops`. Both stop views are read-only. The [transfer guide](docs/REV-02.02.md) lists the raw tables that supply the stops, distance readings and service reviews. After import, compare the view counts in SSMS and check that the [route API](https://localhost:7044/api/routes) returns `source` equal to `database`.
 
-Once the SQL Server schema includes `farelang.reviewed_route_stops`, run this in SSMS with `FareLangDemo` selected. It inserts two rows only when the table is empty.
-
-```sql
-IF DB_NAME() <> N'FareLangDemo' THROW 50000, 'Select FareLangDemo first.', 1;
-IF NOT EXISTS (SELECT 1 FROM farelang.reviewed_route_stops)
-    INSERT INTO farelang.reviewed_route_stops
-        (route_id, trip_id, vehicle, stop_sequence, stop_id, stop_name,
-         latitude, longitude, cumulative_km, confidence, fare_eligible)
-    VALUES
-        ('DEMO-M', 'out', 'Modern', 1, 'cubao', 'Cubao', 14.6196, 121.0530, 0, 'Estimated', 1),
-        ('DEMO-M', 'out', 'Modern', 2, 'quiapo', 'Quiapo', 14.5995, 120.9842, 10, 'Estimated', 1);
-```
-
-Refresh [the route API](https://localhost:7044/api/routes). Expect `source` equal to `database` and two stops. **Cubao → Quiapo** should show 10 km, ₱31.50 regular and ₱25.00 discounted with version 1. The reverse direction has no matching trip.
+Before import, use the [local rollback test](docs/REV-02.02.md#test-the-two-views) to exercise both directions on SQL Server Express. Use the [frontend profile](#run-the-frontend) for an interactive demo with sample stops.
 
 ## Administrator sign-in
 

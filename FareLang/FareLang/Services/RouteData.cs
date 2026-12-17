@@ -24,19 +24,13 @@ public static class RouteDataRegistration
     }
 }
 
-internal sealed class DatabaseRouteData(FareLangDbContext db) : IRouteData
+internal sealed class DatabaseRouteData(ApplicationDbContext db) : IRouteData
 {
     public string Source => "database";
 
     // Read one extra row so an oversized feed is rejected, never silently truncated.
     public async Task<IReadOnlyList<RouteStop>> ReadAsync(CancellationToken cancellationToken) =>
-        await db.Database.SqlQuery<RouteStop>($"""
-            SELECT route_id AS "RouteId", trip_id AS "TripId", vehicle AS "Vehicle",
-                   stop_sequence AS "Sequence", stop_id AS "StopId", stop_name AS "Name",
-                   latitude AS "Lat", longitude AS "Lng", cumulative_km AS "CumulativeKm",
-                   confidence AS "Confidence", fare_eligible AS "FareEligible"
-            FROM farelang.reviewed_route_stops
-            """)
+        await db.ReviewedRouteStops
             .OrderBy(row => row.RouteId).ThenBy(row => row.TripId).ThenBy(row => row.Sequence)
             .Take(RouteSnapshot.MaxReadings + 1)
             .ToListAsync(cancellationToken);
