@@ -10,6 +10,17 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
     public DateOnly Today => DateOnly.FromDateTime(Now.AddHours(8));
 
+    public async Task<FareMatrixDraftModel> GetManagementAsync()
+    {
+        var model = await GetEditorAsync();
+        if (!model.Revision.HasValue && model.LatestPublishedDate < Today)
+            model.EffectiveDate = Today;
+        return model;
+    }
+
+    public async Task<FareMatrixHistoryModel> GetHistoryPageAsync() =>
+        new(await GetEditorAsync(), Today, await HistoryAsync());
+
     public async Task<FareMatrixDraftModel> GetEditorAsync()
     {
         var model = new FareMatrixDraftModel();

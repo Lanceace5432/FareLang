@@ -124,7 +124,9 @@ namespace FareLang
                 builder.Services.AddScoped<FareMatrixService>();
             }
             builder.Services.AddRouteData(frontend);
-            builder.Services.AddScoped<FareCalculationService>();
+            builder.Services.AddScoped<IFareMatrixReader>(sp => sp.GetRequiredService<IFareMatrixRepository>());
+            builder.Services.AddScoped<IFareQuoteService, FareCalculationService>();
+            builder.Services.AddScoped<IFareGuideService, FareGuideService>();
 
             var app = builder.Build();
 

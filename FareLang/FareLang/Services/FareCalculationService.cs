@@ -9,7 +9,12 @@ namespace FareLang.Services
         Modern
     }
 
-    public class FareCalculationService
+    public interface IFareQuoteService
+    {
+        Task<FareQuote> CalculateFareQuoteAsync(JeepneyType type, decimal distanceKm, PassengerType passengerType);
+    }
+
+    public class FareCalculationService : IFareQuoteService
     {
         public const decimal BaseDistanceKm = 4m;
         private const decimal RoundingIncrement = 0.25m;
@@ -58,12 +63,27 @@ namespace FareLang.Services
         public FareQuote CalculateFareQuote(
             JeepneyType type, decimal distanceKm, PassengerType passengerType, DateOnly date)
         {
+            var discount = ValidateQuote(type, distanceKm, passengerType);
+            return Price(_repository.GetVersionInEffect(date), type, distanceKm, passengerType, discount);
+        }
+
+        public async Task<FareQuote> CalculateFareQuoteAsync(
+            JeepneyType type, decimal distanceKm, PassengerType passengerType)
+        {
+            var discount = ValidateQuote(type, distanceKm, passengerType);
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+            var version = await _repository.GetVersionInEffectAsync(today);
+            return Price(version, type, distanceKm, passengerType, discount);
+        }
+
+        private static decimal ValidateQuote(JeepneyType type, decimal distanceKm, PassengerType passengerType)
+        {
             if (!Enum.IsDefined(type))
                 throw new ArgumentOutOfRangeException(nameof(type), "Invalid jeepney type.");
 
             ValidateDistance(distanceKm);
 
-            decimal discountRate = passengerType switch
+            return passengerType switch
             {
                 PassengerType.Regular => 0m,
                 PassengerType.Student or PassengerType.SeniorCitizen or PassengerType.Pwd
@@ -71,9 +91,12 @@ namespace FareLang.Services
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(passengerType), "Invalid passenger type.")
             };
+        }
 
-            FareMatrixVersion version = _repository.GetVersionInEffect(date)
-                ?? throw new FareMatrixUnavailableException();
+        private static FareQuote Price(FareMatrixVersion? version, JeepneyType type, decimal distanceKm,
+            PassengerType passengerType, decimal discountRate)
+        {
+            if (version is null) throw new FareMatrixUnavailableException();
 
             if (!version.Rules.TryGetValue(type, out FareRule? rule) || rule == null)
                 throw new InvalidFareRuleException();

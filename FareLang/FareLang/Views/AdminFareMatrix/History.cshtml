@@ -1,10 +1,9 @@
 @using FareLang.Services
-@model IReadOnlyList<PublishedMatrix>
+@model FareMatrixHistoryModel
 @{
     Layout = "_EditorLayout";
     ViewData["Title"] = "Publication history";
-    var editor = (FareMatrixDraftModel)ViewData["Editor"]!;
-    var today = (DateOnly)ViewData["Today"]!;
+    var editor = Model.Editor;
 }
 <main class="matrix-editor fare-workspace">
     <h1>Publication history</h1>
@@ -17,11 +16,11 @@
     {
         <p>Finish or discard the current draft before restoring another version.</p>
     }
-    @foreach (var item in Model)
+    @foreach (var item in Model.Publications)
     {
         var version = item.Version;
         <section class="matrix-editor-card matrix-editor-section">
-            <h2>Version @version.VersionNumber · @item.State(today, editor.Current?.VersionNumber)</h2>
+            <h2>Version @version.VersionNumber · @item.State(Model.Today, editor.Current?.VersionNumber)</h2>
             <p>Effective @version.EffectiveDate.ToString("d MMM yyyy") · Manila</p>
             @if (item.PublishedAtUtc is { } stamp)
             {
