@@ -10,7 +10,7 @@ namespace FareLang.Tests
     public class FareQuoteControllerTests
     {
         [Fact]
-        public void ValidInput_ReturnsCorrectFare()
+        public async Task ValidInput_ReturnsCorrectFare()
         {
             var repository = new InMemoryFareMatrixRepository();
             var service = new FareCalculationService(repository);
@@ -23,7 +23,7 @@ namespace FareLang.Tests
                 DistanceKm = 6
             };
 
-            var result = controller.Calculate(model);
+            var result = await controller.Calculate(model);
 
             var view = Assert.IsType<ViewResult>(result);
             var returnedModel =
@@ -37,7 +37,7 @@ namespace FareLang.Tests
         }
 
         [Fact]
-        public void MissingMatrix_ShowsErrorMessage()
+        public async Task MissingMatrix_ShowsErrorMessage()
         {
             var repository = new InMemoryFareMatrixRepository(
                 Array.Empty<FareMatrixVersion>());
@@ -52,7 +52,7 @@ namespace FareLang.Tests
                 DistanceKm = 6
             };
 
-            var result = controller.Calculate(model);
+            var result = await controller.Calculate(model);
 
             Assert.IsType<ViewResult>(result);
             Assert.False(controller.ModelState.IsValid);
@@ -62,7 +62,7 @@ namespace FareLang.Tests
         }
 
         [Fact]
-        public void InvalidRate_ShowsRuleErrorInsteadOfMissingMatrix()
+        public async Task InvalidRate_ShowsRuleErrorInsteadOfMissingMatrix()
         {
             var version = new FareMatrixVersion(
                 1, new DateOnly(2020, 1, 1), FareMatrixStatus.Published,
@@ -79,7 +79,7 @@ namespace FareLang.Tests
                 DistanceKm = 6m
             };
 
-            controller.Calculate(model);
+            await controller.Calculate(model);
 
             Assert.Null(model.Quote);
             var error = Assert.Single(controller.ModelState[string.Empty]!.Errors);
@@ -95,7 +95,7 @@ namespace FareLang.Tests
         [InlineData(1, 6, null, "PassengerType")]
         [InlineData(1, 6, -1, "PassengerType")]
         [InlineData(1, 6, 4, "PassengerType")]
-        public void InvalidInput_ReportsTheFieldAndClearsAnyPreviousQuote(
+        public async Task InvalidInput_ReportsTheFieldAndClearsAnyPreviousQuote(
             int? type, int? distance, int? passenger, string field)
         {
             var controller = new FareQuoteController(new FareCalculationService(
@@ -108,7 +108,7 @@ namespace FareLang.Tests
                 Quote = new FareQuote(21.75m, 1, new DateOnly(2026, 9, 28))
             };
 
-            var view = Assert.IsType<ViewResult>(controller.Calculate(model));
+            var view = Assert.IsType<ViewResult>(await controller.Calculate(model));
 
             Assert.Equal("Index", view.ViewName);
             Assert.Null(model.Quote);

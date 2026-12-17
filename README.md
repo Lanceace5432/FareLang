@@ -1,209 +1,198 @@
 # FareLang
 
-FareLang helps Metro Manila riders check jeepney fares. Choose two stops, a Traditional or Modern jeepney, and a passenger type. The calculator shows the source of the distance and whether the fare may be out of date.
+FareLang is an ASP.NET Core MVC app for estimating Metro Manila jeepney fares. Choose two stops or enter a distance, select a Traditional or Modern jeepney, and compare regular and discounted fares.
 
-[Live calculator](https://farelang.vercel.app/Calculator) · [Stable branch](https://github.com/Lanceace5432/FareLang/tree/stable) · [Kanban board](https://github.com/users/Lanceace5432/projects/4) · [Route data contract](docs/route-stops.sql)
+FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 
-## Project status
+| Goal | Where to start | Local URL |
+|---|---|---|
+| Try the calculator without a database | [Run the frontend](#run-the-frontend) | [Calculator](http://localhost:5020/Calculator) |
+| Work with stored fares and drafts | [Set up the backend](#set-up-the-backend) | [Manual quote](https://localhost:7044/FareQuote) |
+| Test the map against a database | [Add sample stops](#add-sample-stops) | [Route data](https://localhost:7044/api/routes) |
+| Manage fares | [Administrator sign-in](#administrator-sign-in) | [Admin](https://localhost:7044/Admin) |
 
-**16 December 2026 · 20 of 20 active Kanban tasks complete (100%).** The release includes the fare calculator, published fare guides, administrator tools, offline access and a direct link to LTFRB complaints.
+## Build from a clean checkout
 
-**Mapped fares are estimates.** Two tasks are archived until the required datasets are available. BE-19 covers current operators, platforms and vehicle eligibility. BE-20 covers independently measured distances. Both [published fare guides](docs/fare-matrix-audit.md) were checked through 50 km. The imported routes still lack independent distance and service confirmation.
+Use Git, the **.NET 10 SDK** and PowerShell 7. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet.
 
-## Explore mapped trips
+```powershell
+git clone --branch revision https://github.com/Lanceace5432/FareLang.git
+cd FareLang
+dotnet restore FareLang/FareLang.slnx
+dotnet build FareLang/FareLang.slnx --no-restore
+```
 
-Open **Trip details → Explore 65 mapped trips** in the live calculator. Choose a direction and two stops. Where estimates are available, select **Use in calculator** to see the fare and mapped path for that trip.
-
-| [Modern trip coverage](docs/coverage-plan.md) | Directions | Selectable stop pairs |
-|---|---:|---:|
-| Regular and discounted estimates | 46 | 21,424 |
-| Stop lists only | 19 | 5,459 |
-| **Total** | **65** | **26,883** |
-
-Try **Modern → Plaza Lawton → PITX (arrival)**. The [mapped distance](docs/pilot-geometry.md) is 11.997 km. Version 1 estimates ₱36.25 regular or ₱29.00 discounted. For the return trip, start at **PITX (departure)**. Trip Details shows distance confidence and fare eligibility separately.
-
-Reviewers can [preview real stop selections privately](docs/pilot-review.md#preview-real-stop-selections-privately) with the draft map distances and active matrix. The [approval workflow](docs/pilot-review.md#prepare-a-first-approval) checks service and measured distance independently for each direction. The public API only prices an eligible journey with a reviewed distance in range.
+The startup commands use `--no-build`. Rebuild after editing the code or switching branches.
 
 ## Run the frontend
 
-Install the .NET 10 SDK. From the repository root, run
-
-```sh
-dotnet run --project FareLang/FareLang --launch-profile frontend
+```powershell
+dotnet run --project FareLang/FareLang --no-build --launch-profile frontend
 ```
 
-Open [the calculator](http://localhost:5020/Calculator). The first launch profile is `frontend`, so a plain `dotnet run --project FareLang/FareLang` also works. This profile uses the `Frontend` environment, in-memory rates and synthetic journeys. It skips .NET User Secrets and database registration, ignores backend credentials and disables administrator sign-in. A first build may require internet to restore packages.
+Open [the calculator](http://localhost:5020/Calculator). Choose **Cubao → Quiapo**, **Modern** and **Discounted**. The sample trip is 10 km and costs **₱25.00**. [`/api/routes`](http://localhost:5020/api/routes) should return `source` equal to `demo`.
 
-Try **Cubao → Quiapo** with **Modern** and **Discounted**. The sample distance is 10 km and the sample fare is ₱25.00. Switch the destination to **Divisoria** to see a straight-line estimate for a trip with unverified route distance. These are interface fixtures. Do not use them to check a real fare.
-
-## Understand a result
-
-| Distance label | Evidence | What the rider sees |
-|---|---|---|
-| **Verified** | Every cumulative reading from boarding through alighting was checked against a trusted along-route source. | The measured distance. The fare also depends on vehicle approval and the guide's coverage. |
-| **Estimated** | At least one reading is a documented estimate, with usable readings throughout the interval. | An approximate distance and a warning that the price may vary. |
-| **Not verified** | Evidence for a measured route distance is missing or inconsistent. | The calculator can show a separate mapped or straight-line estimate. The trip explorer shows stops only when it lacks usable geometry. |
-
-An eligible, directed journey with a price takes priority. Otherwise the calculator estimates the fare for the selected vehicle and passenger using the reviewed distance, then a **Mapped route** when available, then the straight-line distance between stops. The latter can understate the road distance and fare. A price estimate does not confirm service in that direction. Check the match, eligibility, matrix date and any saved-data warning separately.
-
-**Matrix fare** requires a verified route distance, confirmed vehicle eligibility and a fare covered directly by the guide. The first 4 km include positive rides below 1 km. Beyond 4 km, whole kilometers match guide rows. Proportional charges for fractional kilometers remain estimates even when the route distance is verified. The API exposes this distinction through `isMatrixFare`. An offline matrix fare is labeled **Saved fare**.
-
-The server calculates estimates for the 157 Lawton–PITX stop pairs. For the other 44 mapped directions with estimates, the browser uses the distance in meters and the published Modern rates in `modernMapRates`. Straight-line estimates use the nearest 0.1 km in the published rate table. Identical stops, zero distance and distances over 50 km have no automatic estimate. The manual [fare quote](http://localhost:5020/FareQuote) accepts 1–50 km.
-
-**Report a problem** opens the [LTFRB complaint form](https://ltfrb.gov.ph/complaints/) directly. Internet is required. FareLang sends no trip details, accepts no complaint submissions and issues no references. Old `GET /Report/Create` links redirect to the same fixed address. The historical EF migrations remain so an existing installation keeps its migration history and records. The application no longer reads or writes passenger reports.
-
-## Architecture
-
-```mermaid
-flowchart LR
-    Browser["Rider's browser"] --> Vercel["Vercel · public assets and routing"]
-    Browser <--> Cache["Local calculator and public route snapshot"]
-    Vercel --> MVC["ASP.NET Core · Razor pages and /api/routes"]
-    MVC --> Rules["Shared fare calculation"]
-    MVC --> DB[("PostgreSQL · published rates and route view")]
-    Browser -->|Report link| LTFRB["LTFRB complaint form"]
-```
-
-| Component | Responsibility |
-|---|---|
-| `Views/Calculator`, `wwwroot/js/calculator-*.js` | Select a stop by name, tap a marker or match a map point to a stop within 150 m. Geolocation requires a user action. The radius is only for stop selection. |
-| `GET /api/routes` | Return public stops, directed journeys and separate `estimateFares` tables for each vehicle from the same published matrix. Each table contains regular and discounted prices for 0.1–50 km. The browser can estimate offline without sending stop selections to the server. |
-| `Services/RouteData.cs`, `Services/RouteSnapshot.cs` | Read demo data or the PostgreSQL view and price matching stop pairs. The backend returns HTTP 503 when the view or published data is unavailable. |
-| `Services/FareCalculationService.cs` | Apply the same calculation to route results, manual quotes, public matrices and draft previews. |
-| `/FareMatrix/Traditional`, `/FareMatrix/EJeep` | Show the effective published matrix for 1–50 km. Drafts and future rates stay hidden. |
-| `/Admin` | Authenticate administrators and protect draft changes on the backend. |
-
-Paths are relative to `FareLang/FareLang/`. The public frontend runs against its own same-origin API. The browser never connects to Supabase. Local preview uses the same API shape as production.
-
-### Weak connections and offline use
-
-Open the calculator once while online and let the stops load. The browser validates and saves a public snapshot locally. It reuses the last good copy during a timeout, invalid response or service outage. A saved result shows a timestamp and may be outdated. Reconnect or use **Refresh routes** to check again. Demo and backend snapshots have different storage keys.
-
-On HTTPS or localhost, a service worker saves the anonymous calculator page, local assets and all six [trip batches](docs/coverage-plan.md#map-batches). Open `/` or `/Calculator` offline to select stops, view saved route paths and look up estimates. External map tiles, links, administrator access and fresh data require a connection. If the device has no saved copy, or storage is disabled or cleared, connect again to load routes. The cache excludes selections, device coordinates, administrator pages, session cookies and form tokens. Bump the cache version in `wwwroot/sw.js` when changing the offline page or its assets.
+The default `frontend` profile uses synthetic trips and in-memory fares. It disables administrator sign-in. Stop it with **Ctrl+C** before starting the backend because both [launch profiles](FareLang/FareLang/Properties/launchSettings.json) use port 5020.
 
 ## Set up the backend
 
-Use the `https` profile for backend development. The default production environment and both backend launch profiles require `ConnectionStrings:FareLangDb`. Keep credentials in the backend host's secret settings or .NET User Secrets for local development. Leave `appsettings.json` free of credentials.
+Run the web app and database on the same machine. Use a new development database for the examples. Keep passwords, password hashes and private route data out of Git.
 
-1. Use a development PostgreSQL database. For Supabase, choose a direct connection or a session pooler and use the host, database, port and user from the same option. Configure certificate verification on the backend. See the [Supabase connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres).
-2. Set the connection string from PowerShell 7 using a masked prompt. Example structure — `Host=<host>;Port=<port>;Database=<database>;Username=<user>;Password=<password>;SSL Mode=VerifyFull;Root Certificate=<CA path>`.
-3. Review the target and migrations. Run the setup command only when you intend to apply pending migrations and seed an empty database. Normal startup leaves the schema alone.
+A clean checkout of `revision` uses PostgreSQL until [the SQL Server migration](https://github.com/Lanceace5432/FareLang/issues/97) is merged. Run these checks to identify the provider in your copy and verify the local HTTPS certificate.
 
 ```powershell
-$db = Read-Host 'Development PostgreSQL connection string' -AsSecureString
-@{ 'ConnectionStrings:FareLangDb' = [System.Net.NetworkCredential]::new('', $db).Password } |
-    ConvertTo-Json -Compress | dotnet user-secrets set --project FareLang/FareLang
-Remove-Variable db
-dotnet run --project FareLang/FareLang --launch-profile https -- --migrate
-dotnet run --project FareLang/FareLang --launch-profile https
+Select-String -Path FareLang/FareLang/Program.cs -Pattern 'UseSqlServer|UseNpgsql'
+dotnet dev-certs https --check --trust
 ```
 
-Open [the backend](https://localhost:7044). Use a migration role for setup and a runtime role with the permissions needed for published rates, route reads and authorized drafts. Keep `farelang` outside the Supabase Data API's exposed schemas. Existing SQLite data is never imported automatically.
+If the certificate check fails, run `dotnet dev-certs https --trust` and approve the local development certificate. Keep this PowerShell session open through startup. If you previously set `FARELANG_SECRETS_DIR`, clear it in this session first so it cannot override your local connection. Choose the setup that matches the result of `Select-String`.
 
-### Modern jeepney data in Supabase
+| Provider in `Program.cs` | Setup | Connection variable |
+|---|---|---|
+| `UseSqlServer` | [SQL Server](#sql-server) | `ConnectionStrings__FareLangSqlServer` |
+| `UseNpgsql` | [PostgreSQL](#postgresql) | `ConnectionStrings__FareLangDb` |
 
-On 16 December 2026, a read-only comparison matched every row in the [Modern export](docs/BE-04.md#what-was-checked) against Supabase. The import contains **65 route patterns, 65 trips, 1,152 stops and 1,642 ordered stop visits**. The source labels 63 directions as Modern jeepney candidates and two as historical electric services from 2015.
+### SQL Server
 
-The backend's reviewed view covers both Lawton–PITX directions, with 25 distinct stops, 26 visits and 157 directed stop pairs. All 26 staged distances are map estimates. The review tables contain zero independently verified readings and zero service approvals. The explorer uses six public files to cover all 65 directions.
+In this version, [Program.cs](FareLang/FareLang/Program.cs) registers `ApplicationDbContext`. Start a local SQL Server instance. The example uses SQL Server Express, Windows Authentication and a certificate exception for local development. Change `.\SQLEXPRESS` if your instance has a different name.
 
-### Set up a new route database
+```powershell
+$env:ConnectionStrings__FareLangSqlServer = 'Server=.\SQLEXPRESS;Database=FareLangDemo;Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
+```
 
-The shared Supabase database already has the import and both views. Use these steps for a new database.
+Your Windows account needs permission to create the database or apply migrations to an existing empty one. To prepare an empty import target, use `--schema-only` **in place of** `--migrate`. This skips the sample rates and leaves existing rows intact.
 
-1. Follow the [import instructions](docs/BE-04.md#repeat-the-check). The import yields 26,971 forward pairs before boarding, alighting and same-location exclusions. Each offline batch supports up to 2,000 readings and 5,000 pairs before deduplication.
-2. [docs/route-stops.sql](docs/route-stops.sql) creates a read-only `farelang.route_stops` view over two complete trips. The pilot has 26 readings and 157 pairs. The app never installs the view or changes transit data.
-3. For this revision, apply [the review migration](docs/pilot-distance-review.sql) once after BE-04. The backend reads `farelang.reviewed_route_stops`. The old view stays unpriced for existing deployments. Follow the [pilot review guide](docs/pilot-review.md) to stage estimates and check access.
-4. Check the pilot against the source before expanding coverage. Keep original evidence private. Use cumulative **kilometers** along the trip and an explicit confidence label. Sequence, elapsed time and straight-line distance cannot establish route kilometers.
+In SQL Server Management Studio (SSMS), connect to the same instance and select `FareLangDemo`. On a fresh sample database, running `--migrate` twice leaves one version and two rules.
 
-The matcher subtracts the boarding reading from the alighting reading on the same trip. Every intervening reading must increase. A return journey needs its own forward match. For each vehicle and stop pair a priced journey takes priority, then distance confidence, route ID, trip ID and earliest positions break ties. The browser shows the chosen route ID.
+```sql
+SELECT DB_NAME() AS DatabaseName,
+       (SELECT COUNT(*) FROM farelang.FareMatrixVersions) AS Versions,
+       (SELECT COUNT(*) FROM farelang.FareRules) AS Rules;
+```
 
-### Fare rules and administrator access
+Continue to [start the backend](#start-the-backend).
 
-The application chooses the latest published matrix effective on the Philippine calendar date. The initial fixture and seed use the following version 1 rates effective September 28, 2026.
+### PostgreSQL
 
-| Project category and guide | First 4 km | Additional km |
+This version uses `FareLangDbContext`. Start a local PostgreSQL server with `createdb` and `psql` on your PATH. Replace `farelang_local` and `5432` with your local login and port throughout. Use a login that can create databases, or skip `createdb` if you already own an empty `farelang_demo` database.
+
+```powershell
+$env:PGPASSWORD = Read-Host 'Local PostgreSQL password' -MaskInput
+createdb -h 127.0.0.1 -p 5432 -U farelang_local farelang_demo
+$env:ConnectionStrings__FareLangDb = 'Host=127.0.0.1;Port=5432;Database=farelang_demo;Username=farelang_local'
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
+```
+
+The password stays in the environment of this shell and its child processes. Close the shell after testing or run `Remove-Item Env:PGPASSWORD` when finished.
+
+## Start the backend
+
+`--migrate` applies EF Core migrations, seeds version 1 if there are no fare versions, and exits. Start the web server separately. Normal startup leaves the schema unchanged.
+
+```powershell
+dotnet run --project FareLang/FareLang --no-build --launch-profile https
+```
+
+1. Open [Fare Quote](https://localhost:7044/FareQuote). Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
+2. Compare the result with the 7 km row in the [Modern](https://localhost:7044/FareMatrix/EJeep) guide. The [Traditional guide](https://localhost:7044/FareMatrix/Traditional) shows ₱20.00 regular and ₱16.00 discounted at 7 km.
+3. For stop selection, [add sample stops](#add-sample-stops). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) while manual quotes still work.
+
+## Add sample stops
+
+This optional fixture gives the [local calculator](https://localhost:7044/Calculator) one synthetic Modern trip. Use it only in the disposable database created above. Skip it if you already have reviewed stops or plan to import real data.
+
+**SQL Server.** Run this in SSMS with `FareLangDemo` selected. It inserts two rows only when the table is empty.
+
+```sql
+IF DB_NAME() <> N'FareLangDemo' THROW 50000, 'Select FareLangDemo first.', 1;
+IF NOT EXISTS (SELECT 1 FROM farelang.reviewed_route_stops)
+    INSERT INTO farelang.reviewed_route_stops
+        (route_id, trip_id, vehicle, stop_sequence, stop_id, stop_name,
+         latitude, longitude, cumulative_km, confidence, fare_eligible)
+    VALUES
+        ('DEMO-M', 'out', 'Modern', 1, 'cubao', 'Cubao', 14.6196, 121.0530, 0, 'Estimated', 1),
+        ('DEMO-M', 'out', 'Modern', 2, 'quiapo', 'Quiapo', 14.5995, 120.9842, 10, 'Estimated', 1);
+```
+
+**PostgreSQL.** Connect to the local demo database using `psql -h 127.0.0.1 -p 5432 -U farelang_local -d farelang_demo` in a second terminal. Run this once to create the view expected by [RouteData.cs](FareLang/FareLang/Services/RouteData.cs). If the view already exists, inspect it before proceeding.
+
+```sql
+CREATE VIEW farelang.reviewed_route_stops
+    (route_id, trip_id, vehicle, stop_sequence, stop_id, stop_name,
+     latitude, longitude, cumulative_km, confidence, fare_eligible) AS
+VALUES
+    ('DEMO-M', 'out', 'Modern', 1, 'cubao', 'Cubao',
+     14.6196::float8, 121.0530::float8, 0::numeric, 'Estimated', true),
+    ('DEMO-M', 'out', 'Modern', 2, 'quiapo', 'Quiapo',
+     14.5995::float8, 120.9842::float8, 10::numeric, 'Estimated', true);
+```
+
+Refresh [the route API](https://localhost:7044/api/routes). Expect `source` equal to `database` and two stops. **Cubao → Quiapo** should show 10 km, ₱31.50 regular and ₱25.00 discounted with version 1. The reverse direction has no matching trip.
+
+## Administrator sign-in
+
+Use the existing local administrator account. For first-time setup only, stop the app and run the [setup script](scripts/Set-FareLangOwner.ps1) in PowerShell 7. It **replaces** `Admin:Email` and `Admin:PasswordHash` in .NET User Secrets for this project. Skip it if the account already works.
+
+```powershell
+./scripts/Set-FareLangOwner.ps1
+dotnet run --project FareLang/FareLang --no-build --launch-profile https
+```
+
+1. Visit [Admin](https://localhost:7044/Admin) while signed out. The app redirects to [Administrator Login](https://localhost:7044/Admin/Account/Login).
+2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Saving a draft leaves public prices unchanged. Use the demo database for edits.
+3. Sign out and revisit the editor. It should redirect to login again.
+
+The SQL Server revision uses one configured administrator. On the earlier PostgreSQL build, the configured owner can sign in directly without submitting an account request.
+
+## How fares work
+
+The app chooses the latest published matrix effective on the Philippine calendar date. Version 1 uses these sample rates effective 28 September 2026.
+
+| Jeepney | First 4 km | Each additional km |
 |---|---:|---:|
-| [Traditional PUJ](https://drive.google.com/file/d/15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF/view) | ₱14.00 | ₱2.00 |
-| [Aircon Modern and Electric PUJ](https://drive.google.com/file/d/1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO/view) | ₱17.00 | ₱2.40 |
+| Traditional | ₱14.00 | ₱2.00 |
+| Modern | ₱17.00 | ₱2.40 |
 
-Only air-conditioned Modern and electric PUJs belong to the current Modern fare category. Confirm eligibility before approving a service for matrix fares. The project charges exact fractions beyond 4 km up to 50 km. Students, senior citizens and PWDs receive 20% off the unrounded subtotal. Round each payable amount once to the nearest ₱0.25, with ties away from zero. A 7 km Modern example gives ₱24.25 regular and ₱19.25 discounted.
+Manual quotes accept 1–50 km. The service charges fractional kilometers beyond 4 km proportionally. Students, senior citizens and PWDs get 20% off the unrounded subtotal. Each payable amount is rounded once to the nearest ₱0.25, with ties rounded away from zero.
 
-To provision the project owner who reviews administrator requests, run `./scripts/Set-FareLangOwner.ps1` in PowerShell 7 or use these manual steps.
+For a 7 km Modern trip, the subtotal is ₱17.00 + 3 × ₱2.40 = ₱24.20. A student pays 80% of that amount, or ₱19.36 before rounding. Rounding gives **₱19.25**.
+
+A **matrix fare** needs a verified distance, confirmed vehicle eligibility and a matching guide amount. Mapped, straight-line and sample distances are estimates. A saved fare can be out of date. See the [fare guide audit](docs/fare-matrix-audit.md) and [mapped trip coverage](docs/coverage-plan.md) for the evidence behind those labels.
+
+## Architecture
+
+- **MVC request.** The [Razor form](FareLang/FareLang/Views/FareQuote/Index.cshtml) posts vehicle, passenger and distance to [`FareQuoteController.Calculate`](FareLang/FareLang/Controllers/FareQuoteController.cs). MVC binds a `FareQuotePageModel`. The controller returns validation errors or passes the quote back to the view.
+- **Dependency injection.** [`Program.CreateApp`](FareLang/FareLang/Program.cs) supplies [`FareCalculationService`](FareLang/FareLang/Services/FareCalculationService.cs) with an [`IFareMatrixRepository`](FareLang/FareLang/Services/IFareMatrixRepository.cs). The [in-memory implementation](FareLang/FareLang/Services/InMemoryFareMatrixRepository.cs) serves sample data. The [EF Core implementation](FareLang/FareLang/Services/FareMatrixRepository.cs) reads the local database. The calculation is identical for both sources.
+- **Draft changes.** [`AdminFareMatrixController.Save`](FareLang/FareLang/Controllers/AdminFareMatrixController.cs) requires administrator authorization and an anti-forgery token. [`FareAmountAttribute`](FareLang/FareLang/Models/FareMatrixDraftModel.cs) overrides `ValidationAttribute.IsValid` to check amounts. [`FareMatrixService.SaveAsync`](FareLang/FareLang/Services/FareMatrixService.cs) writes through [`IFareMatrixDraftRepository`](FareLang/FareLang/Services/IFareMatrixDraftRepository.cs). The controller redirects after saving, so refreshing the page does not submit the draft twice.
+- **Routes.** [`RoutesController`](FareLang/FareLang/Controllers/RoutesController.cs) combines stops and published rates into a [route snapshot](FareLang/FareLang/Services/RouteSnapshot.cs). The browser can reuse the last valid snapshot during an interruption. It never connects directly to the database.
+
+## Run the tests
+
+From the repository root, run the .NET suite and, with Node.js 22.18 or later, the JavaScript checks. The tests use isolated fixtures and do not require a running web server or a personal database.
 
 ```powershell
-dotnet build FareLang/FareLang
-$adminEmail = Read-Host 'Approved administrator email'
-$adminPassword = Read-Host 'Administrator password' -AsSecureString
-$adminHash = [System.Net.NetworkCredential]::new('', $adminPassword).Password |
-    dotnet FareLang/FareLang/bin/Debug/net10.0/FareLang.dll --hash-admin-password
-Remove-Variable adminPassword
-if ($LASTEXITCODE -ne 0 -or !$adminHash) { throw 'Could not generate the password hash.' }
-@{ 'Admin:Email' = $adminEmail; 'Admin:PasswordHash' = $adminHash } |
-    ConvertTo-Json -Compress | dotnet user-secrets set --project FareLang/FareLang
-Remove-Variable adminHash
-```
-
-Restart the backend and open [Administrator Login](https://localhost:7044/Admin/Account/Login). Both login URLs share five attempts per minute per client IP. Sessions last up to 30 minutes and are stored in the server process. Sign-out or a restart revokes access.
-
-### Review administrator requests
-
-Apply the `AdminAccountRequests` migration with the backend setup command above. The backend needs SELECT, INSERT, UPDATE and DELETE on `farelang."AdminAccounts"`. Keep this table private to the backend. The frontend profile and deployments without owner credentials disable account requests.
-
-1. Applicants open **Request account** on the login page, enter their name, email and password, and keep the reference shown after submission. The backend stores a password hash. Each email can have one pending or approved account.
-2. Sign in as the configured owner and open **Pending requests** on `/Admin`. Verify the applicant and their reference through a trusted channel. The submitted email is self-reported. Requests and decisions appear in FareLang only.
-3. **Approve** enables sign-in with the submitted credentials and grants fare editing and publishing access. Only the configured owner can review requests. **Decline** removes the pending record and allows a fresh application. Tell the applicant the outcome directly.
-
-Use [Manage published fares](docs/fare-publication.md) from the administrator account. Draft preview, save, discard, confirmed publication, history and restore all use the authenticated backend. Form posts require anti-forgery tokens. Stale revisions return HTTP 409. The older development design preview still does not save changes.
-
-## Host the ASP.NET backend on Render
-
-Create a Docker web service from the repository root. Select the same Git revision as the Vercel preview. The [Dockerfile](Dockerfile) publishes the .NET 10 application, runs it as a non-root user, and listens on Render's `PORT`. Use `/` as the health check. Startup does not migrate or seed the database.
-
-For a public read-only preview, grant the runtime database role schema usage and SELECT on `farelang."FareMatrixVersions"`, `farelang."FareRules"` and `farelang.reviewed_route_stops`. Leave the administrator settings unset. Set `FARELANG_SECRETS_DIR=/etc/secrets` and mount the connection string as a Render secret file named `ConnectionStrings__FareLangDb`. If the connection uses a custom root certificate, mount it separately and use its container path, such as `/etc/secrets/supabase.crt`, with `SSL Mode=VerifyFull`.
-
-Check that `/api/routes` returns `source` equal to `database` and both public matrices show the expected publication. Set the Vercel preview branch's `FARELANG_BACKEND_ORIGIN` to the Render HTTPS origin and redeploy. Keep database credentials on Render.
-
-## Deploy with Vercel
-
-1. Publish the ASP.NET Core application with `dotnet publish FareLang/FareLang -c Release`. Host it on a .NET 10 service with an HTTPS origin and `ASPNETCORE_ENVIRONMENT=Production`. Use a single instance while admin sessions are process-local.
-2. Configure `ConnectionStrings__FareLangDb`, `Admin__Email` and `Admin__PasswordHash` only on that backend. For a reviewed migration run `dotnet FareLang.dll --migrate` from the published directory before starting the web process. Provision the route view separately.
-3. Import the repository root into Vercel, select the **Other** framework preset and use `stable` for the intended deployment. Set `FARELANG_BACKEND_ORIGIN` to the backend HTTPS origin, for example `https://api.example.org`. Use no path or credentials. Deploy the same revision on both hosts.
-4. [vercel.ts](vercel.ts) serves assets from `FareLang/FareLang/wwwroot` and uses [external rewrites](https://vercel.com/docs/routing/rewrites) for Razor pages and the API. The backend owns rendering, persistence and sign-in. Vercel needs no database or administrator settings.
-5. Check the preview over HTTPS. Verify the calculator, both matrices, sign-in, logout, the LTFRB destination and offline reload. Confirm that the proxy preserves cookies and POSTs, that sensitive pages remain uncached and that the backend receives the correct scheme and client IP from trusted proxies.
-
-Run the [BE-14 deployment checks](docs/BE-14.md) from the revision deployed to both hosts. They check the public files and administrator redirects, cookies, anti-forgery and sign-out.
-
-## Tests and release checks
-
-```sh
 dotnet test FareLang/FareLang.slnx
 node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 ```
 
-Use Node.js 22.18+ for the JavaScript checks. The .NET suite uses isolated fixtures and in-memory SQLite. It checks the PostgreSQL model without connecting to a shared database. Run the real dataset and hosting checks separately.
+[`FareCalculationServiceTests`](FareLang/FareLang.Tests/FareCalculationServiceTests.cs) covers the 4 km boundary and the discount order. The original suite uses xUnit. When [NUnit discovery](https://github.com/Lanceace5432/FareLang/issues/108) and the two fixtures below are present, run this focused check or find the same classes in Visual Studio Test Explorer.
 
-### Live checks on 16 December 2026
+```powershell
+dotnet test FareLang/FareLang.slnx --no-build --filter "FullyQualifiedName~AdminLoginViewModelTests|FullyQualifiedName~FareMatrixRestoreTests"
+```
 
-| Check | Result |
+Expect six NUnit cases covering invalid login fields and draft restoration. See [REV-01.09](https://github.com/Lanceace5432/FareLang/issues/127) for the OOP and SOLID checks and [Section IV](https://github.com/Lanceace5432/FareLang/issues/128) for the code walkthrough task.
+
+## Troubleshooting
+
+| Symptom | What to check |
 |---|---|
-| [Published guides and pilot](scripts/check-pilot-matrix.mjs) | Vercel and Render each matched 200 guide amounts, 157 mapped intervals and 314 estimated fares. |
-| [Mapped fares](scripts/check-mapped-fares.cjs) | Desktop Chrome checked 42,848 amounts, 46 transfers to the calculator and all 5,459 stop pairs without estimates. |
-| [Offline recovery](scripts/check-coverage.cjs) | Desktop Chrome and Pixel 7 emulation passed offline reload, switching across all six batches and reconnection. |
-| [Reporting](docs/BE-12.md) | All four desktop and mobile link checks sent the fixed LTFRB URL without trip data or a referrer. LTFRB returned HTTP 403 to the automated browser. |
-
-### Repeat the checks
-
-For BE-04, compare the [import and pilot](docs/BE-04.md#what-was-checked) with the source export. When independent readings become available, [check distance evidence](docs/BE-04.md#check-distance-evidence) for each direction in a private worksheet.
-
-For BE-05, [check the Plaza Lawton and PITX pilot](docs/BE-05.md) against the owner's CSV export. Compare all 157 directed journeys and confirm that the API keeps the approved fare fields empty while providing separate mapped estimates.
-
-The [BE-06 browser check](docs/BE-06.md) exercises map selection, separate arrival and departure platforms, and offline recovery on desktop and mobile. The Plaza Lawton–PITX pilot has no verified distance or fare in either direction.
-
-For BE-08, run the backend with the `https` profile and open [Traditional](https://localhost:7044/FareMatrix/Traditional) and [Modern](https://localhost:7044/FareMatrix/EJeep) while signed out. Compare the 7 km row with a [student quote](https://localhost:7044/FareQuote) for each vehicle. The regular and final amounts, version and effective date must agree. For the initial publication, expect ₱20.00 and ₱16.00 for Traditional, and ₱24.25 and ₱19.25 for Modern. The source comes from the publication. A plain citation displays as text, and an HTTPS URL without embedded credentials enables the source link.
-
-For BE-16, [check the deployed calculator on a mobile browser](docs/BE-16.md). The `--preview` check takes a single database-backed origin and verifies offline reload and automatic refresh without needing a local demo server.
-
-For BE-22, follow the [coverage checks](docs/coverage-plan.md#rebuild-and-test) to test all six batches, compare estimated fares and confirm that directions without reliable geometry show only stops.
+| Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
+| The database cannot be opened | Check the provider in `Program.cs`, the local database service and the connection variable in the current shell. Reapply the local settings after opening a new terminal. |
+| The calculator shows old data | Check `/api/routes` on the same port, then use **Refresh routes**. The browser may be using a saved snapshot. |
+| The map background is blank | Leaflet and map tiles may require internet access. The manual quote works locally. **Report a problem** also opens an external LTFRB form. |
+| Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |
 
 ## Project team
 

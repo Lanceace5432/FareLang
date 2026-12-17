@@ -132,7 +132,7 @@ namespace FareLang.Tests
 
             Assert.Null(model.PassengerType);
             Assert.Equal(ModelValidationState.Invalid, state.GetFieldValidationState("PassengerType"));
-            Assert.Null(Submit(model, state));
+            Assert.Null(await SubmitAsync(model, state));
         }
 
         [Theory]
@@ -162,7 +162,7 @@ namespace FareLang.Tests
             Assert.Null(model.Quote);
             Assert.All(posted.Keys, key => Assert.DoesNotContain(key, state.Keys));
 
-            var quote = Assert.IsType<FareQuote>(Submit(model, state));
+            var quote = Assert.IsType<FareQuote>(await SubmitAsync(model, state));
             Assert.Equal(JeepneyType.Modern, quote.JeepneyType);
             Assert.Equal(passenger, quote.PassengerType);
             Assert.Equal(7m, quote.DistanceKm);
@@ -173,12 +173,12 @@ namespace FareLang.Tests
             Assert.Equal(1, quote.FareMatrixVersion);
         }
 
-        private static FareQuote? Submit(FareQuotePageModel model, ModelStateDictionary state)
+        private static async Task<FareQuote?> SubmitAsync(FareQuotePageModel model, ModelStateDictionary state)
         {
             var controller = new FareQuoteController(new FareCalculationService(
                 new InMemoryFareMatrixRepository()));
             controller.ModelState.Merge(state);
-            var view = Assert.IsType<ViewResult>(controller.Calculate(model));
+            var view = Assert.IsType<ViewResult>(await controller.Calculate(model));
             return Assert.IsType<FareQuotePageModel>(view.Model).Quote;
         }
 

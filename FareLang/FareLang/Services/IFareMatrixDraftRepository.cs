@@ -2,9 +2,8 @@ using FareLang.Data;
 
 namespace FareLang.Services;
 
-public interface IFareMatrixDraftRepository
+public interface IFareMatrixDraftRepository : IFareMatrixReader
 {
-    Task<FareMatrixVersion?> GetVersionInEffectAsync(DateOnly date);
     Task<DateOnly?> GetLatestPublishedDateAsync();
     Task<FareMatrixVersionEntity?> GetDraftAsync();
     Task SaveDraftAsync(FareMatrixVersionEntity draft);
