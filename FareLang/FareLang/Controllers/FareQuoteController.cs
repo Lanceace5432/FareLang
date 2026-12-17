@@ -8,10 +8,10 @@ namespace FareLang.Controllers
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     public class FareQuoteController : Controller
     {
-        private readonly FareCalculationService _service;
+        private readonly IFareQuoteService _service;
 
         public FareQuoteController(
-            FareCalculationService service)
+            IFareQuoteService service)
         {
             _service = service;
         }
@@ -24,7 +24,7 @@ namespace FareLang.Controllers
 
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public IActionResult Calculate(
+        public async Task<IActionResult> Calculate(
             [FromForm, Bind("Type,PassengerType,DistanceKm")] FareQuotePageModel model)
         {
             model.Quote = null;
@@ -51,7 +51,7 @@ namespace FareLang.Controllers
 
             try
             {
-                model.Quote = _service.CalculateFareQuote(type, distanceKm, passengerType);
+                model.Quote = await _service.CalculateFareQuoteAsync(type, distanceKm, passengerType);
             }
             catch (InvalidOperationException ex) when (
                 ex is FareMatrixUnavailableException or InvalidFareRuleException)

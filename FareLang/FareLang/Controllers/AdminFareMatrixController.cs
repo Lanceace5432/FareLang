@@ -12,7 +12,7 @@ namespace FareLang.Controllers;
 [Route("Admin/FareMatrix")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class AdminFareMatrixController(FareMatrixService service, IWebHostEnvironment environment,
-    IFareMatrixRepository repository) : Controller
+    IFareGuideService guides) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -29,19 +29,13 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
     [HttpGet("Manage")]
     public async Task<IActionResult> Manage()
     {
-        var model = await service.GetEditorAsync();
-        if (!model.Revision.HasValue && model.LatestPublishedDate < service.Today)
-            model.EffectiveDate = service.Today;
-        return View(model);
+        return View(await service.GetManagementAsync());
     }
 
     [HttpGet("History")]
     public async Task<IActionResult> History()
     {
-        var editor = await service.GetEditorAsync();
-        ViewData["Today"] = service.Today;
-        ViewData["Editor"] = editor;
-        return View(await service.HistoryAsync());
+        return View(await service.GetHistoryPageAsync());
     }
 
     [HttpGet("Review")]
@@ -151,31 +145,20 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
 
     // These development-only screens do not write to the shared draft.
     [HttpGet("Traditional")]
-    public IActionResult Traditional() => Guide(isModern: false);
+    public Task<IActionResult> Traditional() => Guide(isModern: false);
 
     [HttpGet("EJeep")]
-    public IActionResult EJeep() => Guide(isModern: true);
+    public Task<IActionResult> EJeep() => Guide(isModern: true);
 
     [HttpGet("Edit")]
-    public IActionResult Edit(string? category)
+    public async Task<IActionResult> Edit(string? category)
     {
         if (!environment.IsDevelopment()) return NotFound();
 
-        var isModern = category == "EJeep";
-        var published = FareMatrixPageModel.Load(repository, isModern, admin: true).Version;
-        if (published is null)
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, "Published fares are unavailable.");
-        var rule = published.Rules[isModern ? JeepneyType.Modern : JeepneyType.Traditional];
-        var model = new FareMatrixEditModel
-        {
-            Category = isModern ? "EJeep" : "Traditional",
-            EffectiveDate = published.EffectiveDate,
-            MinimumFare = rule.BaseFare,
-            BaseDistance = FareCalculationService.BaseDistanceKm,
-            ExtraPerKilometer = rule.RatePerKm
-        };
-
-        return View(model);
+        var model = await guides.GetEditAsync(category == "EJeep");
+        return model is null
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, "Published fares are unavailable.")
+            : View(model);
     }
 
     [HttpPost("Edit")]
@@ -191,13 +174,13 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
     [HttpGet("Updated")]
     public IActionResult Updated() => environment.IsDevelopment() ? View() : NotFound();
 
-    private IActionResult Guide(bool isModern)
+    private async Task<IActionResult> Guide(bool isModern)
     {
         if (!environment.IsDevelopment())
         {
             return NotFound();
         }
 
-        return View("~/Views/FareMatrix/Index.cshtml", FareMatrixPageModel.Load(repository, isModern, admin: true));
+        return View("~/Views/FareMatrix/Index.cshtml", await guides.LoadAsync(isModern, admin: true));
     }
 }

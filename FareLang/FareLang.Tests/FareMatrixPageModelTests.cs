@@ -19,9 +19,9 @@ public class FareMatrixPageModelTests
     }
 
     [Fact]
-    public void WrappedDatabaseTimeoutLeavesTheMatrixUnavailable()
+    public async Task WrappedDatabaseTimeoutLeavesTheMatrixUnavailable()
     {
-        var model = FareMatrixPageModel.Load(new TimedOutRepository(), modern: true);
+        var model = await new FareGuideService(new TimedOutRepository()).LoadAsync(modern: true);
         Assert.Null(model.Version);
         Assert.Empty(model.Fares);
     }

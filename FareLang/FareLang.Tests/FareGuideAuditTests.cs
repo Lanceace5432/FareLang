@@ -68,8 +68,8 @@ public sealed class FareGuideAuditTests
     ];
 
     [Fact]
-    public void DemoMatchesBothPublishedGuides() =>
-        CheckGuides(new InMemoryFareMatrixRepository());
+    public async Task DemoMatchesBothPublishedGuides() =>
+        await CheckGuides(new InMemoryFareMatrixRepository());
 
     [Fact]
     public async Task DatabaseSeedMatchesBothPublishedGuides()
@@ -80,10 +80,10 @@ public sealed class FareGuideAuditTests
         await using var db = new FareLangDbContext(options);
         await db.Database.EnsureCreatedAsync();
         await FareMatrixSeeder.SeedAsync(db);
-        CheckGuides(new FareMatrixRepository(db));
+        await CheckGuides(new FareMatrixRepository(db));
     }
 
-    private static void CheckGuides(IFareMatrixRepository repository)
+    private static async Task CheckGuides(IFareMatrixRepository repository)
     {
         Assert.Equal(Enumerable.Range(1, 50), Guide.Select(row => row.Km));
         Assert.Null(repository.GetVersionInEffect(EffectiveDate.AddDays(-1)));
@@ -94,7 +94,7 @@ public sealed class FareGuideAuditTests
         foreach (var vehicle in new[] { JeepneyType.Traditional, JeepneyType.Modern })
         {
             var modern = vehicle == JeepneyType.Modern;
-            var page = FareMatrixPageModel.Load(repository, modern);
+            var page = await new FareGuideService(repository).LoadAsync(modern);
             Assert.Equal(Guide.Length, page.Fares.Count);
             Assert.True(page.MatchesAuditedGuide);
             Assert.False((page with { IsAdminPreview = true }).MatchesAuditedGuide);
