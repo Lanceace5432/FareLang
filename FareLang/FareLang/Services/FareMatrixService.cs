@@ -1,11 +1,24 @@
 using FareLang.Data;
 using FareLang.Models;
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 
 namespace FareLang.Services;
 
+public interface IFareMatrixManagementService
+{
+    Task<FareMatrixDraftModel> GetManagementAsync();
+    Task<FareMatrixHistoryModel> GetHistoryPageAsync();
+    Task<FareMatrixDraftModel> GetEditorAsync();
+    Task LoadContextAsync(FareMatrixDraftModel model);
+    Task PreviewAsync(FareMatrixDraftModel model);
+    Task SaveAsync(FareMatrixDraftModel model, string creator);
+    Task DiscardAsync(Guid revision);
+    Task PublishAsync(Guid revision, bool confirmed, string publisher);
+    Task RestoreAsync(int versionNumber, DateOnly effectiveDate, string note, string creator);
+}
+
 public sealed class FareMatrixService(IFareMatrixDraftRepository repository, TimeProvider? clock = null)
+    : IFareMatrixManagementService
 {
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
     public DateOnly Today => DateOnly.FromDateTime(Now.AddHours(8));
@@ -24,7 +37,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     public async Task<FareMatrixDraftModel> GetEditorAsync()
     {
         var model = new FareMatrixDraftModel();
-        var draft = await LoadContextAsync(model);
+        var draft = await LoadDraftContextAsync(model);
         var rates = draft?.Rules.ToDictionary(r => r.JeepneyType, r => new FareRule(r.BaseFare, r.RatePerKm))
             ?? model.Current?.Rules;
         var traditional = rates?.GetValueOrDefault(JeepneyType.Traditional);
@@ -40,7 +53,9 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
         return model;
     }
 
-    public async Task<FareMatrixVersionEntity?> LoadContextAsync(FareMatrixDraftModel model)
+    public Task LoadContextAsync(FareMatrixDraftModel model) => LoadDraftContextAsync(model);
+
+    private async Task<FareMatrixVersionEntity?> LoadDraftContextAsync(FareMatrixDraftModel model)
     {
         model.Current = await repository.GetVersionInEffectAsync(Today);
         var draft = await repository.GetDraftAsync();
@@ -53,7 +68,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
 
     public async Task PreviewAsync(FareMatrixDraftModel model)
     {
-        var draft = await LoadContextAsync(model);
+        var draft = await LoadDraftContextAsync(model);
         var rules = Validate(model, draft);
         var rows = new List<FarePreviewRow>();
         const decimal discount = FareCalculationService.PassengerDiscountRate;
@@ -75,7 +90,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     public async Task SaveAsync(FareMatrixDraftModel model, string creator)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(creator);
-        var draft = await LoadContextAsync(model);
+        var draft = await LoadDraftContextAsync(model);
         var rules = Validate(model, draft);
         var now = Now;
         draft ??= new FareMatrixVersionEntity
@@ -106,7 +121,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     {
         var draft = await repository.GetDraftAsync();
         if (draft == null || draft.Revision != revision)
-            throw new DbUpdateConcurrencyException();
+            throw new FareDraftConflictException();
         await repository.DiscardDraftAsync(draft);
     }
 
@@ -117,10 +132,10 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
         if (!confirmed) throw new ValidationException("Confirm publication of the saved rates.");
         var draft = await repository.GetDraftAsync();
         if (draft == null || revision == Guid.Empty || draft.Revision != revision)
-            throw new DbUpdateConcurrencyException();
+            throw new FareDraftConflictException();
         // Nothing from the confirmation form may replace the stored rules.
         var saved = await GetEditorAsync();
-        if (saved.Revision != revision) throw new DbUpdateConcurrencyException();
+        if (saved.Revision != revision) throw new FareDraftConflictException();
         if (draft.Rules.Count != 2) throw new ValidationException("Check both vehicle types.");
         Validate(saved, draft);
         await repository.PublishAsync(draft, publisher, Now);
@@ -148,7 +163,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
         FareMatrixDraftModel model, FareMatrixVersionEntity? draft)
     {
         if (model.Revision != draft?.Revision)
-            throw new DbUpdateConcurrencyException();
+            throw new FareDraftConflictException();
         Validator.ValidateObject(model, new ValidationContext(model), validateAllProperties: true);
         if (model.EffectiveDate <= model.LatestPublishedDate)
             throw new ValidationException($"Choose an effective date after {model.LatestPublishedDate:MMMM d, yyyy}.");

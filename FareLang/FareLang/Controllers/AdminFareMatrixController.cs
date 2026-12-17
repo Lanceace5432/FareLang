@@ -2,7 +2,6 @@ using FareLang.Models;
 using FareLang.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
@@ -11,8 +10,8 @@ namespace FareLang.Controllers;
 [Authorize(Policy = "AdminOnly")]
 [Route("Admin/FareMatrix")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminFareMatrixController(FareMatrixService service, IWebHostEnvironment environment,
-    IFareGuideService guides) : Controller
+public sealed class AdminFareMatrixController(IFareMatrixManagementService service, IWebHostEnvironment environment,
+    IAdminFareGuideService guides) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -48,7 +47,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
             await service.PreviewAsync(model);
             return View(model);
         }
-        catch (DbUpdateConcurrencyException) { return StaleDraft(); }
+        catch (FareDraftConflictException) { return StaleDraft(); }
         catch (ValidationException ex) { return BadRequest(ex.Message); }
     }
 
@@ -71,7 +70,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
             await change(actor);
             return RedirectToAction(next);
         }
-        catch (DbUpdateConcurrencyException) { return StaleDraft(); }
+        catch (FareDraftConflictException) { return StaleDraft(); }
         catch (ValidationException ex) { return BadRequest(ex.Message); }
     }
 
@@ -116,7 +115,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
         {
             ModelState.AddModelError("", ex.Message);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (FareDraftConflictException)
         {
             return StaleDraft();
         }
@@ -133,7 +132,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
             await service.DiscardAsync(revision);
             return RedirectToAction(nameof(Manage));
         }
-        catch (DbUpdateConcurrencyException)
+        catch (FareDraftConflictException)
         {
             return StaleDraft();
         }
@@ -181,6 +180,6 @@ public sealed class AdminFareMatrixController(FareMatrixService service, IWebHos
             return NotFound();
         }
 
-        return View("~/Views/FareMatrix/Index.cshtml", await guides.LoadAsync(isModern, admin: true));
+        return View("~/Views/FareMatrix/Index.cshtml", await guides.LoadAdminAsync(isModern));
     }
 }

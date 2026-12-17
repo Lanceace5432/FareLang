@@ -40,10 +40,11 @@ namespace FareLang.Services
                 await _db.SaveChangesAsync();
             }
             catch (DbUpdateException ex) when (
+                ex is DbUpdateConcurrencyException ||
                 IsDuplicateKey(ex, "IX_FareMatrixVersions_Status") ||
                 IsDuplicateKey(ex, "IX_FareMatrixVersions_VersionNumber"))
             {
-                throw new DbUpdateConcurrencyException("Another administrator saved a draft.", ex);
+                throw new FareDraftConflictException(ex);
             }
         }
 
@@ -51,7 +52,14 @@ namespace FareLang.Services
         {
             EnsureDraft(draft);
             _db.FareMatrixVersions.Remove(draft);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                throw new FareDraftConflictException(ex);
+            }
         }
 
         public async Task PublishAsync(FareMatrixVersionEntity draft, string publisher, DateTime now)
@@ -74,9 +82,10 @@ namespace FareLang.Services
             {
                 await _db.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (IsDuplicateKey(ex, "PK_FarePublications"))
+            catch (DbUpdateException ex) when (
+                ex is DbUpdateConcurrencyException || IsDuplicateKey(ex, "PK_FarePublications"))
             {
-                throw new DbUpdateConcurrencyException("This version has already been published.", ex);
+                throw new FareDraftConflictException(ex);
             }
         }
 

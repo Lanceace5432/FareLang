@@ -142,14 +142,18 @@ namespace FareLang
                     builder.Configuration.AddKeyPerFile(directory, optional: false);
 
                 builder.Services.AddFareLangDatabase(builder.Configuration, seedSampleFares);
-                builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
-                builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
-                builder.Services.AddScoped<FareMatrixService>();
+                builder.Services.AddScoped<FareMatrixRepository>();
+                builder.Services.AddScoped<IFareMatrixRepository>(sp => sp.GetRequiredService<FareMatrixRepository>());
+                builder.Services.AddScoped<IFareMatrixDraftRepository>(sp => sp.GetRequiredService<FareMatrixRepository>());
+                builder.Services.AddScoped<IFareMatrixManagementService, FareMatrixService>();
             }
             builder.Services.AddRouteData(frontend);
             builder.Services.AddScoped<IFareMatrixReader>(sp => sp.GetRequiredService<IFareMatrixRepository>());
             builder.Services.AddScoped<IFareQuoteService, FareCalculationService>();
-            builder.Services.AddScoped<IFareGuideService, FareGuideService>();
+            builder.Services.AddScoped<FareGuideService>();
+            builder.Services.AddScoped<IFareGuideService>(sp => sp.GetRequiredService<FareGuideService>());
+            builder.Services.AddScoped<IAdminFareGuideService>(sp => sp.GetRequiredService<FareGuideService>());
+            builder.Services.AddScoped<IRouteSnapshotService, RouteSnapshotService>();
 
             var app = builder.Build();
 
