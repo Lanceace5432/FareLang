@@ -1,6 +1,12 @@
 # REV-03.04 · Handle unavailable data and offline recovery
 
-[Issue #107](https://github.com/Lanceace5432/FareLang/issues/107) covers the calculator in [PR #157](https://github.com/Lanceace5432/FareLang/pull/157). The online calculator hides the status notice once fresh data arrives. If the network or API fails, the calculator keeps the last valid public data and displays its timestamp. Without saved data, stop and distance inputs stay disabled until a successful response.
+[Issue #107](https://github.com/Lanceace5432/FareLang/issues/107) covers recovery when route or fare data is unavailable. With saved data, the calculator shows **Offline · Fares may be outdated** and **Retry** just above the LTFRB link. Hover over the warning to see the saved time. If the browser is online but the API fails, the warning reads **Fares may be outdated**. A successful refresh clears it.
+
+## Offline calculator
+
+[Desktop, 1440 × 900](offline-notice-1440.png) · [Phone, 390 × 844](offline-notice-390.png)
+
+With Chrome offline, PITX (departure) to Plaza Lawton showed the street map, an estimated distance of 11.473 km and a regular Traditional fare of ₱29.00. Retry and automatic reconnection both worked in the local SQL route preview.
 
 ## Reproduce
 
@@ -28,7 +34,7 @@ dotnet test FareLang/FareLang.Tests
 
 Set `$env:RIDER_SCREENSHOTS = '1'` before the browser check to replace the four captures. Testing uses fresh Chrome contexts. The calculator must have installed its service worker during an online visit before it can reopen offline. The first offline scenario installs that page while the route request is still pending.
 
-## Results
+## Original verification results
 
 Chrome 159 on Windows passed on the SQL Server pilot and the frontend demo at 390 × 844 and 1440 × 900. All 292 .NET tests and 30 JavaScript tests passed. The browser simulates failures, a renamed stop and a changed price locally. The screenshots use the SQL Server pilot.
 

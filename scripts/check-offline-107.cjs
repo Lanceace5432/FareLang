@@ -15,12 +15,13 @@ async function check(browser, width, height) {
     const status = value => page.locator('#dataStatus').filter({hasText: value}).waitFor();
     const read = () => page.evaluate(() =>
         JSON.parse(localStorage.getItem('farelang.routes.v1.' + document.body.dataset.routeSource)));
-    const quietFallback = async () => {
-        await page.waitForFunction(() => !navigator.onLine &&
-            !document.querySelector('#locationInput').disabled && !document.querySelector('#retryRoutes').disabled);
-        assert(await notice.isHidden());
-        assert(await retry.isHidden());
-        assert.equal(await page.textContent('#dataStatus'), '');
+    const savedNotice = async () => {
+        await status('Offline · Fares may be outdated');
+        assert(await retry.isVisible() && await retry.isEnabled());
+        assert.equal(await page.textContent('#dataStatus'), 'Offline · Fares may be outdated');
+        assert.match(await page.getAttribute('#dataStatus', 'title'), /Saved .+\nFares may be outdated/);
+        assert(await notice.evaluate(el => el.nextElementSibling.matches('.complaint') &&
+            getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)'));
     };
     const waitForVersion = version => page.waitForFunction(v => JSON.parse(localStorage.getItem(
         'farelang.routes.v1.' + document.body.dataset.routeSource)).data.version === v, version);
@@ -68,7 +69,7 @@ async function check(browser, width, height) {
         assert.deepEqual(initial.data, await response.json());
         const pilot = initial.data.source === 'database';
         await reloadOffline();
-        await quietFallback();
+        await savedNotice();
         assert.deepEqual(await read(), initial);
         if (width < 900) await page.click('#sheetToggle');
         const from = pilot ? 'Plaza Lawton' : 'Cubao';
@@ -86,8 +87,7 @@ async function check(browser, width, height) {
         // route label and price only inside this browser, leaving the server untouched.
         await page.route(api, route => route.fulfill({json:{stops:[]}}), {times:1});
         await Promise.all([page.waitForResponse(api), context.setOffline(false)]);
-        await page.waitForFunction(() => !document.querySelector('#retryRoutes').disabled);
-        assert(await notice.isHidden());
+        await status(/^Fares may be outdated$/);
         assert.deepEqual(await read(), initial);
         assert.equal(await price(), firstPrice);
         await page.click('#closeDistance');
@@ -96,18 +96,17 @@ async function check(browser, width, height) {
         changed.stops.find(s => s.name === from).name = 'Updated stop';
         const rates = changed.estimateFares.Traditional;
         rates.regular = rates.regular.map(amount => amount + 1);
-        await context.setOffline(true);
-        await quietFallback();
         await page.route(api, route => route.fulfill({json:changed}), {times:1});
-        await context.setOffline(false);
+        await retry.click();
         await waitForVersion(changed.version);
+        assert(await notice.isHidden());
         assert.equal(await page.inputValue('#locationInput'), 'Updated stop');
         assert.deepEqual((await read()).data, changed);
         await page.click('#openDistance');
         assert.notEqual(await price(), firstPrice);
         assert((await price()).endsWith(rates.regular[39].toFixed(2)));
         await context.setOffline(true);
-        await quietFallback();
+        await savedNotice();
         await context.setOffline(false);
         await waitForVersion(initial.data.version);
         assert.equal(await price(), firstPrice);
@@ -119,13 +118,14 @@ async function check(browser, width, height) {
 
         // A second reconnect must not wait for an earlier stalled refresh.
         await context.setOffline(true);
-        await quietFallback();
+        await savedNotice();
         let obsolete;
         await page.route(api, route => { obsolete = route; }, {times:1});
         await Promise.all([page.waitForRequest(api), context.setOffline(false)]);
         assert.doesNotMatch(await notice.innerText(), /Updating/);
         await context.setOffline(true);
-        await quietFallback();
+        await page.waitForFunction(() => !navigator.onLine && !document.querySelector('#retryRoutes').disabled);
+        await savedNotice();
         const [latest] = await Promise.all([page.waitForResponse(api), context.setOffline(false)]);
         assert.equal(latest.status(), 200);
         await page.waitForFunction(() => !document.querySelector('#retryRoutes').disabled);

@@ -205,7 +205,7 @@ async function walk(browser, width, height) {
             await trip.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
             await rider.setOffline(true);
             await trip.waitForFunction(() => !navigator.onLine && !document.querySelector('#retryRoutes').disabled);
-            assert.ok(await trip.isHidden('#routeNotice'));
+            await trip.locator('#dataStatus').filter({hasText:'Offline · Fares may be outdated'}).waitFor();
         }
         await save.click();
         await page.locator('.alert-success').waitFor();

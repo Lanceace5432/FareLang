@@ -1,6 +1,6 @@
 // Cache only the anonymous shell and its public local assets. External street
 // tiles, authenticated pages, API responses and form posts stay out of this cache.
-const cacheName = 'farelang-calculator-v38';
+const cacheName = 'farelang-calculator-v40';
 const streets = '/maps/metro-manila-20261218.pmtiles';
 const shell = '/Calculator/Offline';
 const assets = [

@@ -52,9 +52,8 @@ async function stop() {
 async function checkSavedTrip(page) {
     await page.waitForFunction(() => !navigator.onLine &&
         !document.querySelector('#locationInput').disabled && !document.querySelector('#retryRoutes').disabled);
-    assert(await page.isHidden('#routeNotice'));
-    assert(await page.isHidden('#retryRoutes'));
-    assert.equal(await page.textContent('#dataStatus'), '');
+    await page.waitForSelector('#retryRoutes:enabled');
+    assert.equal(await page.textContent('#dataStatus'), 'Offline · Fares may be outdated');
 }
 async function checkCoverageTrip(page, data, version) {
     const trips = data.journeys.filter(j => j.routeId === 'MJ_OSM_15094000');
