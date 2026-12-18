@@ -28,9 +28,13 @@ namespace FareLang.Data
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
-            modelBuilder.HasDefaultSchema("farelang");
             modelBuilder.Entity<AdminAccount>().HasIndex(a => a.NormalizedEmail).IsUnique();
+            ConfigureFares(modelBuilder, $"\"Status\" = {(int)FareMatrixStatus.Draft}");
+        }
 
+        protected static void ConfigureFares(ModelBuilder modelBuilder, string draftFilter)
+        {
+            modelBuilder.HasDefaultSchema("farelang");
             var versions = modelBuilder.Entity<FareMatrixVersionEntity>();
             var publications = modelBuilder.Entity<FarePublication>();
             publications.HasKey(p => p.VersionId);
@@ -39,7 +43,7 @@ namespace FareLang.Data
             versions.HasIndex(v => v.VersionNumber).IsUnique();
             versions.HasIndex(v => v.Status)
                 .IsUnique()
-                .HasFilter($"\"Status\" = {(int)FareMatrixStatus.Draft}");
+                .HasFilter(draftFilter);
             versions.Property(v => v.Revision).IsConcurrencyToken();
             versions.Property(v => v.Status).IsConcurrencyToken();
 
