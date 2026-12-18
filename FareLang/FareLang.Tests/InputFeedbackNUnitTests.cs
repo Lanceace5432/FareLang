@@ -20,15 +20,6 @@ public sealed class InputFeedbackNUnitTests : AdminTestHost
     [TearDown]
     public Task Stop() => StopHostAsync();
 
-    // Count every write on this fixture's shared SQLite connection, including
-    // updates that leave the row count and draft revision unchanged.
-    private async Task<long> Writes()
-    {
-        await using var command = _connection.CreateCommand();
-        command.CommandText = "SELECT total_changes()";
-        return (long)(await command.ExecuteScalarAsync())!;
-    }
-
     [TestCase(null, "Enter your email address.")]
     [TestCase("   ", "Enter your email address.")]
     [TestCase("two@@example.org", "Enter a valid email address.")]

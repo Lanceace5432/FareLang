@@ -1,4 +1,8 @@
 using System.Net;
+using FareLang.Controllers;
+using FareLang.Models;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 using NUnit.Framework;
 using Assert = NUnit.Framework.Assert;
 
@@ -15,6 +19,81 @@ public sealed class AdminMvcNUnitTests : AdminTestHost
 
     [TearDown]
     public Task StopServer() => StopHostAsync();
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task RejectedCredentialsDoNotGrantAccessOrWriteData(bool knownEmail)
+    {
+        var email = knownEmail ? Email : "unknown@example.test";
+        var password = knownEmail ? "incorrect-password" : _password;
+        var before = await Writes();
+
+        using var login = await Login(email, password);
+        using var dashboard = await _client.GetAsync("/Admin");
+
+        Assert.That(login.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var page = await login.Content.ReadAsStringAsync();
+        Assert.That(page, Does.Contain("The email or password is incorrect.").And.Not.Contain(password));
+        var cookies = login.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];
+        Assert.That(cookies, Has.None.StartsWith("FareLang.Admin="));
+        Assert.That(dashboard.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        Assert.That(dashboard.Headers.Location?.OriginalString, Is.EqualTo(LoginPath));
+        Assert.That(await Writes(), Is.EqualTo(before));
+    }
+
+    [Test]
+    public async Task InvalidModelPreventsSignInEvenWithConfiguredCredentials()
+    {
+        using var scope = _app.Services.CreateScope();
+        var controller = ActivatorUtilities.CreateInstance<AccountController>(scope.ServiceProvider);
+        var model = new AdminLoginViewModel { Email = Email, Password = _password };
+        controller.ModelState.AddModelError(nameof(model.Email), "Invalid field");
+
+        var result = await controller.Login(model);
+
+        Assert.That(result, Is.TypeOf<ViewResult>());
+        Assert.That(((ViewResult)result).Model, Is.SameAs(model));
+        Assert.That(model.Password, Is.Empty);
+        Assert.That(controller.ModelState[nameof(model.Password)]!.AttemptedValue, Is.Empty);
+        Assert.That(controller.ModelState.ErrorCount, Is.EqualTo(1));
+    }
+
+    [TestCase("/Account/Request")]
+    [TestCase("/Admin/Account/Request")]
+    public async Task RetiredRequestRoutesStayUnavailableToAdministrators(string path)
+    {
+        var form = await PrepareDraftSubmission();
+        var before = await Writes();
+
+        using var get = await _client.GetAsync(path);
+        using var post = await _client.PostAsync(path, new FormUrlEncodedContent(form));
+
+        Assert.That(get.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+        Assert.That(post.StatusCode, Is.EqualTo(HttpStatusCode.MethodNotAllowed));
+        Assert.That(await Writes(), Is.EqualTo(before));
+    }
+
+    [TestCase("Save")]
+    [TestCase("Discard")]
+    public async Task MissingTokenPreservesExistingDraft(string action)
+    {
+        var form = await PrepareDraftSubmission();
+        using var created = await _client.PostAsync(Editor + "/Save", new FormUrlEncodedContent(form));
+        Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Redirect));
+        var saved = await GetDraft();
+        form["Revision"] = saved.Revision!.Value.ToString();
+        form["ModernBaseFare"] = "21";
+        form.Remove("__RequestVerificationToken");
+        var before = await Writes();
+
+        using var response = await _client.PostAsync($"{Editor}/{action}", new FormUrlEncodedContent(form));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var current = await GetDraft();
+        Assert.That(current.Revision, Is.EqualTo(saved.Revision));
+        Assert.That(current.ModernBaseFare, Is.EqualTo(saved.ModernBaseFare));
+        Assert.That(await Writes(), Is.EqualTo(before));
+    }
 
     [TestCase("", "supplied", "Enter your email address.")]
     [TestCase("missing-domain", "supplied", "Enter a valid email address.")]
