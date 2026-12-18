@@ -30,33 +30,39 @@ The [offline checks](../tools/FareLang.Transfer/ValidationScenarios.md) use synt
 
 The [fixture lab](../tools/FareLang.Transfer/fixtures/README.md) is optional. Its credentials, database names and rehearsal modes are reserved for synthetic cases.
 
+## Verify the approved ZIP locally
+
+For the December handover, the local workflow reads the original PostgreSQL COPY CSV bytes in memory. It requires no hosted service, Supabase credentials or local PostgreSQL instance. Keep the unencrypted ZIP in a private location outside Git. Preserve the original protected backup separately. In a fresh PowerShell process set `FARELANG_PACKAGE` to the ZIP path. Clear any fixture, rehearsal or PostgreSQL importer settings. From the repository root after building, run
+
+```powershell
+dotnet run --project tools/FareLang.Transfer --no-build -- --verify-package
+if ($LASTEXITCODE) { throw 'Stop and check package integrity' }
+```
+
+This command opens no database. It checks the two checksum lists, the original route file, mapping, observation time, 2,953 physical rows and both derived views. It distinguishes PostgreSQL NULL from quoted empty text. Only the nine mapped tables can be copied. The two comparison files stay read-only.
+
+The ZIP's internal hashes detect corruption. To establish that the selected data matches the custodian's copy, also supply `FARELANG_PACKAGE_MANIFEST_SHA256` with the separately confirmed SHA-256 of the original `Approved/SHA256.csv` bytes. Without it the verifier reports internal checks only. Never take the expected digest from the ZIP being checked. Keep paths, source data, evidence and private digests out of GitHub.
+
 ## Record the empty destination before enabling writes
 
-Use an independent read-only session on the designated database. Run the [schema report](verify-sql-server-schema.sql). Keep its output private. Require a single history row for `20261217190243_InitialSqlServer` and zero rows in all nine application tables and both views. Record the actual `ProductVersion` alongside the provisioning build. The rehearsal reported `10.0.15` while the stock project references EF Core `10.0.14`. Resolve any difference with the provisioner before proceeding. The post-load report checks the migration ID alone.
+Confirm the exact local instance and database against the private designation. In a fresh SSMS window as the restricted verifier, run the [preflight](preflight-import-99.sql). Replace the database placeholder only in the unsaved editor buffer. Require one result row, no errors, nine empty tables, two empty views and two unused identities. The reader needs metadata visibility and SELECT on the report objects. Verify account isolation, roles and indirect privileges separately.
 
-Check the identity counters separately. Require exactly two rows, `FareMatrixVersions.Id` and `FareRules.Id`, both with a NULL `last_value`. Stop if metadata is missing or either counter has advanced, even if the tables are empty.
-
-```sql
-SELECT OBJECT_NAME(object_id) AS TableName, name AS ColumnName, last_value
-FROM sys.identity_columns
-WHERE OBJECT_SCHEMA_NAME(object_id) = N'farelang';
-```
+Compare the [schema report](verify-sql-server-schema.sql) privately. Require a single history row for `20261217190243_InitialSqlServer`. Record the actual `ProductVersion` alongside the provisioning build. The EF runtime writes its own version into history. The earlier rehearsal reported `10.0.15` while the stock project references `10.0.14`. Preserve the recorded values and investigate any mismatch with the actual build.
 
 ## One-time transfer
 
 1. Confirm one executor and the authoritative snapshot with its custodian. Preserve the original service, private backup and approved manifest. Record the freeze time and account for later writes. If the approved dataset has changed, reconcile it and review the baseline before continuing.
 2. Confirm the team's recovery decision and release authorization. Full archive restoration remains unverified. The revised issue scopes the local transfer separately from disaster recovery. The handoff records no approved exception to the operational hold. Keep any decision, private launch materials and account details outside the repository.
 3. Confirm the local instance and restricted accounts privately. If provisioning is needed, follow the [schema guide](REV-02.02.md) with `--schema-only`. Sample seeding occupies the destination. [Record the empty destination](#record-the-empty-destination-before-enabling-writes) before granting temporary writes.
-4. For the approved run, supply the following variables to the importer process only. Clear all fixture and rehearsal settings. The importer reads the verified PostgreSQL subset using a read-only repeatable-read transaction. Raw CSV files and Markdown reports cannot serve as the database connection.
+4. Select **one** source below for the single authorized load. Both paths require `FARELANG_TARGET` with a restricted local writer, metadata visibility and an explicit database name. Administrative and database-owner accounts are rejected. Supply settings only to the importer process. Clear all fixture and rehearsal settings.
 
-| Variable | Value |
-|---|---|
-| `FARELANG_SOURCE` | Restricted Npgsql reader connection to the approved source clone |
-| `FARELANG_ROUTE_IDS_FILE` | Path to the original UTF-8 file containing the 65 approved IDs, with the exact bytes documented in [#120](REV-02.11.md) |
-| `FARELANG_TARGET` | Restricted writer connection to the designated local SQL Server database |
+| Source | Required settings in addition to the target | Single option after `--` |
+|---|---|---|
+| Local ZIP | `FARELANG_PACKAGE`, mandatory independent `FARELANG_PACKAGE_MANIFEST_SHA256` and `FARELANG_EXPECTED_DATABASE` matching the independently approved database name | `--commit-package` |
+| Existing PostgreSQL clone, only if selected separately | `FARELANG_SOURCE` for a restricted repeatable-read connection and `FARELANG_ROUTE_IDS_FILE` for the original UTF-8 file documented in [#120](REV-02.11.md) | `--commit` |
 
-5. With temporary rights active for the designated executor, run the reviewed build **once** from the repository root with `dotnet run --project tools/FareLang.Transfer --no-build -- --commit`. Record the build, UTC start and end, exit code and acknowledgement. Require exit 0 and `Import committed and acknowledged.` Revoke temporary write access and confirm source clone shutdown. Keep application writes frozen.
-6. On any failure or uncertain acknowledgement, stop and preserve the evidence. Check the destination independently before taking any recovery action. Never replay the command, reseed identities or overwrite existing rows.
+5. Only after release, with temporary rights active for the designated executor, run the reviewed build **once** from the repository root using `dotnet run --project tools/FareLang.Transfer --no-build --` followed by the selected option. Record the build, UTC start and end, exit code and acknowledgement. Require exit 0 and `Import committed and acknowledged.` Revoke temporary write access and confirm source clone shutdown if applicable. Keep application writes frozen.
+6. On any failure or uncertain acknowledgement, stop and preserve the evidence. Retire the temporary grants and check the destination independently before taking any recovery action. Never replay the command, switch import paths to retry, reseed identities or overwrite existing rows.
 
 ## Verify before using the data
 

@@ -4,12 +4,18 @@ using Npgsql;
 
 try
 {
+    bool package = args is ["--verify-package"] or ["--commit-package"];
+    if (package || args is ["--commit"])
+        ImportOptions.RejectFixtureSettings(Environment.GetEnvironmentVariable);
+    if (package)
+    {
+        await PackageSource.RunAsync(args[0] == "--commit-package", Environment.GetEnvironmentVariable);
+        return 0;
+    }
+    ImportOptions.RejectPackageSettings(Environment.GetEnvironmentVariable);
+
     var mode = ImportOptions.Parse(args);
     var targetVariable = ImportOptions.TargetVariable(mode);
-    if (mode == ImportMode.Commit && new[] { "FARELANG_FIXTURE_SOURCE", "FARELANG_FIXTURE_ROUTE_IDS_FILE",
-            "FARELANG_FIXTURE_COMMIT_TARGET", "FARELANG_REHEARSAL_TARGET" }
-        .Any(key => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(key))))
-        throw new TransferException("Operational commit is disabled in a fixture session.");
     var sourceVariable = SourceGuard.Variable(mode);
     var source = Environment.GetEnvironmentVariable(sourceVariable);
     var target = Environment.GetEnvironmentVariable(targetVariable);

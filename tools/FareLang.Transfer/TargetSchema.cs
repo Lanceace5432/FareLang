@@ -17,7 +17,9 @@ internal static class TargetSchema
     {
         const string sql = """
             SELECT DB_NAME(), CONVERT(nvarchar(128), SERVERPROPERTY('MachineName')),
-                   CONVERT(int, SERVERPROPERTY('ProductMajorVersion')), compatibility_level, database_id
+                   CONVERT(int, SERVERPROPERTY('ProductMajorVersion')), compatibility_level, database_id,
+                   ISNULL(IS_SRVROLEMEMBER('sysadmin'), 1), ISNULL(IS_MEMBER('db_owner'), 1),
+                   ISNULL(HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'VIEW DEFINITION'), 0)
             FROM sys.databases WHERE database_id = DB_ID()
             """;
         await using var command = new SqlCommand(sql, db, tx);
@@ -27,6 +29,9 @@ internal static class TargetSchema
             reader.GetInt32(2) < 15 || reader.GetByte(3) < 130 || reader.GetInt32(4) <= 4)
             throw new TransferException("Expected the named local user database on SQL Server 2019+ at compatibility 130+.");
         ImportOptions.CheckDatabase(reader.GetString(0), mode);
+        if (mode == ImportMode.Commit &&
+            (reader.GetInt32(5) != 0 || reader.GetInt32(6) != 0 || reader.GetInt32(7) != 1))
+            throw new TransferException("Use the designated restricted writer with metadata visibility, not an administrator.");
     }
 
     public static async Task VerifyAsync(SqlConnection db, SqlTransaction tx)
