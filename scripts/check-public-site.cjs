@@ -16,7 +16,12 @@ async function assess(browser, mobile) {
         reducedMotion: 'reduce', permissions: [] });
     const page = await ctx.newPage();
     page.setDefaultTimeout(30000);
-    await page.route('https://tile.openstreetmap.org/**', route => route.abort());
+    const tiles = 'https://tile.openstreetmap.org/**';
+    let tileRequests = 0;
+    await page.route(tiles, route => {
+        tileRequests++;
+        return route.abort();
+    });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     async function open(path) {
@@ -82,6 +87,8 @@ async function assess(browser, mobile) {
             console.log('Fresh client with zero trips and published rate tables passed');
             return;
         }
+        // Finish navigation away from the quote page before listening for this load's response.
+        await page.goto('about:blank');
         const [api] = await Promise.all([page.waitForResponse(root.origin + '/api/routes'), (async () => {
             await open('/Calculator');
             await page.waitForFunction(() => !document.querySelector('#locationInput').disabled ||
@@ -204,6 +211,22 @@ async function assess(browser, mobile) {
         await estimate(mapped ? '11.473 km' : '9.5 km', mapped ? '₱35.00' : '₱30.25', mapped);
         console.log('Both directions matched, reverse arrival rejected, 157 journeys without approved fares,',
             mapped ? 'mapped estimates' : 'legacy straight-line estimates');
+        const layers = page.locator('.leaflet-control-layers-toggle');
+        await layers.waitFor();
+        if (mapped) assert.equal(await page.locator('.leaflet-pilot-pane path').count(), 2);
+        assert.equal(tileRequests, 0, 'Street tiles must be opt-in');
+        if (mobile) await page.click('#sheetToggle');
+        await layers.press('Enter');
+        const streets = page.getByRole('checkbox', { name: 'Street map (online)' });
+        await Promise.all([page.waitForRequest(tiles, { timeout: 10000 }), streets.press('Space')]);
+        await page.waitForSelector('#map .leaflet-tile', { state: 'attached', timeout: 5000 });
+        assert.ok(tileRequests > 0);
+        assert.ok(await streets.isChecked());
+        await streets.press('Space');
+        assert.ok(!await streets.isChecked());
+        await page.waitForSelector('#map .leaflet-tile', { state: 'detached' });
+        await estimate(mapped ? '11.473 km' : '9.5 km', mapped ? '₱35.00' : '₱30.25', mapped);
+        console.log('Local map by default, optional street layer and unchanged estimate passed');
         const stamp = () => page.evaluate(() => JSON.parse(localStorage.getItem('farelang.routes.v1.database')).savedAt);
         const before = await stamp();
         await ctx.setOffline(true);

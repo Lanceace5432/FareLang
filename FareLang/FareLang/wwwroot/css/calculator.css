@@ -404,6 +404,7 @@ body {
 #map {
     position: absolute;
     inset: 0;
+    background-color: #eef3fa;
 }
 
 #map p {
@@ -908,6 +909,15 @@ button.map-card strong {
 
     @container (max-height: 260px) {
         .locate-btn { right: auto; left: 8px; }
+    }
+}
+
+/* Keep the optional street layer clear of the stop cards on short maps. */
+@container (max-height: 320px) {
+    .leaflet-top.leaflet-right {
+        display: flex;
+        align-items: flex-start;
+        margin-top: 48px;
     }
 }
 

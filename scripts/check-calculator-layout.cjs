@@ -43,10 +43,14 @@ async function check(browser) {
             const root = document.documentElement, panel = document.querySelector('.panel');
             const banner = box('.map-banner'), bottom = box('.map-bottom');
             const locate = box('#locateBtn'), tabs = box('#mobileTabs');
+            const layers = box('.leaflet-control-layers-toggle');
             const problems = [];
             if (root.scrollHeight > innerHeight || root.scrollWidth > innerWidth) problems.push('page overflow');
             if (desktop && panel.scrollHeight > panel.clientHeight + 1) problems.push('desktop panel scroll');
             if (banner.bottom > bottom.top || bottom.bottom > innerHeight) problems.push('clipped map cards');
+            if (layers.top < banner.bottom || layers.bottom > bottom.top) problems.push('street layer overlaps cards');
+            if (locate.height && layers.bottom > locate.top && layers.left < locate.right && layers.right > locate.left)
+                problems.push('street layer overlaps location');
             if (locate.height && (locate.top < banner.bottom || locate.bottom > bottom.top)) problems.push('location overlap');
             if (tabs.height && !document.body.classList.contains('fare-expanded') && box('.panel').bottom > tabs.top)
                 problems.push('navigation overlap');
@@ -55,7 +59,7 @@ async function check(browser) {
         assert.deepEqual(issues, [], name);
     }
     for (const [width, height] of [[1440,826], [1366,768], [1280,720], [1024,600], [1920,1080],
-        [390,844], [375,667], [320,568], [768,1024], [844,390], [568,320], [1440,826]]) {
+        [390,844], [390,880], [375,667], [320,568], [768,1024], [844,390], [568,320], [1440,826]]) {
         const size = width + '×' + height;
         await page.setViewportSize({width, height});
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
