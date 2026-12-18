@@ -40,10 +40,19 @@ public sealed class FareMatrixDraftModel
 
 public sealed class FareAmountAttribute : ValidationAttribute
 {
+    // Both fare columns use decimal(18,2). Validate before preview or persistence.
+    private const decimal Maximum = 9_999_999_999_999_999.99m;
+
     public FareAmountAttribute() : base("{0} must be positive with at most two decimal places.") { }
 
     public override bool IsValid(object? value) =>
-        value is decimal amount && amount > 0 && decimal.Round(amount, 2) == amount;
+        value is decimal amount && amount is > 0 and <= Maximum && decimal.Round(amount, 2) == amount;
+
+    protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+        value is decimal amount && amount > Maximum
+            ? new ValidationResult($"{validationContext.DisplayName} cannot exceed {Maximum:N2}.",
+                validationContext.MemberName is { } name ? [name] : null)
+            : base.IsValid(value, validationContext);
 }
 
 public record FarePreviewRow(JeepneyType Type, decimal DistanceKm,
