@@ -16,9 +16,16 @@ internal static class ApprovedSnapshot
             current.Rules[JeepneyType.Modern] != new FareRule(17m, 2.40m))
             throw new TransferException("Published fares differ from the approved version 1.");
 
+        // SnapshotValidation already rejects trips without visits. Match SQL 51993
+        // even when changes on other trips preserve the overall pair count.
         var visits = tables[TransferMapping.Visits].AsEnumerable();
-        var pairs = visits.GroupBy(row => row.Field<string>("trip_id"))
-            .Select(group => group.Count()).Sum(count => count * (count - 1) / 2);
+        int pairs = 0;
+        foreach (var (_, count) in visits.CountBy(row => row.Field<string>("trip_id")!))
+        {
+            if (count < 2)
+                throw new TransferException("Each approved trip must have at least two visits.");
+            pairs += count * (count - 1) / 2;
+        }
         if (pairs != 26971)
             throw new TransferException("Forward visit pairs differ from the approved route coverage.");
 

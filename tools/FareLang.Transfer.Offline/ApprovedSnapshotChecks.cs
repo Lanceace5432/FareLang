@@ -30,20 +30,29 @@ internal static class ApprovedSnapshotChecks
         }
 
         // Synthetic trips reproduce the aggregate visit and pair counts without a private extract.
-        var lengths = Enumerable.Repeat(6, 21).Concat(Enumerable.Repeat(33, 36))
-            .Concat(Enumerable.Repeat(52, 5)).Append(42);
+        int[] validLengths = [6, 6, 33, 33, .. Enumerable.Repeat(6, 19), .. Enumerable.Repeat(33, 34),
+            .. Enumerable.Repeat(52, 5), 42];
         int addedStops = 1152 - data["Stops"].Rows.Count;
         for (int i = 0; i < addedStops; i++)
             data["Stops"].Rows.Add($"stop{i}", "test", 14.5, 121.0);
-        int visit = 0;
-        foreach (var (index, length) in lengths.Index())
+        for (int index = 0; index < validLengths.Length; index++)
         {
             data["Routes"].Rows.Add($"route{index}", "test", null);
             data["Trips"].Rows.Add($"trip{index}", $"route{index}");
-            for (int sequence = 1; sequence <= length; sequence++)
-                data["StopTimes"].Rows.Add($"trip{index}", sequence, $"stop{visit++ % addedStops}");
         }
 
+        void SetVisits(int[] lengths)
+        {
+            var visits = data["StopTimes"];
+            visits.Clear();
+            visits.Merge(pilotFixture[TransferMapping.Visits]);
+            int visit = 0;
+            foreach (var (index, length) in lengths.Index())
+                for (int sequence = 1; sequence <= length; sequence++)
+                    visits.Rows.Add($"trip{index}", sequence, $"stop{visit++ % addedStops}");
+        }
+
+        SetVisits(validLengths);
         var selection = RouteSelection.Parse(data["Routes"].AsEnumerable().Select(row => row.Field<string>("route_id")!));
         void Validate()
         {
@@ -53,10 +62,10 @@ internal static class ApprovedSnapshotChecks
         }
 
         var passed = 0;
-        void Reject(string scenario, Action check)
+        void Reject(string scenario, Action check, string? expectedMessage = null)
         {
             try { check(); }
-            catch (TransferException)
+            catch (TransferException ex) when (expectedMessage is null || ex.Message == expectedMessage)
             {
                 passed++;
                 return;
@@ -90,6 +99,14 @@ internal static class ApprovedSnapshotChecks
         Change(readings.Rows[2], "cumulative_km", 0.5m);
         Change(readings.Rows[13], "cumulative_km", 12m);
         Change(data["StopTimes"].Rows[^1], "trip_id", "trip0");
+
+        // Like [6, 6, 33, 33], each replacement has 78 visits and 1,086 pairs.
+        SetVisits([2, 11, 30, 35, .. validLengths[4..]]);
+        Validate();
+        passed++;
+        SetVisits([1, 13, 28, 36, .. validLengths[4..]]);
+        Reject("a one-visit trip with unchanged totals", Validate,
+            "Each approved trip must have at least two visits.");
         Console.WriteLine($"Approved snapshot checks passed: {passed}");
     }
 }
