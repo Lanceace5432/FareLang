@@ -8,7 +8,7 @@
 
 <a id="run-the-frontend"></a>
 
-> **`main`** is for [deployment](#deploy-from-main). To run the app on your laptop with sample trips or SQL Server, use [`revision`](https://github.com/Lanceace5432/FareLang/blob/revision/README.md#local-setup).
+> **`main`** is for [deployment](#deploy-from-main). To run the app on your laptop with sample trips or SQL Server, use [`local`](https://github.com/Lanceace5432/FareLang/blob/local/README.md#local-setup).
 
 ## Try a fare
 
