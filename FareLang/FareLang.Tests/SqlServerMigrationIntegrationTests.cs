@@ -15,38 +15,16 @@ namespace FareLang.Tests;
 [NonParallelizable]
 public sealed class SqlServerMigrationIntegrationTests
 {
-    private string _instance = @".\SQLEXPRESS";
-    private string _database = string.Empty;
+    private SqlServerTestDatabase _database = null!;
 
     [OneTimeSetUp]
-    public void SelectLocalInstance()
-    {
-        var instance = Environment.GetEnvironmentVariable("FARELANG_TEST_SQL_INSTANCE")?.Trim();
-        if (string.IsNullOrEmpty(instance)) return;
-
-        // Only the local instance can change. The fixture owns the database name and authentication.
-        if (!Regex.IsMatch(instance, @"\A(?:\.|localhost|\(localdb\))\\[a-z0-9_-]+\z",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-            throw new InvalidOperationException(
-                @"Set FARELANG_TEST_SQL_INSTANCE to a local instance such as .\SQLEXPRESS or (localdb)\MSSQLLocalDB.");
-        _instance = instance;
-    }
+    public void SelectLocalInstance() => _database = new SqlServerTestDatabase();
 
     [SetUp]
-    public async Task CreateEmptyDatabase()
-    {
-        var name = $"FareLang109_Test_{Guid.NewGuid():N}";
-        await ExecuteOnMasterAsync($"CREATE DATABASE [{name}]");
-        _database = name;
-    }
+    public Task CreateEmptyDatabase() => _database.CreateAsync(109);
 
     [TearDown]
-    public async Task RemoveTestDatabase()
-    {
-        if (_database.Length == 0) return;
-        await ExecuteOnMasterAsync($"DROP DATABASE [{_database}]");
-        _database = string.Empty;
-    }
+    public Task RemoveTestDatabase() => _database.DropAsync();
 
     [TestCase("--schema-only", 0, 0)]
     [TestCase("--migrate", 1, 2)]
@@ -174,7 +152,7 @@ public sealed class SqlServerMigrationIntegrationTests
             SELECT Id, FareMatrixVersionEntityId, JeepneyType, BaseFare, RatePerKm
             FROM farelang.FareRules ORDER BY Id;
             """;
-        using var connection = new SqlConnection(ConnectionString(_database));
+        using var connection = new SqlConnection(_database.ConnectionString);
         connection.Open();
         var snapshot = new DataSet();
         // Keep one session but give each result its own command and failure context.
@@ -217,7 +195,7 @@ public sealed class SqlServerMigrationIntegrationTests
         Assert.That(tables[0].Rows.Cast<DataRow>().Select(row => row["MigrationId"]), Is.EqualTo(migrations));
 
         var counts = tables[1].Rows[0];
-        Assert.That(counts["DatabaseName"], Is.EqualTo(_database));
+        Assert.That(counts["DatabaseName"], Is.EqualTo(_database.Name));
         foreach (DataColumn column in counts.Table.Columns)
         {
             if (column.ColumnName == "DatabaseName") continue;
@@ -259,21 +237,7 @@ public sealed class SqlServerMigrationIntegrationTests
     }
 
     private ApplicationDbContext Context() =>
-        new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(ConnectionString(_database)).Options);
-
-    private string ConnectionString(string name) => new SqlConnectionStringBuilder
-    {
-        DataSource = _instance, InitialCatalog = name, IntegratedSecurity = true,
-        Encrypt = true, TrustServerCertificate = true, Pooling = false, ConnectTimeout = 60
-    }.ConnectionString;
-
-    private async Task ExecuteOnMasterAsync(string sql)
-    {
-        await using var connection = new SqlConnection(ConnectionString("master"));
-        await connection.OpenAsync();
-        await using var command = new SqlCommand(sql, connection) { CommandTimeout = 90 };
-        await command.ExecuteNonQueryAsync();
-    }
+        new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(_database.ConnectionString).Options);
 
     private async Task RunSetupAsync(string command)
     {
@@ -293,7 +257,7 @@ public sealed class SqlServerMigrationIntegrationTests
             start.Environment[key] = Environment.GetEnvironmentVariable(key);
         start.Environment["DOTNET_ENVIRONMENT"] = "Testing";
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Testing";
-        start.Environment["ConnectionStrings__FareLangSqlServer"] = ConnectionString(_database);
+        start.Environment["ConnectionStrings__FareLangSqlServer"] = _database.ConnectionString;
         start.Environment["Logging__LogLevel__Default"] = "Warning";
         using var process = Process.Start(start)!;
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(3));
