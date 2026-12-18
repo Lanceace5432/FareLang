@@ -2,13 +2,23 @@
 
 **Working draft · 18 December 2026 · [Issue #99](https://github.com/Lanceace5432/FareLang/issues/99) under #89 · target branch `revision`**
 
-The importer loads one consistent snapshot into an empty, migrated SQL Server database. A successful run preserves identifiers, relationships, precision and visit order. It supports neither incremental updates nor overwrites. **The synthetic rehearsal is incomplete. No operational transfer or cutover has been demonstrated.** Keep Supabase paused.
+The importer loads one consistent snapshot into an empty, migrated SQL Server database. A successful run preserves identifiers, relationships, precision and visit order. It supports neither incremental updates nor overwrites. **The synthetic rehearsal is incomplete. No operational transfer or cutover has been demonstrated.**
 
 ## Scope and dependencies
 
-- [#98 inventory at d2bdedd](https://github.com/Lanceace5432/FareLang/blob/d2bdedd/docs/REV-02-03-supabase-inventory.md) defines source scope. The owner approved the original 65 FareLang routes and associated records. Obtain the authoritative UTF-8 manifest outside Git, one exact, distinct, unpadded ID per line. Verify provenance separately. A count of 65 alone cannot establish approval.
+- [#98 inventory at d2bdedd](https://github.com/Lanceace5432/FareLang/blob/d2bdedd/docs/REV-02-03-supabase-inventory.md) defines source scope. The owner approved the original 65 FareLang routes and associated records. Keep the verified UTF-8 manifest outside Git, one exact, distinct, unpadded ID per line. Verify provenance separately. A count of 65 alone cannot establish approval.
 - [#97 schema guide at b233c96](https://github.com/Lanceace5432/FareLang/blob/b233c9682f457743819a6cffe6f0f18b7837628c/docs/REV-02.02.md) defines the destination. [PR #145](https://github.com/Lanceace5432/FareLang/pull/145), [#146](https://github.com/Lanceace5432/FareLang/pull/146) and [#144](https://github.com/Lanceace5432/FareLang/pull/144) are merged into `revision`. The WIP base predates those merges. Use the pinned schema worktree and verify integration separately.
 - Exclude unrelated transit, accounts, credentials, private records, requests, tickets and source EF history. The three fare queries read their tables in full. Confirm the approved local extract contains only authorized rows, including audit fields. Resolve missing data with #120. Record actual selected counts for #99 and reconcile with #103. Historical inventory counts and fixture counts are not operational acceptance totals.
+
+## Recovered source verified on 18 December 2026
+
+The authorized PostgreSQL 17.12 snapshot was observed at 07:07:50.205646 UTC. The session was read-only, repeatable read, UTF-8 and on the primary. The client required certificate and hostname verification to the session pooler. PostgreSQL reported backend SSL false. End-to-end TLS through the pooler is unconfirmed.
+
+All 2,924 approved transit rows matched the original BE-04 archive. The [#120 reconciliation](REV-02.11.md) accounts for **2,953 physical rows across nine tables** and 26 rows in each derived view. The two view result sets are comparison evidence only. The 535 selected fixture rows belong to the synthetic test plan below.
+
+All 28 recorded SHA-256 hashes matched. A separate custom-format logical dump completed with exit 0. Its contents list included the nine table data entries, the full archive read passed, and an offline comparison matched every selected field to the dump by key. The two captures used separate snapshots. No isolated restore, SQL Server load or cutover was demonstrated. Keep the dump, raw data and detailed receipts private. Database roles, object storage contents and external project settings need separate recovery coverage.
+
+The restricted package contains exact copies of the nine CSVs, two reference exports, manifest and mapping. The importer reads PostgreSQL. CSVs cannot be passed as `FARELANG_SOURCE`. After approval, prove a restore in an isolated environment and restrict the local reader to the authorized source. Compare its selected projections with the package before transfer. Bind `FARELANG_ROUTE_IDS_FILE` to the verified manifest. Never point a synthetic mode at this data or use operational commit as a rehearsal.
 
 ## Transfer contract
 
@@ -120,10 +130,10 @@ Use separate attempts and preserve earlier files. Fill each pending cell with a 
 
 ## Operational backup, cutover and recovery · Proposed
 
-1. **Freeze and protect.** Obtain owner approval, the authoritative manifest and a consistent local extract. Record the freeze point, versions, counts and checksums. Secure a complete database backup outside Git, restrict access and prove restoration to an isolated database. A code backup or checksum alone cannot demonstrate recoverability. Preserve the original dataset unchanged.
+1. **Freeze and protect.** Confirm owner approval and whether the verified extract still represents the intended freeze point. Record the freeze point, versions, counts and checksums. Retain the restricted logical backup and prove restoration in isolation. A code backup or checksum alone cannot demonstrate recoverability. Preserve the original dataset unchanged.
 2. **Rehearse and reconcile.** Current rollback modes require synthetic fixtures. Define a separately guarded real-extract rehearsal before operational use. Compare selected keys, values, evidence, ordered visits, views and exceptions with #103. Stop on any discrepancy.
 3. **Cut over only after sign-off.** Quiesce application writes, confirm the snapshot is current and preserve the prior configuration and recoverable database state. Verify an empty migrated destination. Operational `--commit` requires separate approval, private `FARELANG_SOURCE`, `FARELANG_TARGET` and `FARELANG_ROUTE_IDS_FILE`, with fixture settings absent. Require commit acknowledgement and independent reconciliation before switching to SQL Server. Smoke-test route lookup and fare quotes before reopening writes. Preserve a verified post-cutover backup.
-4. **Recover safely.** On failure or uncertain acknowledgement, keep writes stopped. Preserve diagnostics and compare all nine tables, views, history and identity counters. Never retry automatically or append to a populated target. Reconcile any post-cutover writes before reverting application routing or restoring a verified backup into an isolated replacement. Validate recovery before reopening service. Keep Supabase paused. Permanent retirement requires verified backups and owner approval.
+4. **Recover safely.** On failure or uncertain acknowledgement, keep writes stopped. Preserve diagnostics and compare all nine tables, views, history and identity counters. Never retry automatically or append to a populated target. Reconcile any post-cutover writes before reverting application routing or restoring a verified backup into an isolated replacement. Validate recovery before reopening service. Permanent retirement requires verified backups and owner approval.
 
 ## Acceptance and handoff
 
@@ -132,5 +142,6 @@ Use separate attempts and preserve earlier files. Fill each pending cell with a 
 - [ ] Complete E.4.1–E.4.5 above. Verify inherited access on other local instances separately if authorized.
 - [x] Confirm #97/#98 merged into `revision`.
 - [ ] Verify #99 against the integrated branch, resolve approved data gaps with #120 and coordinate formal NUnit coverage with #113 after #108.
-- [ ] **Operational evidence pending** — approved manifest and extract provenance, restore test, guarded rehearsal, actual selected counts and #103 reconciliation.
+- [x] Approved manifest, extract provenance, nine source counts, pilot evidence and selected dump values verified.
+- [ ] **Operational evidence pending** — isolated restore, guarded real-data rehearsal, authorized SQL Server transfer and #103 reconciliation.
 - [ ] **Release evidence pending** — cutover and rollback sign-offs, sanitized report links and final review for #99.
