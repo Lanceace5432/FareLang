@@ -2,6 +2,14 @@
 
 The single editor from [#157](https://github.com/Lanceace5432/FareLang/pull/157) is now on revision. [#171](https://github.com/Lanceace5432/FareLang/pull/171) also verified the editor on desktop and phone. Prices below are test values. The approved transit import is still pending under #120.
 
+## Calculator resize retest
+
+After pulling [revision at 611b515](https://github.com/Lanceace5432/FareLang/commit/611b51542a1abdfb63e85568cd2d6fe6cbf6dd3b), the pilot passed all ten [SQL checkpoints](results.txt). The smaller sample and full-size sample also passed against the calculator follow-up in [the frontend branch](https://github.com/Lanceace5432/FareLang/commit/0b6d002e00f79f3e8b68c14b350f1d7e5fa101a3). The latest full-size screenshots below show the new layout with the route picker and distance estimate on the map. The interactive site stayed on port 5126 while the automated publication ran on 5124 in a separate database.
+
+To repeat the combined check before the frontend PR merges, start in the frontend checkout and run `node <path-to-158-checkout>/scripts/check-sql-123.cjs --full-sample`. The script builds the app from the current directory. Run `node scripts/check-calculator-layout.cjs http://127.0.0.1:5126` against a separate interactive preview for the resizing and focus checks.
+
+The read-only [sample verification query](verify-bundled-sample.sql) ran again through sqlcmd. It reproduced 38 estimated visits, zero approvals, the single v2 publication and the restored v1 draft. The SSMS images below document the earlier sample run. Live transfer verification remains open under #99 and #120.
+
 ## Integrated SQL retest
 
 All three modes passed all ten [checkpoints](results.txt) on [revision at a12ff18](https://github.com/Lanceace5432/FareLang/commit/a12ff1809c581aa1026e38a4101102c1b4b39841). After restart, version 2 remained effective at ₱18 with one publication record. Restoring version 1 created a ₱14 draft. The test databases contained the following records.
@@ -52,7 +60,7 @@ The sample database keeps the pilot view under `farelang.pilot_reviewed_route_st
 
 ### Test the sample and switch to the real data
 
-After installing Playwright as shown below, stop the sample server and run `node scripts/check-sql-123.cjs --sample`. The test uses a fresh database on port 5125. It checks both jeepney types and passenger rates on desktop and phone, offline recovery, and all ten admin checkpoints. Screenshots and the SQL report go to the temporary directory printed at the end, separate from the pilot evidence.
+After installing Playwright as shown below, run `node scripts/check-sql-123.cjs --sample`. Both `--sample` and `--full-sample` run on port 5124 with a fresh database. Run them one at a time. The interactive previews on 5125 and 5126 can stay open. The smaller sample checks both jeepney types and passenger rates on desktop and phone, offline recovery, and all ten admin checkpoints. Screenshots and the SQL report go to the temporary directory printed at the end, separate from the pilot evidence.
 
 For integration, stop the sample launcher and start the normal backend with `ConnectionStrings__FareLangSqlServer` pointing at the approved acceptance database. Use the normal site port and a fresh browser profile to exclude cached sample data. No sample tables, views, test logins or scripts need to move with the connection. Follow the approved-import checks below before reporting real coverage for #90 or #123.
 

@@ -16,7 +16,9 @@ assert(process.argv.length <= 3 && [undefined, '--sample', '--serve-sample', '--
 const sample = Boolean(mode);
 const full = mode === '--full-sample' || mode === '--serve-full-sample';
 const database = (full ? 'FareLangFullSample_' : sample ? 'FareLangSample_' : 'FareLang123_') + randomUUID().replaceAll('-', '');
-const baseURL = 'http://127.0.0.1:' + (full ? 5126 : sample ? 5125 : 5123);
+// Keep the publication tests separate from both interactive sample servers.
+const ports = { '--sample': 5124, '--full-sample': 5124, '--serve-sample': 5125, '--serve-full-sample': 5126 };
+const baseURL = 'http://127.0.0.1:' + (ports[mode] ?? 5123);
 const editor = '/Admin/FareMatrix/';
 const evidence = process.env.QA_EVIDENCE || (sample ? path.join(output, 'sample-evidence') : 'docs/rev123');
 const password = randomUUID();
