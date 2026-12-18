@@ -2,12 +2,37 @@
 
 FareLang is an ASP.NET Core MVC app for estimating Metro Manila jeepney fares. Choose two stops or enter a distance, select a Traditional or Modern jeepney, and compare regular and discounted fares.
 
+In **Details**, choose **Location** and **Destination** from the searchable dropdowns. The destination list follows the direction of travel. The fare and map update as soon as both stops are selected. For a manual estimate, select **Distance** and enter 1 to 50 km in 0.1 km steps.
+
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
+
+### Run the verified local copy on the provisioned Windows account
+
+From the repository root, run the following command in PowerShell 7.
+
+```powershell
+pwsh -NoProfile -File .\scripts\Start-Local.ps1
+```
+
+Open [Calculator](https://localhost:7044/Calculator) or [Admin](https://localhost:7044/Admin). Stop with **Ctrl+C**. Add `-NoBuild` to reuse an up-to-date Release build.
+
+The launcher reads the Windows user's encrypted credential from `%LOCALAPPDATA%\FareLang\Issue99\App.xml`. Both databases are on this PC in SQL Server LocalDB. FareLang needs no Supabase connection, import or sample seeding at startup.
+
+| Local database | Purpose |
+|---|---|
+| `FareLang99_Acceptance` | The app reads routes and fares here and saves admin changes here. |
+| `FareLang99_Frozen` | Read-only [original transfer](docs/REV-02.04.md). Keep it unchanged. |
+
+The [verification run](docs/REV-02.12.md) used an isolated restore for the test publication. See the [SQL checkpoints](docs/REV-02.08.md) and [transit comparison](docs/REV-02.11.md) for the results.
+
+The rider API exposes two pilot directions from the 65 imported routes. Search **Location** for additional boarding stops from the bundled maps. Distances remain estimates. Select the **Distance** card to check a manual fare. The map shows local stops and pilot lines by default. To request street tiles from OpenStreetMap, open **Layers** and select **Street map (online)**.
+
+On a new machine without the provisioned copy, use the frontend or sample database instructions below.
 
 | Goal | Where to start | Local URL |
 |---|---|---|
 | Try the calculator without a database | [Run the frontend](#run-the-frontend) | [Calculator](http://localhost:5020/Calculator) |
-| Work with stored fares and drafts | [Set up the backend](#set-up-the-backend) | [Manual quote](https://localhost:7044/FareQuote) |
+| Work with stored fares and drafts | [Set up the backend](#set-up-the-backend) | [Calculator](https://localhost:7044/Calculator) |
 | Test the map against a database | [Check route data](#check-route-data) | [Route data](https://localhost:7044/api/routes) |
 | Manage fares | [Administrator sign-in](#administrator-sign-in) | [Admin](https://localhost:7044/Admin) |
 
@@ -35,6 +60,8 @@ Open [the calculator](http://localhost:5020/Calculator). Choose **Cubao → Quia
 The default `frontend` profile uses synthetic trips and in-memory fares. It disables administrator sign-in. Stop it with **Ctrl+C** before starting the backend because both [launch profiles](FareLang/FareLang/Properties/launchSettings.json) use port 5020.
 
 ## Set up the backend
+
+See the [entity relationship diagram](docs/farelang-erd.svg) for table relationships and the [SQL Server data dictionary](docs/REV-02.09.md) for column types, constraints and the two read-only views.
 
 The backend uses **SQL Server**. [Program.cs](FareLang/FareLang/Program.cs) calls `AddFareLangDatabase`. [Data/SqlServerSetup.cs](FareLang/FareLang/Data/SqlServerSetup.cs) registers `ApplicationDbContext` with `UseSqlServer`. Services that request `FareLangDbContext` share the same instance within each request.
 
@@ -68,7 +95,7 @@ Use **SQL Server 2019 or later** with a fresh database for the [Code First migra
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --schema-only
 ```
 
-Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. Use an empty target for [#99](https://github.com/Lanceace5432/FareLang/issues/99).
+Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. For the [one-time transfer of existing FareLang data](docs/REV-02.04.md), keep the designated target empty and skip sample seeding. After the transfer, run the [SSMS import check](docs/verify-import-99.sql) before testing edits on a separate copy.
 
 ### Prepare a sample database
 
@@ -103,9 +130,9 @@ After preparing the sample database, check the local certificate with `dotnet de
 dotnet run --project FareLang/FareLang --no-build --launch-profile https
 ```
 
-1. Open [Fare Quote](https://localhost:7044/FareQuote). Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
+1. Open [Calculator](https://localhost:7044/Calculator) and select the **Distance** card. Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
 2. Compare the result with the 7 km row in the [Modern](https://localhost:7044/FareMatrix/EJeep) guide. The [Traditional guide](https://localhost:7044/FareMatrix/Traditional) shows ₱20.00 regular and ₱16.00 discounted at 7 km.
-3. For stop selection, [check route data](#check-route-data). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) while manual quotes still work.
+3. For stop selection, [check route data](#check-route-data). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) until transit data is imported.
 
 ## Check route data
 
@@ -123,7 +150,7 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https
 ```
 
 1. Visit [Admin](https://localhost:7044/Admin) while signed out. The app redirects to [Administrator Login](https://localhost:7044/Admin/Account/Login).
-2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Saving a draft leaves public prices unchanged. Use the demo database for edits.
+2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Confirm both rates and the effective date. **Save changes** publishes them together. Use the demo database for edits.
 3. Sign out and revisit the editor. It should redirect to login again.
 
 Successful sign-in redirects to `/Admin`. Sign-out revokes the session on the server. If two editor tabs save different changes, the older revision returns HTTP 409. Reload the editor and compare the stored rates before resubmitting.
@@ -145,7 +172,7 @@ A **matrix fare** needs a verified distance, confirmed vehicle eligibility and a
 
 ## Architecture
 
-- **MVC request.** The [Razor form](FareLang/FareLang/Views/FareQuote/Index.cshtml) posts vehicle, passenger and distance to [`FareQuoteController.Calculate`](FareLang/FareLang/Controllers/FareQuoteController.cs). MVC binds a `FareQuotePageModel`. The controller returns validation errors or passes the quote back to the view.
+- **MVC request.** The calculator displays inline estimates. The anti-forgery protected FareQuote/Calculate POST returns JSON for clients.
 - **Dependency injection.** [`Program.CreateApp`](FareLang/FareLang/Program.cs) supplies [`FareCalculationService`](FareLang/FareLang/Services/FareCalculationService.cs) with an [`IFareMatrixReader`](FareLang/FareLang/Services/IFareMatrixRepository.cs). The [in-memory implementation](FareLang/FareLang/Services/InMemoryFareMatrixRepository.cs) serves sample data. The [EF Core implementation](FareLang/FareLang/Services/FareMatrixRepository.cs) loads the published version effective on the Manila date. The quote service uses its rates for both amounts.
 - **Draft changes.** [`AdminFareMatrixController.Save`](FareLang/FareLang/Controllers/AdminFareMatrixController.cs) requires administrator authorization and an anti-forgery token. [`FareAmountAttribute`](FareLang/FareLang/Models/FareMatrixDraftModel.cs) overrides `ValidationAttribute.IsValid` to check amounts. [`FareMatrixService.SaveAsync`](FareLang/FareLang/Services/FareMatrixService.cs) writes through [`IFareMatrixDraftRepository`](FareLang/FareLang/Services/IFareMatrixDraftRepository.cs). The controller redirects after saving, so refreshing the page does not submit the draft twice.
 - **Routes.** [`RouteSnapshotService.GetAsync`](FareLang/FareLang/Services/RouteSnapshotService.cs) combines reviewed stops and effective rates. [`RoutesController`](FareLang/FareLang/Controllers/RoutesController.cs) returns the snapshot, HTTP 204 for a matching fare version or HTTP 503 when the data is unavailable.
@@ -163,6 +190,12 @@ node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 
 Run the four [explicit SQL Server migration tests](docs/REV-04.02.md#local-sql-server-checks) separately. The linked command uses `.\SQLEXPRESS` by default and supports LocalDB or another local named instance.
 
+The [REV-02 restart tests](FareLang/FareLang.Tests/SqlServerRestartTests.cs) use the same instance setting. They create and drop a unique database per test. One test follows the pilot routes, quotes and admin edits across fresh application hosts. The other expects HTTP 503 from both public APIs when the catalog is missing. These checks use synthetic data. The [independent comparison](docs/REV-02.08.md) covers the approved transfer.
+
+```powershell
+dotnet test FareLang/FareLang.Tests --filter 'FullyQualifiedName~SqlServerRestartTests'
+```
+
 For the REV-01 checks, run the filter below after the full suite. In Visual Studio, open `FareLang/FareLang.slnx`, select **Test > Test Explorer** and run all tests. The adapter discovers NUnit alongside xUnit.
 
 ```powershell
@@ -177,8 +210,8 @@ On [`75ed392`](https://github.com/Lanceace5432/FareLang/commit/75ed3925562e50b03
 |---|---|
 | Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
 | The database cannot be opened | Check `UseSqlServer` in `Data/SqlServerSetup.cs`, the local SQL Server service and `ConnectionStrings__FareLangSqlServer` in this shell. Repeat the [connection check](#check-the-sql-server-connection) before starting the app. |
-| The calculator shows old data | Check `/api/routes` on the same port, then use **Refresh routes**. The browser may be using a saved snapshot. |
-| The map background is blank | Leaflet and map tiles may require internet access. The manual quote works locally. **Report a problem** also opens an external LTFRB form. |
+| The calculator shows old data | Check `/api/routes` on the same port. The calculator refreshes in the background. If a connection fails, reconnect or select **Retry**. |
+| The map shows stops without streets | Select **Layers → Street map (online)** for OpenStreetMap tiles. Only this optional background and external links such as the LTFRB form need the internet. |
 | Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |
 
 ## Project team

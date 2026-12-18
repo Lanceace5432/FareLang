@@ -1,112 +1,100 @@
 // Read-only v1 check against the published database and the six reviewed map files.
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('playwright-core');
 const assert = require('node:assert/strict');
 const baseURL = new URL(process.argv[2] || 'http://localhost:5020').origin;
 const trips = Array.from({ length: 6 }, (_, i) =>
     require('../FareLang/FareLang/wwwroot/coverage/osm-20261206-' + (i + 1) + '.json').trips).flat();
 
-async function chooseTrip(page, id) {
-    await page.selectOption('#coverageTrip', String(id));
-    await page.waitForSelector('#coverageDetails:visible, #coverageRetry:visible');
-    assert.ok(await page.isVisible('#coverageDetails'), 'Could not load trip ' + id);
-}
-
-// Run inside the real dialog. Changing the stops should never require another request.
-function checkPairs({ id, visits, priced }) {
-    const get = part => document.getElementById('coverage' + part);
-    const board = get('Board'), exit = get('Exit'), use = get('Use');
-    function change(select, i) {
-        select.value = String(i);
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-    }
-    function checkOptions(select, expected) {
-        const actual = Array.from(select.options, o => o.value);
-        if (actual.join() !== expected.join()) throw Error(id + ' unexpected choices in ' + select.id);
-    }
-
-    const ends = visits.map(() => []);
-    for (const [i, a] of visits.entries()) {
-        if (a.role.endsWith('_exit_only')) continue;
-        for (let j = i + 1; j < visits.length; j++) {
-            const b = visits[j];
-            if (!b.role.endsWith('_entry_only') && (a.lat !== b.lat || a.lng !== b.lng)) ends[i].push(j);
-        }
-    }
-    const origins = ends.flatMap((choices, i) => choices.length ? [i] : []);
-    checkOptions(board, origins);
-    let count = 0;
-    for (const i of origins) {
-        change(board, i);
-        checkOptions(exit, ends[i]);
-        for (const j of ends[i]) {
-            change(exit, j);
-            const distance = get('Distance').textContent;
-            const amounts = [get('Regular').textContent, get('Discounted').textContent];
-            const selectable = !use.disabled && !use.closest('[hidden]');
-            const pair = id + ' stops ' + i + ' → ' + j;
-            if (priced) {
-                const metres = visits[j].metres - visits[i].metres;
-                // Integer v1 Modern rule, discount before rounding to the nearest 25 centavos.
+// Compare every offered interval with the v1 Modern rule. Exercise one
+// entire selection in the rendered Details panel for each direction below.
+async function checkPairs({ trips, data }) {
+    const { stopChoices, tripFare, visitStops } = await import('/js/coverage.js');
+    let priced = 0, held = 0;
+    for (const trip of trips) {
+        const stops = visitStops(trip);
+        const get = stopChoices(stops, data.journeys, trip);
+        for (const a of get('origin')) {
+            for (const b of get('destination', a)) {
+                const { quote } = tripFare(data, trip, a.index, b.index);
+                const pair = trip.id + ' stops ' + a.index + ' → ' + b.index;
+                if (a.index >= b.index || a.role.endsWith('_exit_only') || b.role.endsWith('_entry_only') ||
+                    (a.lat === b.lat && a.lng === b.lng)) throw Error(pair + ' invalid direction');
+                if (!trip.line) {
+                    if (quote) throw Error(pair + ' unexpectedly priced');
+                    held++;
+                    continue;
+                }
+                const metres = b.metres - a.metres;
                 const cost = 1700 * 1000 + Math.max(0, metres - 4000) * 240;
-                const fare = pct => '₱' + (Math.floor((cost * pct + 1250000) / 2500000) / 4).toFixed(2);
-                if (!selectable || !distance.startsWith('Estimated · ' + metres / 1000 + ' km') ||
-                    amounts[0] !== fare(100) || amounts[1] !== fare(80))
-                    throw Error(pair + ' expected ' + [fare(100), fare(80)] + ', got ' + [distance, ...amounts]);
-            } else if (selectable || !distance.startsWith('Not verified') || amounts.some(v => /[₱0-9]/.test(v))) {
-                throw Error(pair + ' unexpected quote ' + [distance, ...amounts]);
+                const fare = pct => Math.floor((cost * pct + 1250000) / 2500000) / 4;
+                if (quote?.mappedKm !== metres / 1000 || quote.regularFare !== fare(100) ||
+                    quote.discountedFare !== fare(80)) throw Error(pair + ' wrong estimate');
+                priced++;
             }
-            count++;
         }
     }
-    // Restore the longest forward interval from the first boarding stop for the handoff.
-    change(board, origins[0]);
-    const last = ends[origins[0]].at(-1);
-    change(exit, last);
-    return { count, regular: get('Regular').textContent,
-        km: (visits[last].metres - visits[origins[0]].metres) / 1000 };
+    return { priced, held };
 }
 
 async function checkCalculator(page, km, amount) {
     assert.ok(await page.isChecked('#vehicleModern'));
+    const stops = [await page.inputValue('#locationInput'), await page.inputValue('#destinationInput')];
+    assert.equal(await page.textContent('#routeText'), stops.join(' → '));
     assert.equal(await page.textContent('#fareLabel'), 'ESTIMATED FARE');
     assert.equal(await page.textContent('#fareAmount'), amount);
-    assert.equal(await page.textContent('#distLabel'), 'Mapped route');
+    assert.equal(await page.textContent('#distLabel'), 'Distance');
     assert.equal(await page.textContent('#distText'), km + ' km');
     assert.ok(await page.inputValue('#locationInput'));
     assert.ok(await page.inputValue('#destinationInput'));
 }
 
 async function desktop(page) {
-    await page.click('#exploreTrips');
-    const ids = await page.locator('#coverageTrip option').evaluateAll(opts => opts.map(o => Number(o.value)));
-    assert.deepEqual(ids.sort(), trips.map(t => t.id).sort());
-    let pricedTrips = 0, pricedPairs = 0, unpricedPairs = 0;
+    assert.equal(await page.locator('#coverageTrip').count(), 0);
+    const data = await (await page.request.get('/api/routes')).json();
+    const totals = await page.evaluate(checkPairs, { trips, data });
+    assert.deepEqual(totals, { priced: 21424, held: 5459 });
+    await page.check('#vehicleModern');
     for (const { id, visits, line } of trips) {
-        await chooseTrip(page, id);
-        const { count, regular, km } = await page.evaluate(checkPairs, { id, visits, priced: !!line });
+        await page.click('#locationInput');
+        if (id === 9279638 || id === 9279677) {
+            const name = id === 9279638 ? 'PITX (departure)' : 'Plaza Lawton';
+            await page.locator('#locationOptions').getByRole('option', {name, exact: true}).click();
+        } else {
+            await page.click('#locationOptions [data-stop-id="' + id + ':0"]');
+        }
+        await page.click('#destinationInput');
+        const options = page.locator('#destinationOptions [role=option]');
+        const exits = visits.filter((v, i) => i && !v.role.endsWith('_entry_only') &&
+            (v.lat !== visits[0].lat || v.lng !== visits[0].lng));
+        assert.equal(await options.count(), exits.length);
+        await options.last().click();
         if (!line) {
-            unpricedPairs += count;
+            assert.equal(await page.textContent('#fareAmount'), '—');
+            assert.equal(await page.textContent('#distText'), '—');
+            assert.ok(await page.isVisible('#tripHint.no-fare'));
             continue;
         }
-        pricedTrips++;
-        pricedPairs += count;
-        await page.click('#coverageUse');
-        await checkCalculator(page, km, regular);
-        assert.ok(await page.locator('#mappedStops li').count() >= 2);
-        assert.equal(await page.textContent('#eligibilityStatus'), 'Pending');
-        await page.click('#exploreTrips');
+        const metres = exits.at(-1).metres - visits[0].metres;
+        const cost = 1700 * 1000 + Math.max(0, metres - 4000) * 240;
+        await checkCalculator(page, metres / 1000, '₱' + (Math.round(cost / 25000) / 4).toFixed(2));
+        assert.match(await page.textContent('#tripHint'), /estimate/i);
+        assert.ok(await page.locator('#map .mapped-leg').count());
     }
-    assert.deepEqual([ids.length, pricedTrips, pricedPairs, unpricedPairs], [65, 46, 21424, 5459]);
-    console.log('Desktop passed · 46 calculator handoffs, 42,848 fare amounts and 5,459 unpriced pairs');
+    console.log('65 directions in Details, 42,848 fare amounts and 5,459 unpriced pairs passed');
 }
 
 async function mobile(page) {
     async function openBaclaran() {
         await page.click('#sheetToggle');
-        await page.click('#exploreTrips');
-        await chooseTrip(page, 15094000);
-        assert.ok(await page.locator('#coverage').evaluate(el => el.scrollWidth <= el.clientWidth));
-        await page.click('#coverageUse');
+        await page.fill('#locationInput', 'Baclaran (toward Sucat');
+        await page.waitForSelector('#locationOptions [data-stop-id="15094000:0"]');
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('Enter');
+        await page.keyboard.press('Tab');
+        assert.ok(await page.locator('#destinationInput:focus').count());
+        await page.keyboard.type('Sucat Ex');
+        await page.keyboard.press('Enter');
+        assert.equal(await page.textContent('#routeText'), 'Baclaran → Sucat Exit');
         await checkCalculator(page, 13.316, '₱39.25');
         await page.check('#passengerDiscounted');
         await checkCalculator(page, 13.316, '₱31.50');
@@ -119,24 +107,19 @@ async function mobile(page) {
     assert.equal(await page.textContent('#fareAmount'), '—');
     await page.check('#vehicleModern');
     await checkCalculator(page, 13.316, '₱31.50');
-    await page.click('#exploreTrips');
-    await chooseTrip(page, 21273269);
-    assert.match(await page.textContent('#coverageDistance'), /Not verified/);
-    assert.ok(await page.isHidden('#coverageUse') || await page.isDisabled('#coverageUse'));
-    await page.click('#coverageClose');
-    await checkCalculator(page, 13.316, '₱31.50');
     await page.context().setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
     const reload = await page.reload({ waitUntil: 'domcontentloaded' });
     assert.ok(reload.fromServiceWorker());
-    await page.waitForSelector('#retryRoutes:enabled');
+    await page.waitForSelector('#retryRoutes:enabled', { state: 'attached' });
     assert.equal(await page.inputValue('#locationInput'), '');
     await openBaclaran();
     await page.context().setOffline(false);
     await page.waitForSelector('#retryRoutes[hidden]', { state: 'attached' });
     await checkCalculator(page, 13.316, '₱31.50');
-    await page.click('#clearMappedTrip');
-    assert.equal(await page.textContent('#fareAmount'), '—');
-    console.log('Pixel 7 emulation passed · discount, unpriced trip, offline reload, reconnect and reset');
+    await page.fill('#locationInput', 'Plaza Lawton');
+    assert.equal(await page.inputValue('#destinationInput'), '');
+    console.log('Phone keyboard, discount, offline reload, reconnect and reset passed');
 }
 
 (async () => {
@@ -148,11 +131,11 @@ async function mobile(page) {
             const page = await ctx.newPage();
             const errors = [];
             page.on('pageerror', e => errors.push(e.message));
-            // Avoid downloading map tiles across the network for 46 automatic selections.
+            // Avoid downloading map tiles across the network for automated selections.
             await page.route('https://tile.openstreetmap.org/**', route => route.abort());
             await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => navigator.serviceWorker.controller && !document.querySelector('#locationInput').disabled);
-            assert.match(await page.textContent('#dataStatus'), /Published fares · v1 effective 2026-09-28/);
+            assert.ok(await page.isHidden('#routeNotice'));
             await check(page);
             assert.deepEqual(errors, []);
             await ctx.close();

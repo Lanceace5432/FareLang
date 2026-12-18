@@ -28,39 +28,51 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
     [HttpGet("Manage")]
     public async Task<IActionResult> Manage()
     {
-        return View(await service.GetManagementAsync());
+        var model = await service.GetManagementAsync();
+        return View(model);
     }
 
-    [HttpGet("History")]
-    public async Task<IActionResult> History()
+    [HttpPost("SaveChanges")]
+    public async Task<IActionResult> SaveChanges([FromForm] FareMatrixDraftModel model,
+        [FromForm] bool confirmed, [FromForm] DateOnly? expectedDate,
+        [FromServices] FareLang.Data.ApplicationDbContext db)
     {
-        return View(await service.GetHistoryPageAsync());
-    }
-
-    [HttpGet("Review")]
-    public async Task<IActionResult> Review()
-    {
-        var model = await service.GetEditorAsync();
-        if (model.Revision == null) return RedirectToAction(nameof(Manage));
+        var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(actor)) return Forbid();
+        if (!confirmed) ModelState.AddModelError("", "Confirm publication before saving changes.");
         try
         {
-            await service.PreviewAsync(model);
-            return View(model);
+            await service.LoadContextAsync(model);
+            if (model.LatestPublishedDate != expectedDate)
+                return StaleDraft();
+            if (!ModelState.IsValid) return View(nameof(Manage), model);
+
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.LockPublicationAsync(expectedDate);
+            var revision = await service.SaveAsync(model, actor);
+            await service.PublishAsync(revision, confirmed, actor);
+            await transaction.CommitAsync();
+            TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:d MMM yyyy}.";
+            return RedirectToAction(nameof(Manage));
         }
         catch (FareDraftConflictException) { return StaleDraft(); }
-        catch (ValidationException ex) { return BadRequest(ex.Message); }
+        catch (Exception ex) when (ex is ValidationException or InvalidFareRuleException)
+        {
+            ModelState.AddModelError("", ex.Message);
+            return View(nameof(Manage), model);
+        }
     }
 
     [HttpPost("Publish")]
     public Task<IActionResult> Publish([FromForm] Guid revision, [FromForm] bool confirmed) =>
-        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(History));
+        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor));
 
     [HttpPost("Restore")]
     public Task<IActionResult> Restore([FromForm] int versionNumber, [FromForm] DateOnly effectiveDate,
         [FromForm] string note) =>
-        ApplyAsync(actor => service.RestoreAsync(versionNumber, effectiveDate, note, actor), nameof(Manage));
+        ApplyAsync(actor => service.RestoreAsync(versionNumber, effectiveDate, note, actor));
 
-    private async Task<IActionResult> ApplyAsync(Func<string, Task> change, string next)
+    private async Task<IActionResult> ApplyAsync(Func<string, Task> change)
     {
         var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(actor)) return Forbid();
@@ -68,7 +80,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         try
         {
             await change(actor);
-            return RedirectToAction(next);
+            return RedirectToAction(nameof(Manage));
         }
         catch (FareDraftConflictException) { return StaleDraft(); }
         catch (ValidationException ex) { return BadRequest(ex.Message); }
@@ -105,7 +117,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
             }
 
             await service.PreviewAsync(model);
-            return browser ? View(nameof(Manage), model) : Json(model);
+            return Json(model);
         }
         catch (ValidationException ex)
         {
@@ -130,6 +142,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         try
         {
             await service.DiscardAsync(revision);
+            TempData["Feedback"] = "Draft discarded. Published rates are unchanged.";
             return RedirectToAction(nameof(Manage));
         }
         catch (FareDraftConflictException)
@@ -138,9 +151,17 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         }
     }
 
-    private IActionResult StaleDraft() =>
-        Problem(statusCode: StatusCodes.Status409Conflict,
+    private IActionResult StaleDraft()
+    {
+        if (Request.GetTypedHeaders().Accept?.Any(t =>
+            t.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase) && t.Quality != 0) == true)
+        {
+            Response.StatusCode = StatusCodes.Status409Conflict;
+            return View("Conflict");
+        }
+        return Problem(statusCode: StatusCodes.Status409Conflict,
             detail: "The draft changed since you opened it. Reload before making another change.");
+    }
 
     // These development-only screens do not write to the shared draft.
     [HttpGet("Traditional")]

@@ -42,6 +42,6 @@ internal readonly record struct IdentityState(int? Versions, int? Rules)
     {
         var max = rows.AsEnumerable().Max(row => row.Field<int>("Id"));
         if (counter == int.MaxValue || (counter ?? 0) < max)
-            throw new TransferException("Unsafe next identity value. Inspect allocation before retrying.");
+            throw new TransferException("Unsafe next identity value. Stop and inspect allocation. Do not replay the import.");
     }
 }

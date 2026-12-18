@@ -10,6 +10,27 @@ internal static class ImportOptions
 
     public const string FixtureCommitDatabase = "FareLang99_CommitTest";
 
+    // Both approved sources share this guard with docs/preflight-import-99.sql.
+    private static readonly HashSet<string> ReservedDatabases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        DisposableDatabase, FixtureCommitDatabase, "FareLang99_Acceptance", "FareLang119_Demo", "FareLang99_LocalDemo"
+    };
+
+    internal static void RejectPackageSettings(Func<string, string?> setting)
+    {
+        if (new[] { "FARELANG_PACKAGE", "FARELANG_PACKAGE_MANIFEST_SHA256", "FARELANG_EXPECTED_DATABASE" }
+            .Any(key => !string.IsNullOrEmpty(setting(key))))
+            throw new TransferException("Package settings require --verify-package or --commit-package.");
+    }
+
+    internal static void RejectFixtureSettings(Func<string, string?> setting)
+    {
+        if (new[] { "FARELANG_FIXTURE_SOURCE", "FARELANG_FIXTURE_ROUTE_IDS_FILE",
+                "FARELANG_FIXTURE_COMMIT_TARGET", "FARELANG_REHEARSAL_TARGET" }
+            .Any(key => !string.IsNullOrEmpty(setting(key))))
+            throw new TransferException("Clear all fixture settings before using operational inputs.");
+    }
+
     public static ImportMode Parse(string[] args) => args switch
     {
         [] => ImportMode.Rehearsal,
@@ -17,7 +38,7 @@ internal static class ImportOptions
         ["--rehearse-transit-failure"] => ImportMode.TransitFailure,
         ["--commit-fixture"] => ImportMode.FixtureCommit,
         ["--commit"] => ImportMode.Commit,
-        _ => throw new TransferException("Use no arguments or exactly one of --rehearse-transit-failure, --rehearse-failure, --commit-fixture or --commit.")
+        _ => throw new TransferException("Use no arguments or one transfer option. Do not combine package, PostgreSQL or fixture modes.")
     };
 
     public static string TargetVariable(ImportMode mode) => mode switch
@@ -51,9 +72,8 @@ internal static class ImportOptions
     {
         if (mode == ImportMode.Commit)
         {
-            if (database.Trim().Equals(DisposableDatabase, StringComparison.OrdinalIgnoreCase) ||
-                database.Trim().Equals(FixtureCommitDatabase, StringComparison.OrdinalIgnoreCase))
-                throw new TransferException("Operational commit is forbidden on fixture databases.");
+            if (ReservedDatabases.Contains(database.Trim()))
+                throw new TransferException("Operational commit is forbidden on fixture, acceptance or demo databases.");
         }
         else if (mode == ImportMode.FixtureCommit)
         {

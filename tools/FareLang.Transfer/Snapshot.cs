@@ -59,17 +59,32 @@ internal sealed class Snapshot
         var pilot = new PilotComparison(
             await ReadTableAsync("route_stops", PilotComparison.BaseQuery + scope, true),
             await ReadTableAsync("reviewed_route_stops", PilotComparison.SourceQuery + scope, true));
-        if (mode != ImportMode.Commit)
-            SourceGuard.CheckCounts(tables);
+        SourceGuard.CheckCounts(tables, mode);
         await tx.CommitAsync();
         return new Snapshot(tables, pilot, selection, mode);
     }
 
-    public async Task CopyAsync(string target)
+    internal static Snapshot FromPackage(Dictionary<TransferMapping, DataTable> tables,
+        PilotComparison pilot, RouteSelection selection)
+    {
+        if (!selection.MatchesApprovedManifest)
+            throw new TransferException("Expected the original approved route manifest.");
+        SourceGuard.CheckCounts(tables, ImportMode.Commit);
+        return new Snapshot(tables, pilot, selection, ImportMode.Commit);
+    }
+
+    internal void Validate()
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
         var current = SnapshotValidation.Validate(tables, selection, today);
         pilot.Validate(current, tables);
+        if (mode == ImportMode.Commit)
+            ApprovedSnapshot.Validate(tables, current);
+    }
+
+    public async Task CopyAsync(string target)
+    {
+        Validate();
         await new TargetImport(tables, pilot).ExecuteAsync(target, mode);
     }
 }

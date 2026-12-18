@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1420" height="1094" viewBox="0 0 1420 1094" role="img" aria-labelledby="title desc">
+  <title id="title">FareLang SQL Server entity relationship diagram</title>
+  <desc id="desc">A version has zero or more rules and at most one publication. Deleting a version cascades to rules. A route has zero or more trips. A trip and a stop each have zero or more visits. All other deletes use NO ACTION. Both evidence tables have composite primary keys and no foreign keys.</desc>
+  <style>
+    text { font-family: "Segoe UI", Arial, sans-serif; fill: #132e42; }
+    .title { font-size: 40px; font-weight: 700; }
+    .detail { font-size: 20px; fill: #405b6d; }
+    .section { font-size: 25px; font-weight: 700; }
+    .table { font-size: 22px; font-weight: 700; fill: #fff; }
+    .column { font-family: Consolas, "Courier New", monospace; font-size: 18px; }
+    .key { font-size: 16px; font-weight: 700; fill: #42596a; }
+    .count { font-size: 20px; font-weight: 700; }
+    .action { font-size: 16px; fill: #45596e; font-weight: 600; }
+    .note { font-size: 19px; fill: #304d61; }
+    .heading { font-size: 20px; font-weight: 700; }
+    .line { stroke: #516d80; stroke-width: 2.6; fill: none; }
+  </style>
+  <rect width="1420" height="1094" fill="#f8fafc"/>
+  <text class="title" x="48" y="62">FareLang</text>
+  <text class="section" x="252" y="60">SQL Server relationships</text>
+  <text class="detail" x="1372" y="58" text-anchor="end">farelang schema   ·   9 tables   ·   5 foreign keys</text>
+  <path d="M48 89H1372" stroke="#c4d3df"/>
+  <text class="section" x="48" y="136">Fare versions</text>
+  <text class="detail" x="1372" y="136" text-anchor="end">Each rule belongs to one version. A version can lack a publication record.</text>
+  <g id="FarePublications" transform="translate(48 161)">
+    <rect width="293" height="141" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H283Q293 0 293 10V53H0Z" fill="#214e7e"/>
+    <text class="table" x="18" y="34">FarePublications</text>
+    <text class="key" x="18" y="88">PK · FK</text><text class="column" x="100" y="88">VersionId</text>
+  </g>
+  <g id="FareMatrixVersions" transform="translate(516 161)">
+    <rect width="312" height="141" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H302Q312 0 312 10V53H0Z" fill="#214e7e"/>
+    <text class="table" x="18" y="34">FareMatrixVersions</text>
+    <text class="key" x="18" y="88">PK</text><text class="column" x="94" y="88">Id</text>
+    <text class="key" x="18" y="123">Unique</text><text class="column" x="94" y="123">VersionNumber</text>
+  </g>
+  <g id="FareRules" transform="translate(1003 161)">
+    <rect width="369" height="141" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H359Q369 0 369 10V53H0Z" fill="#214e7e"/>
+    <text class="table" x="18" y="34">FareRules</text>
+    <text class="key" x="18" y="88">PK</text><text class="column" x="65" y="88">Id</text>
+    <text class="key" x="18" y="123">FK</text><text class="column" x="65" y="123">FareMatrixVersionEntityId</text>
+  </g>
+  <g id="FK_FarePublications_FareMatrixVersions_VersionId" transform="translate(341 245)">
+    <path class="line" d="M0 0H175"/>
+    <text class="count" x="9" y="-12">0..1</text><text class="count" x="166" y="-12" text-anchor="end">1</text>
+    <text class="action" x="87.5" y="28" text-anchor="middle">NO ACTION</text>
+  </g>
+  <g id="FK_FareRules_FareMatrixVersions_FareMatrixVersionEntityId" transform="translate(828 245)">
+    <path class="line" d="M0 0H175"/>
+    <text class="count" x="9" y="-12">1</text><text class="count" x="166" y="-12" text-anchor="end">0..*</text>
+    <text class="action" x="87.5" y="28" text-anchor="middle">CASCADE</text>
+  </g>
+  <text class="section" x="48" y="367">Raw transit</text>
+  <text class="detail" x="1372" y="367" text-anchor="end">A trip can visit the same stop again at a different sequence.</text>
+  <g id="Routes" transform="translate(48 393)">
+    <rect width="184" height="177" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H174Q184 0 184 10V53H0Z" fill="#08685f"/>
+    <text class="table" x="18" y="34">Routes</text>
+    <text class="key" x="18" y="88">PK</text><text class="column" x="60" y="88">route_id</text>
+  </g>
+  <g id="Trips" transform="translate(382 393)">
+    <rect width="205" height="177" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H195Q205 0 205 10V53H0Z" fill="#08685f"/>
+    <text class="table" x="18" y="34">Trips</text>
+    <text class="key" x="18" y="88">PK</text><text class="column" x="61" y="88">trip_id</text>
+    <text class="key" x="18" y="123">FK</text><text class="column" x="61" y="123">route_id</text>
+  </g>
+  <g id="StopTimes" transform="translate(737 393)">
+    <rect width="288" height="177" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H278Q288 0 288 10V53H0Z" fill="#08685f"/>
+    <text class="table" x="18" y="34">StopTimes</text>
+    <text class="key" x="18" y="88">PK1 · FK</text><text class="column" x="106" y="88">trip_id</text>
+    <text class="key" x="18" y="123">PK2</text><text class="column" x="106" y="123">stop_sequence</text>
+    <text class="key" x="18" y="158">FK</text><text class="column" x="106" y="158">stop_id</text>
+  </g>
+  <g id="Stops" transform="translate(1175 393)">
+    <rect width="197" height="177" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H187Q197 0 197 10V53H0Z" fill="#08685f"/>
+    <text class="table" x="18" y="34">Stops</text>
+    <text class="key" x="18" y="88">PK</text><text class="column" x="60" y="88">stop_id</text>
+  </g>
+  <g id="FK_Trips_Routes_route_id" transform="translate(232 484)">
+    <path class="line" d="M0 0H150"/>
+    <text class="count" x="9" y="-12">1</text><text class="count" x="141" y="-12" text-anchor="end">0..*</text>
+    <text class="action" x="75" y="28" text-anchor="middle">NO ACTION</text>
+  </g>
+  <g id="FK_StopTimes_Trips_trip_id" transform="translate(587 484)">
+    <path class="line" d="M0 0H150"/>
+    <text class="count" x="9" y="-12">1</text><text class="count" x="141" y="-12" text-anchor="end">0..*</text>
+    <text class="action" x="75" y="28" text-anchor="middle">NO ACTION</text>
+  </g>
+  <g id="FK_StopTimes_Stops_stop_id" transform="translate(1025 484)">
+    <path class="line" d="M0 0H150"/>
+    <text class="count" x="9" y="-12">0..*</text><text class="count" x="141" y="-12" text-anchor="end">1</text>
+    <text class="action" x="75" y="28" text-anchor="middle">NO ACTION</text>
+  </g>
+  <text class="section" x="48" y="637">Review evidence</text>
+  <text class="detail" x="1372" y="637" text-anchor="end">These tables keep historical evidence even when a trip changes.</text>
+  <g id="TripDistanceReadings" transform="translate(48 663)">
+    <rect width="390" height="213" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H380Q390 0 390 10V53H0Z" fill="#6c497d"/>
+    <text class="table" x="18" y="34">TripDistanceReadings</text>
+    <text class="key" x="18" y="88">PK1</text><text class="column" x="88" y="88">route_id</text>
+    <text class="key" x="18" y="123">PK2</text><text class="column" x="88" y="123">trip_id</text>
+    <text class="key" x="18" y="158">PK3</text><text class="column" x="88" y="158">trip_fingerprint</text>
+    <text class="key" x="18" y="193">PK4</text><text class="column" x="88" y="193">stop_sequence</text>
+  </g>
+  <g id="TripServiceReviews" transform="translate(464 663)">
+    <rect width="380" height="213" rx="10" stroke="#bbccd7" stroke-width="1.5" fill="white"/>
+    <path d="M0 10Q0 0 10 0H370Q380 0 380 10V53H0Z" fill="#6c497d"/>
+    <text class="table" x="18" y="34">TripServiceReviews</text>
+    <text class="key" x="18" y="88">PK1</text><text class="column" x="88" y="88">route_id</text>
+    <text class="key" x="18" y="123">PK2</text><text class="column" x="88" y="123">trip_id</text>
+    <text class="key" x="18" y="158">PK3</text><text class="column" x="88" y="158">trip_fingerprint</text>
+  </g>
+  <g transform="translate(886 669)">
+    <text class="heading" y="25">How reviewed_route_stops finds evidence</text>
+    <text class="note" y="67">Both matches use route, trip and fingerprint.</text>
+    <text class="note" y="98">Distance readings also match the visit’s</text>
+    <text class="note" y="126">sequence and stop ID.</text>
+    <text class="note" y="168">The database enforces no foreign keys</text>
+    <text class="note" y="196">on these two tables.</text>
+  </g>
+  <path d="M48 927H1372" stroke="#c4d3df"/>
+  <text class="heading" x="48" y="973">Reading the diagram</text>
+  <text class="detail" x="314" y="973">PK = primary key   ·   Numbers give key order   ·   FK = foreign key   ·   Only selected columns appear</text>
+  <text class="detail" x="48" y="1016">1 = exactly one   ·   0..1 = zero or one   ·   0..* = zero or more   ·   Lines show the action on parent deletion.</text>
+  <text class="detail" x="48" y="1056">NO ACTION blocks deletion while references exist. CASCADE deletes dependent rows. All key updates use NO ACTION.</text>
+</svg>

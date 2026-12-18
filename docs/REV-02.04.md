@@ -1,14 +1,98 @@
-# REV-02.04 · Repeatable PostgreSQL to SQL Server transfer
+# REV-02.04 · Populate SQL Server with existing FareLang data
 
-**Working draft · 18 December 2026 · [Issue #99](https://github.com/Lanceace5432/FareLang/issues/99) under #89 · target branch `revision`**
+[Issue #99](https://github.com/Lanceace5432/FareLang/issues/99) · [Source inventory](REV-02-03-supabase-inventory.md) · [Approved datasets](REV-02.11.md) · [SSMS verification](verify-import-99.sql)
 
-The importer loads one consistent snapshot into an empty, migrated SQL Server database. A successful run preserves identifiers, relationships, precision and visit order. It supports neither incremental updates nor overwrites. **The synthetic rehearsal is incomplete. No operational transfer or cutover has been demonstrated.** Keep Supabase paused.
+**18 December 2026 · Transfer complete. Do not replay.** The owner confirmed the final snapshot, later-write review, retirement of the previous rehearsal and grants, and a single authorized load on this PC. The recovery decision covers this subset only. Full Supabase restore remains unverified. The source and its private backup remain in place.
 
-## Scope and dependencies
+## Recorded result
 
-- [#98 inventory at d2bdedd](https://github.com/Lanceace5432/FareLang/blob/d2bdedd/docs/REV-02-03-supabase-inventory.md) defines source scope. The owner approved the original 65 FareLang routes and associated records. Obtain the authoritative UTF-8 manifest outside Git, one exact, distinct, unpadded ID per line. Verify provenance separately. A count of 65 alone cannot establish approval.
-- [#97 schema guide at b233c96](https://github.com/Lanceace5432/FareLang/blob/b233c9682f457743819a6cffe6f0f18b7837628c/docs/REV-02.02.md) defines the destination. [PR #145](https://github.com/Lanceace5432/FareLang/pull/145), [#146](https://github.com/Lanceace5432/FareLang/pull/146) and [#144](https://github.com/Lanceace5432/FareLang/pull/144) are merged into `revision`. The WIP base predates those merges. Use the pinned schema worktree and verify integration separately.
-- Exclude unrelated transit, accounts, credentials, private records, requests, tickets and source EF history. The three fare queries read their tables in full. Confirm the approved local extract contains only authorized rows, including audit fields. Resolve missing data with #120. Record actual selected counts for #99 and reconcile with #103. Historical inventory counts and fixture counts are not operational acceptance totals.
+The Release build at local commit `42aabb8` combined `revision` at `611b515` with #173 at `94e1683` and additional reserved-database and no-replay safeguards. The minimum two-visit regression and 26,971-pair check passed in the 456 offline checks. The approved manifest matched the receipt supplied separately from the protected handoff.
+
+| Check | Result |
+|---|---|
+| SQL Server 2025 LocalDB | Two matching EF schema passes. Migration `20261217190243_InitialSqlServer`, ProductVersion `10.0.14`. The restricted reader confirmed nine empty tables, two empty views and two unused identities. |
+| One transaction, 15:27:54–15:28:20 UTC | Exit 0, `Import committed and acknowledged.` Both identity counters have headroom. Temporary grants revoked, loader disabled, zero active writer sessions. |
+| Fresh restricted reader | Owner accepted `sqlcmd` in place of unavailable SSMS. [Baseline](verify-import-99.sql) returned `PASS 2953 26`. Both views had 26 visits. All estimates remain withheld. |
+| Independent comparison | All 10,763 typed fields across nine tables and both views matched. No missing, extra, duplicate or changed rows. All 65 ordered trip sequences and 26,971 forward pairs matched. [Approved exclusions](REV-02.11.md) total 87,853 rows. |
+| Restart and app isolation | LocalDB cleared the database read-only setting on restart. The loader remained disabled. Setting the frozen data file read-only preserved the freeze across restarts. Rechecked the baseline and all fields. Restored a verified copy-only SQL backup into a separate app database and repeated the comparison. The app login was denied access to the frozen database. |
+
+Cold start and restart on the verified copy returned SQL-backed v1, 25 stops, two paths and 157 journeys. At 7 km the calculator returned regular/student fares of ₱24.25/₱19.25 Modern and ₱20.00/₱16.00 Traditional. See the [redacted issue report](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7845183874).
+
+Start the app through [the local launcher](../scripts/Start-Local.ps1). The procedure below documents the completed load for audit. It is never part of application startup. No cutover or source retirement was authorized.
+
+## What the handoff establishes
+
+| Stage | Evidence reported by the team |
+|---|---|
+| Source | The 07:07:50.205646 UTC snapshot matched all 2,924 selected transit rows in the archive. A restricted reader checked all nine tables and two derived views in the isolated PostgreSQL copy. The private logical backup passed readability and selected-data checks. |
+| Destination | Two schema passes matched the reference. The team verified account isolation and reported that the designated writer still had read-only access. |
+| Rehearsal | The team staged and compared all 2,953 rows and both 26-row projections in a separate transaction. It reported zero missing, extra, duplicate or changed rows. The verifier found zero rows after rollback. |
+| Strict rollback check | **Failed** with exit 1 and SQL error 51004. Of 132 baseline lines, 130 matched. The version and rule identity counters advanced from NULL to 1 and 2. Keep the rehearsal target out of use. Record its disposition and retirement of temporary write access separately. |
+
+These results predate this branch's additional source checks. The [original synthetic lab report](https://github.com/Lanceace5432/FareLang/blob/57c9d88d67ffa8cffe941761ba7f44664e24d1df/docs/REV-02.04.md) covers a separate 535-row fixture, including successful commit, duplicate rejection and identity drift after rollback.
+
+## Check the build without database access
+
+Run from the repository root with the .NET 10 runtime and SDK 10 or later.
+
+```powershell
+dotnet build tools/FareLang.Transfer/FareLang.Transfer.csproj
+if ($LASTEXITCODE) { throw 'Transfer build failed' }
+dotnet run --project tools/FareLang.Transfer.Offline
+if ($LASTEXITCODE) { throw 'Offline checks failed' }
+```
+
+The [offline checks](../tools/FareLang.Transfer/ValidationScenarios.md) use synthetic data. Before opening SQL Server, the approved snapshot check requires at least two visits per trip and exactly 26,971 forward pairs across all 65 trips. The regression changes four trip lengths while keeping both the visit and pair totals fixed. It accepts a two-visit trip and rejects a one-visit trip, matching SSMS error 51993.
+
+The [fixture lab](../tools/FareLang.Transfer/fixtures/README.md) is optional. Its credentials, database names and rehearsal modes are reserved for synthetic cases.
+
+## Verify the approved ZIP locally
+
+For the December handover, the local workflow reads the original PostgreSQL COPY CSV bytes in memory. It requires no hosted service, Supabase credentials or local PostgreSQL instance. Keep the unencrypted ZIP in a private location outside Git. Preserve the original protected backup separately. In a fresh PowerShell process set `FARELANG_PACKAGE` to the ZIP path. Clear any fixture, rehearsal or PostgreSQL importer settings. From the repository root after building, run
+
+```powershell
+dotnet run --project tools/FareLang.Transfer --no-build -- --verify-package
+if ($LASTEXITCODE) { throw 'Stop and check package integrity' }
+```
+
+This command opens no database. It checks the two checksum lists, the original route file, mapping, observation time, 2,953 physical rows and both derived views. It distinguishes PostgreSQL NULL from quoted empty text. Only the nine mapped tables can be copied. The two comparison files stay read-only.
+
+The ZIP's internal hashes detect corruption. To establish that the selected data matches the custodian's copy, also supply `FARELANG_PACKAGE_MANIFEST_SHA256` with the separately confirmed SHA-256 of the original `Approved/SHA256.csv` bytes. Without it the verifier reports internal checks only. Never take the expected digest from the ZIP being checked. Keep paths, source data, evidence and private digests out of GitHub.
+
+## Record the empty destination before enabling writes
+
+Confirm the exact local instance and database against the private designation. In a fresh SSMS window as the restricted verifier, run the [preflight](preflight-import-99.sql). Replace the database placeholder only in the unsaved editor buffer. Require one result row, no errors, nine empty tables, two empty views and two unused identities. The reader needs metadata visibility and SELECT on the report objects. Verify account isolation, roles and indirect privileges separately.
+
+Compare the [schema report](verify-sql-server-schema.sql) privately. Require a single history row for `20261217190243_InitialSqlServer`. Record the actual `ProductVersion` alongside the provisioning build. The EF runtime writes its own version into history. The earlier rehearsal reported `10.0.15` while the stock project references `10.0.14`. Preserve the recorded values and investigate any mismatch with the actual build.
+
+## One-time transfer procedure (completed)
+
+1. Confirm one executor and the authoritative snapshot with its custodian. Preserve the original service, private backup and approved manifest. Record the freeze time and account for later writes. If the approved dataset has changed, reconcile it and review the baseline before continuing.
+2. Confirm the recovery decision and release authorization. Full archive restoration remains unverified. The revised issue scopes the local transfer separately from disaster recovery. Keep private launch materials and account details outside the repository.
+3. Confirm the local instance and restricted accounts privately. If provisioning is needed, follow the [schema guide](REV-02.02.md) with `--schema-only`. Sample seeding occupies the destination. [Record the empty destination](#record-the-empty-destination-before-enabling-writes) before granting temporary writes.
+4. Select **one** source below for the single authorized load. Both paths require `FARELANG_TARGET` with a restricted local writer, metadata visibility and an explicit database name. Administrative and database-owner accounts are rejected. Supply settings only to the importer process. Clear all fixture and rehearsal settings.
+
+| Source | Required settings in addition to the target | Single option after `--` |
+|---|---|---|
+| Local ZIP | `FARELANG_PACKAGE`, mandatory independent `FARELANG_PACKAGE_MANIFEST_SHA256` and `FARELANG_EXPECTED_DATABASE` matching the independently approved database name | `--commit-package` |
+| Existing PostgreSQL clone, only if selected separately | `FARELANG_SOURCE` for a restricted repeatable-read connection and `FARELANG_ROUTE_IDS_FILE` for the original UTF-8 file documented in [#120](REV-02.11.md) | `--commit` |
+
+5. Only after release, with temporary rights active for the designated executor, run the reviewed build **once** from the repository root using `dotnet run --project tools/FareLang.Transfer --no-build --` followed by the selected option. Record the build, UTC start and end, exit code and acknowledgement. Require exit 0 and `Import committed and acknowledged.` Revoke temporary write access and confirm source clone shutdown if applicable. Keep application writes frozen.
+6. On any failure or uncertain acknowledgement, stop and preserve the evidence. Retire the temporary grants and check the destination independently before taking any recovery action. Never replay the command, switch import paths to retry, reseed identities or overwrite existing rows.
+
+## Verify before using the data
+
+- In a fresh SSMS session as the independent reader, confirm the selected destination and run [verify-import-99.sql](verify-import-99.sql) in full. Require all eleven counts to match and the final `PASS` row with 2,953 physical rows and 26 withheld visits. The script checks published rates, route coverage, pilot order, distance progression and eligibility.
+- For [#103](https://github.com/Lanceace5432/FareLang/pull/166), compare every source and destination key and field in both directions using the protected reference. Check exact stop sequences for all 65 trips, nulls, precision, timestamps, review state, both views and identity headroom. Aggregate checks alone cannot prove equality. Record the 87,853 excluded rows and any discrepancies under [#120](REV-02.11.md).
+- After equality is confirmed, run [#121](https://github.com/Lanceace5432/FareLang/pull/167) and the #103 CRUD checks on a separately verified acceptance copy. Before edits expect 25 pilot stops, two directions, 157 forward journeys and zero eligible estimates. At 7 km check Modern regular/student 24.25/19.25 and Traditional 20.00/16.00. Verify sign-in, draft changes, stale writes, discard, publication and persistence after restart.
+- Attach redacted results to #99. Keep credentials, raw rows, hashes of private data and machine identifiers private. Application cutover and source retirement require separate decisions.
+
+### Reproduce the metadata and fingerprint checks
+
+Use a disposable synthetic database matching the 2,953-row baseline. Require `PASS` first. Apply each change separately, rerun the report in a fresh window and restore the synthetic baseline between cases.
+
+- Set any one of v1's `CreatedBy`, `CreatedAtUtc` or `UpdatedAtUtc` fields to a non-null value. Expect error 51992. All three fields must retain their original nulls.
+- Replace one reading's `trip_fingerprint` with 64 zeros. Repeat for the other direction. Expect error 51994 in each case, even when all eleven counts match. Each estimate must carry the fingerprint pinned for its route and trip in the migration.
 
 ## Transfer contract
 
@@ -28,109 +112,4 @@ All destinations use schema `farelang`. [TransferMapping.cs](../tools/FareLang.T
 | `farelang.route_stops` | `route_stops` | Read only. Compare pinned directions and ordered visits. |
 | `farelang.reviewed_route_stops` | `reviewed_route_stops` | Read only. Evaluate eligibility, distance and confidence at each observation time. |
 
-### Validation and atomicity
-
-1. Load the manifest, then read tables and pilot views in one PostgreSQL read-only, repeatable-read snapshot. Validate exact route membership, keys, nullability, relationships, coordinates, fare rules, revisions and review windows before opening the destination. Reject lossy fares (`decimal(18,2)`), distances (`decimal(18,9)`) and UTC timestamps (`datetime2(6)`). Keep effective dates separate. See [validation cases](../tools/FareLang.Transfer/ValidationScenarios.md).
-2. Check the configured and connected destination. In one serializable transaction, lock all nine tables in fixed order with `TABLOCKX, HOLDLOCK`. Reject any existing business row, used identity, incompatible migration, mapping, constraint, key or active row filter.
-3. Bulk copy with explicit mappings, checked constraints, preserved identities and nulls. Full runs read back all fields, compare both views and check identity headroom before commit or rehearsal rollback. On failure, roll back and inspect the target independently. A rollback rehearsal writes inside a transaction and can consume identities.
-
-## Reproduce on isolated fixtures
-
-**Start with the [portable teammate guide](../tools/FareLang.Transfer/fixtures/README.md)** for the complete build, private credential prompts, scenario-specific permissions and independent checks. The following is a reference summary. Reuse verified fixtures. Never repeat preparation on a populated database. Use .NET 10, PostgreSQL 17 with `psql`, local SQL Server 2019+ at compatibility level 130 or higher, Windows authentication and `sqlcmd`.
-
-1. On a **new** fixture only, follow the [fixture guide](../tools/FareLang.Transfer/fixtures/README.md) to create UTF-8 `farelang99_fixture` on `127.0.0.1:5432` and restricted `farelang99_reader`. Run [prepare-source.sql](../tools/FareLang.Transfer/fixtures/prepare-source.sql) once as setup owner. It reads public pilot stop geometry and visit metadata, generates synthetic records and includes two view scripts. Four transactions commit separately. Stop on partial failure.
-2. On **new** targets only, follow #97 in a separate checkout. Check the connection with `--check-database`, run `--schema-only` twice per target and compare reports. Never use the sample-seeding mode. Require only `20261217190243_InitialSqlServer`, zero business rows and both identity `last_value` fields NULL.
-3. Run [verify-source.sql](../tools/FareLang.Transfer/fixtures/verify-source.sql) as the reader and build as the developer. Use the full paths to the PostgreSQL 17 tools if absent from PATH. Stage the verified build and fixture inputs read-only for the appropriate accounts. Keep reports and credentials outside Git.
-
-```powershell
-$fixtures = 'tools/FareLang.Transfer/fixtures'
-psql -X -W -h 127.0.0.1 -p 5432 -U farelang99_reader -d farelang99_fixture -f "$fixtures/verify-source.sql"
-if ($LASTEXITCODE) { throw 'Reader verification failed' }
-dotnet build tools/FareLang.Transfer/FareLang.Transfer.csproj
-if ($LASTEXITCODE) { throw 'Build failed' }
-```
-
-Use a clean process with no operational settings. Supply these settings privately to the importer child process only. Prompt for the reader password without echo and use a connection-string builder. Never print settings, save secrets in scripts or capture environment dumps.
-
-| Process variable | Fixture value |
-|---|---|
-| `FARELANG_FIXTURE_SOURCE` | Local Npgsql connection as the restricted reader above, no session overrides |
-| `FARELANG_FIXTURE_ROUTE_IDS_FILE` | Absolute path to [routes.fixture.txt](../tools/FareLang.Transfer/fixtures/routes.fixture.txt) |
-| `FARELANG_REHEARSAL_TARGET` | Integrated Security on `.\SQLEXPRESS`, database `FareLang99_Rehearsal`, rollback modes only |
-| `FARELANG_FIXTURE_COMMIT_TARGET` | Integrated Security on the same instance, database `FareLang99_CommitTest`, synthetic commit only |
-
-### Capture and compare
-
-Run [verify-target.sql](../tools/FareLang.Transfer/fixtures/verify-target.sql) as the independent verifier before and after **each** attempt, including errors. Set `$fixtures` to the staged checks directory and `$report` to a new absolute file path outside Git. Use the same output options throughout.
-
-```powershell
-$db = 'FareLang99_Rehearsal'
-$phase = 'before'  # rollback after rehearsal, committed after fixture commit
-if (!$report -or (Test-Path -LiteralPath $report)) { throw 'Choose a new report path' }
-sqlcmd -S 'lpc:.\SQLEXPRESS' -E -d $db -I -b -w 65535 -y 0 -v "Phase=$phase" -i "$fixtures/verify-target.sql" -o $report
-if ($LASTEXITCODE) { throw 'Preserve the failed report and stop' }
-Get-FileHash -Algorithm SHA256 -LiteralPath $report
-```
-
-After the baseline passes, launch **one approved mode** from the verified runtime directory under its designated writer. Example child command for E.4.1 with fixture settings injected as above:
-
-```powershell
-& .\FareLang.Transfer.exe --rehearse-transit-failure
-$importExit = $LASTEXITCODE
-```
-
-Record exit status, checkpoint, counts, elapsed times and acknowledgement. Confirm the checkpoint separately from the exit code. Compare rollback reports including history, columns, constraints, keys, indexes, view hashes and both raw identity values. For the duplicate test use `committed` on both sides.
-
-## Observed results through 18 December 2026
-
-| Completed check | Actual evidence |
-|---|---|
-| Offline build and probes | 113 validation/pilot + 61 guard/transaction + 143 fixture + 37 timing/exception simulations = **354 passed**. The original external compilers emitted CS1701 warnings. The [portable offline project](../tools/FareLang.Transfer.Offline) rebuilt cleanly and passed all 354. Formal NUnit and live transfer tests remain separate. |
-| PostgreSQL 17.12 | Operator reported four setup commits and 544 insertions. Separate reader checks passed in read-only repeatable-read transactions, including permissions, row-level security, control exclusion, fingerprints and reviews. Both ended in rollback. |
-| SQL Server Express, compatibility 170 | Two schema-only passes per target matched. Nine business tables, two views, 75 columns across them, nine PKs, five FKs, 22 trusted checks, 12 unique and two additional indexes. One migration, empty rows and unused identities. |
-| Restricted sessions | Actual Windows sign-ins verified. `FL99_Rehearsal` can insert only Routes and Trips. `FL99_Commit` is currently read-only. Each writer was rejected by the opposite target. `FL99_Verifier` independently reproduced both empty baselines. |
-
-**Verified synthetic selection.** In physical mapping order, reader-visible counts were `3,6,1,66,66,153,218,28,3` (544). Selected counts were `3,6,1,65,65,151,215,27,2` (535), including ten global fare rows. Two public pins and synthetic routes 001–063 were selected. Control 064 excluded one route, one trip, two stops, three visits and one row from each evidence table. Each view returned 26 visits across two directions (157 ordered pairs). The reviewed view showed 14 eligible Estimated visits and 12 ineligible visits with null distances.
-
-### E.4.1 attempt 1 · Intentional failure inconclusive, rollback comparison passed
-
-The importer read 535 physical records and 26 rows per view. Target preflight passed. SQL Server error `-2` interrupted the Routes bulk copy before the post-Trips checkpoint. Exit 1 and rollback acknowledgement were observed. The independent post-check used a separate SQL session under `EXECUTE AS LOGIN` for the verifier. Both reports were 10,358 bytes with identical SHA-256:
-
-```text
-778B98EBE81714023377F8CA6E512F324D166771BA132B15F5E3BDDBEAAD3654
-```
-
-All measured state matched, including two NULL identity counters. SQL Server recorded `RESOURCE_SEMAPHORE` execution-memory waits of 25,005 ms during key validation and 29,986 ms during Routes bulk copy against the 30-second default. No prolonged lock wait or deadlock was recorded in that window. The underlying memory consumer remains unknown.
-
-[TargetImport.cs](../tools/FareLang.Transfer/TargetImport.cs) now uses a 120-second per-table bulk timeout only for `--rehearse-transit-failure`. It logs preflight and table timing, counts, failures and uncommitted progress. Other timeouts and transaction safeguards are unchanged. The rebuilt version passed offline checks only. SQL Server signalled low memory in 27/31 samples and all 11 follow-up samples, with 5–15 MB of regular query-grant space available in the latter. Hold the retry until memory recovers and approval is recorded.
-
-## Remaining execution evidence · Expected outcomes only
-
-Use separate attempts and preserve earlier files. Fill each pending cell with a sanitized evidence link, build ID, date, exit code, checkpoint or acknowledgement, counts, identity changes and report hashes.
-
-| Scenario and argument | Required observation | Evidence |
-|---|---|---|
-| E.4.1 retry · `--rehearse-transit-failure` | Fresh baseline. Stage 65 Routes then 65 Trips, reach the checkpoint before fare identities, inject failure, exit 1, acknowledge rollback, both change flags false and reports identical. | Pending — attempt 2 |
-| E.4.2 · `--rehearse-failure` | Reach both fare identity tables, exit 1 and confirm rollback. Report each counter before and after even when rows are empty. | Pending — identity grants and fresh baseline |
-| E.4.3 · no arguments | Reconcile all 535 rows and both views, then roll back. Require exit 0 and identical reports for an unchanged result. | Pending — fresh target and full writer permissions |
-| E.4.4 · `--commit-fixture` | On empty CommitTest only, require exit 0, acknowledged commit, reconciled counts, pilot results and safe identity headroom. | Pending — separate write approval |
-| E.4.5 · `--commit-fixture` again | Only after verified commit. Require rejection at the nonempty-target check, exit 1 and identical committed reports. | Pending — duplicate evidence |
-
-**Identity drift means the target changed.** Stop and retire it without reseeding. The two identity-consuming rollback tests may require distinct fresh targets. Both the importer and verifier enforce the rehearsal name. Any additional target needs separate review. Reserve CommitTest for commit testing.
-
-## Operational backup, cutover and recovery · Proposed
-
-1. **Freeze and protect.** Obtain owner approval, the authoritative manifest and a consistent local extract. Record the freeze point, versions, counts and checksums. Secure a complete database backup outside Git, restrict access and prove restoration to an isolated database. A code backup or checksum alone cannot demonstrate recoverability. Preserve the original dataset unchanged.
-2. **Rehearse and reconcile.** Current rollback modes require synthetic fixtures. Define a separately guarded real-extract rehearsal before operational use. Compare selected keys, values, evidence, ordered visits, views and exceptions with #103. Stop on any discrepancy.
-3. **Cut over only after sign-off.** Quiesce application writes, confirm the snapshot is current and preserve the prior configuration and recoverable database state. Verify an empty migrated destination. Operational `--commit` requires separate approval, private `FARELANG_SOURCE`, `FARELANG_TARGET` and `FARELANG_ROUTE_IDS_FILE`, with fixture settings absent. Require commit acknowledgement and independent reconciliation before switching to SQL Server. Smoke-test route lookup and fare quotes before reopening writes. Preserve a verified post-cutover backup.
-4. **Recover safely.** On failure or uncertain acknowledgement, keep writes stopped. Preserve diagnostics and compare all nine tables, views, history and identity counters. Never retry automatically or append to a populated target. Reconcile any post-cutover writes before reverting application routing or restoring a verified backup into an isolated replacement. Validate recovery before reopening service. Keep Supabase paused. Permanent retirement requires verified backups and owner approval.
-
-## Acceptance and handoff
-
-- [x] Synthetic selection, restricted sessions, schema repeatability and empty baselines verified.
-- [x] Unexpected timeout rollback compared independently. Offline remediation verified.
-- [ ] Complete E.4.1–E.4.5 above. Verify inherited access on other local instances separately if authorized.
-- [x] Confirm #97/#98 merged into `revision`.
-- [ ] Verify #99 against the integrated branch, resolve approved data gaps with #120 and coordinate formal NUnit coverage with #113 after #108.
-- [ ] **Operational evidence pending** — approved manifest and extract provenance, restore test, guarded rehearsal, actual selected counts and #103 reconciliation.
-- [ ] **Release evidence pending** — cutover and rollback sign-offs, sanitized report links and final review for #99.
+The importer checks the original manifest digest, table counts, published rules, visit pairs and unreviewed estimates before opening SQL Server. It checks the schema, locks the nine empty tables in a fixed order and verifies both identities in a serializable transaction. It copies parents first with constraints enabled, preserves IDs and nulls, then reads back every mapped field, both views and identity headroom before committing. Errors during staging trigger rollback and inspection.

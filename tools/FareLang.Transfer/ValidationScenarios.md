@@ -1,10 +1,11 @@
 # REV-02.04 · Offline validation cases
 
-Run `dotnet run --project tools/FareLang.Transfer.Offline` from the repository root. The four [offline check groups](../FareLang.Transfer.Offline) exercise the importer sources without its entry point. They need no database connection, credentials or private manifest. Use these patterns for formal #113 coverage in FareLang.Tests.
+Run `dotnet run --project tools/FareLang.Transfer.Offline` from the repository root. The [456 offline checks](../FareLang.Transfer.Offline) exercise the importer sources without its entry point. They need no database connection, credentials or private manifest. Use these patterns for formal #113 coverage in FareLang.Tests.
 
 ## Starting fixtures
 
-- Pass synthetic lines directly to `RouteSelection.Parse`. Use a temporary file for `FromFile` checks. Only the file entry point enforces the operational count of 65. A count cannot establish owner approval.
+- Pass synthetic lines directly to `RouteSelection.Parse`. Use a temporary file for `FromFile` checks. The file entry point requires 65 IDs. Operational commits also require the original manifest digest from [#120](../../docs/REV-02.11.md).
+- [Approved snapshot checks](../FareLang.Transfer.Offline/ApprovedSnapshotChecks.cs) extend the two public pilot directions with synthetic rows matching the approved counts. Verify the per-table counts, forward pairs, version date, per-vehicle rates, unreviewed estimates and pilot ordering. The offline checks use no private source data.
 - Create one table per `TransferMapping.Tables` entry in its declared column order. Use `DBNull.Value` for absent fields and UTC instants with ticks divisible by 10. Call `SnapshotValidation.Validate` with a fixed Manila calendar date.
 - Use a published version effective on that date, two positive rules for distinct vehicle types and no publication audit. Add an audit and a draft with a separate version number, revision GUID and its own pair of rules for mutation cases.
 - Use one synthetic route and trip. Visit two case-distinct stop IDs in the order `x, X, x` at sequences `1, 3, 4`. Keep a candidate reading with all three review fields absent. Include a verified reading with distinct sources and a separate active eligible Electric service review.
@@ -28,7 +29,7 @@ Change one field or relationship at a time. Expect a validation failure before o
 
 Give each synthetic distance the interval `[T, T + 2 days)` and each service the interval `[T, T + 3 days)`. Call `PilotComparison.CheckOutput` separately for each observation. At T the complete series is visible. At day two distances must be null and confidence must be `Not verified` while eligibility remains true. At day three eligibility must also be false. A missing, historical-only or non-increasing reading withholds the whole direction. The evidence rows themselves remain unchanged.
 
-These cases cover validation logic only. Database rollback, interrupted bulk copy, identity counters and safe retries require a disposable migrated target in the later rehearsal.
+These cases cover validation logic only. Testing database rollback, interrupted bulk copy, identity counters and duplicate rejection requires a disposable migrated target.
 
 
 ## Phase D · Isolated transaction rehearsal
@@ -43,10 +44,10 @@ For a later authorized run, provision a fresh schema-only copy from REV-02.02 fo
 | `--rehearse-transit-failure` | Copy Routes then Trips, fail before identity writes, roll back and compare the complete baseline. |
 | `--rehearse-failure` | Stop after copying both fare identity tables, roll back and return a failure. An earlier preflight failure does not exercise this checkpoint. |
 | `--commit-fixture` | Use only `FARELANG_FIXTURE_COMMIT_TARGET` on `FareLang99_CommitTest`. A repeat must fail on the populated target. |
-| `--commit` | Operational mode only. Both fixture databases and the synthetic manifest are forbidden. Never use this flag in a fixture exercise. |
+| `--commit` and `--commit-package` | Operational modes only. Reject both fixture databases, `FareLang99_Acceptance`, `FareLang119_Demo` and `FareLang99_LocalDemo` before connecting and again on the connected database. Never use either flag in a fixture exercise. |
 
 Record the mode, checkpoint, aggregate counts, rollback acknowledgement and both identity change flags. A rollback can undo rows while leaving allocations behind. Treat this as a changed target even when the tables are empty. Stop and use a fresh migrated copy for the next rehearsal. Never reset an operational counter to make a retry pass.
 
-If commit or rollback is unconfirmed, stop. Independently inspect migration history, all nine table counts, both counters and the last successful reconciliation before deciding how to recover. Do not retry automatically. After a successful fixture commit on a separate authorized test copy, a second import must fail before writing. Keep the copy separate from all operational data.
+If commit or rollback is unconfirmed, stop. Independently inspect migration history, all nine table counts, both counters and the last successful reconciliation before deciding how to recover. Never replay an operational import. Only the synthetic commit test deliberately repeats a successful fixture load to check rejection before writing.
 
 Database checks above are pending. Offline transaction simulations exercise control flow only.

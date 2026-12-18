@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, journeyPath, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
+import { validSnapshot, savedRoutes, fetchRoutes, fetchFares, matchJourney, labelStops, journeyPath, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
 
 const journey = {
     vehicle: 'Modern', originId: 'a', destinationId: 'b', routeId: 'M',
@@ -26,7 +26,9 @@ test('an unmatched selection uses the chosen vehicle table without claiming a ro
     const data = { ...snapshot, estimateFares };
     const college = { id: 'b', lat: 14.53996, lng: 120.98827 };
     const seaside = { id: 'a', lat: 14.54358, lng: 120.98773 };
-    for (const vehicle of ['Traditional', 'Modern']) {
+    assert.equal(fareForStops(data, college, seaside, 'Traditional').quote, undefined);
+    {
+        const vehicle = 'Modern';
         const { journey, quote } = fareForStops(data, college, seaside, vehicle);
         assert.equal(journey, undefined);
         assert.equal(quote.confidence, 'Estimated');
@@ -65,7 +67,16 @@ test('mapped fares use server precision without granting distance or vehicle app
     assert.equal(result.distanceKm, null);
     assert.deepEqual(quote, { mappedKm: 11.473, regularFare: 35, discountedFare: 28, confidence: 'Estimated' });
     assert.ok(fareForStops(data, b, a, 'Modern').quote.straightLineKm);
-    assert.ok(fareForStops(data, a, b, 'Traditional').quote.straightLineKm);
+    assert.equal(fareForStops(data, a, b, 'Traditional').quote, undefined);
+    const line = [[a.lat, a.lng], [14.619, 121.043], [b.lat, b.lng]];
+    const mapped = { ...data, paths: { M: { stopIds: ['a', 'b'], legs: [line] } } };
+    const traditional = fareForStops(mapped, a, b, 'Traditional');
+    assert.equal(traditional.journey, undefined);
+    assert.deepEqual(traditional.path.line, line);
+    assert.equal(traditional.quote.mappedKm, 11.473);
+    assert.equal(traditional.quote.regularFare, estimateFares.Traditional.regular[114]);
+    assert.equal(traditional.quote.discountedFare, estimateFares.Traditional.discounted[114]);
+    assert.equal(fareForStops(mapped, b, a, 'Traditional').quote, undefined);
     for (const change of [{distanceKm: 0}, {distanceKm: 51}, {discountedFare: 36}, {regularFare: null}]) {
         assert.equal(validSnapshot({...data, journeys: [{...row, mapEstimate: {...mapEstimate, ...change}}]},
             'database'), false);
@@ -81,7 +92,22 @@ test('invalid selections and old snapshots never create estimates', () => {
     }
     assert.equal(fareForStops(snapshot, a, b, 'Modern').quote, undefined);
     const close = { ...a, id: 'b', lat: a.lat + 0.0001 };
-    assert.equal(fareForStops(data, a, close, 'Traditional').quote.regularFare, 14);
+    assert.equal(fareForStops(data, a, close, 'Traditional').quote, undefined);
+});
+
+test('manual quotes require a complete published table from the requested source', async t => {
+    const data = { source: 'database', version: 1, effectiveDate: '2026-09-28', estimateFares };
+    const request = t.mock.method(globalThis, 'fetch', async () => Response.json(data));
+    assert.deepEqual((await fetchFares('database')).data, data);
+    const [url, options] = request.mock.calls[0].arguments;
+    assert.equal(url, '/api/fares');
+    assert.equal(options.credentials, 'omit');
+    assert.equal(options.cache, 'no-store');
+    assert.equal(await fetchFares('demo'), null);
+    request.mock.mockImplementation(async () => Response.json({ ...data, estimateFares: {} }));
+    assert.equal(await fetchFares('database'), null);
+    request.mock.mockImplementation(async () => new Response(null, { status: 503 }));
+    assert.equal(await fetchFares('database'), null);
 });
 
 test('malformed estimate tables are rejected before caching', () => {
@@ -221,6 +247,15 @@ test('network and validation failures preserve the last valid snapshot, isolated
     await assert.rejects(fetchRoutes('database'), /Invalid route data/);
     network.mock.mockImplementation(async () => new Response(null, { status: 503 }));
     await assert.rejects(fetchRoutes('database'), /Routes unavailable/);
+    for (const empty of [{ stops: [] }, { journeys: [] }]) {
+        network.mock.mockImplementation(async () => Response.json({ ...snapshot, ...empty }));
+        await assert.rejects(fetchRoutes('database'), { cause: 'urn:farelang:no-routes' });
+    }
+    network.mock.mockImplementation(async () => new Response(null, { status: 204 }));
+    await assert.rejects(fetchRoutes('database'), { cause: 'urn:farelang:no-routes' });
+    network.mock.mockImplementation(async () => Response.json({ type: 'urn:farelang:no-fares' }, { status: 503 }));
+    await assert.rejects(fetchRoutes('database'), { cause: 'urn:farelang:no-fares' });
+    assert.deepEqual(savedRoutes('database'), saved);
     network.mock.mockImplementation((url, { signal }) =>
         new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
     await assert.rejects(fetchRoutes('database', 10), { name: 'AbortError' });

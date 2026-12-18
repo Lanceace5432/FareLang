@@ -8,18 +8,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Calculate fare | FareLang</title>
 
-    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
 </head>
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
 
-        <a class="visually-hidden-focusable position-fixed top-0 start-0 bg-white p-2" style="z-index: 3000" href="#rider-main">Skip to main content</a>
         <partial name="_PublicNavigation" />
 
-        <div class="layout" role="main" id="rider-main" tabindex="-1">
+        <div class="layout" role="main" id="main-content" tabindex="-1">
 
             <div class="left-col">
                 <aside class="panel">
@@ -27,64 +24,50 @@
                     {
                         @Html.AntiForgeryToken()
                     }
-                    <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
-                        Trip details
-                        <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                            <path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
-
-                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
-                    <div id="mappedTrip" hidden>
-                        <strong id="mappedTripName"></strong>
-                        <button type="button" id="clearMappedTrip">Clear route</button>
+                    <div class="details-heading">
+                        <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
+                            Details
+                            <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                                <path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
                     </div>
 
-                    <label class="field-label" for="locationInput">Origin</label>
-                    <input id="locationInput" class="field form-control" type="text"
-                           aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
+                    <div class="route-notice" id="routeNotice" hidden>
+                        <small id="dataStatus" role="status" aria-atomic="true"></small>
+                        <button type="button" id="retryRoutes" class="btn btn-link" hidden>Retry</button>
+                    </div>
+
+                    <label class="field-label" for="locationInput">Location</label>
+                    <input id="locationInput" class="field form-control form-select" type="text"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="locationOptions"
+                           aria-describedby="locationInputError" autocomplete="off" disabled
                            placeholder="Choose a stop" />
                     <small class="stop-error text-danger" role="alert" id="locationInputError"></small>
 
                     <label class="field-label" for="destinationInput">Destination</label>
-                    <input id="destinationInput" class="field form-control" type="text"
-                           aria-describedby="destinationInputError" list="stopList" autocomplete="off" disabled
+                    <input id="destinationInput" class="field form-control form-select" type="text"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="destinationOptions"
+                           aria-describedby="destinationInputError" autocomplete="off" disabled
                            placeholder="Choose a stop" />
                     <small class="stop-error text-danger" role="alert" id="destinationInputError"></small>
 
-                    <datalist id="stopList"></datalist>
-
-                    <div class="fare-card">
-                        <div class="fare-label" id="fareLabel">FARE</div>
-                        <span class="badge" id="fareBadge">Traditional · Regular</span>
-                        <div class="fare-amount" id="fareAmount" aria-live="polite">—</div>
-                        <small id="fareBreakdown"></small>
+                    <div class="fare-card" data-stop-fares>
+                        <div class="fare-label" id="fareLabel">FARE PRICE</div>
+                        <span class="badge" id="fareBadge">Regular</span>
+                        <div class="fare-amount" id="fareAmount" aria-live="polite" tabindex="-1">—</div>
+                        <small id="fareBreakdown">
+                            <span>Regular <span id="regularAmount">-</span></span>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>Discount <span id="discountAmount">-</span></span>
+                        </small>
                         <div class="trip-status" role="status" aria-atomic="true">
-                            <dl id="tripChecks" hidden>
-                                <dt>Stops &amp; direction</dt>
-                                <dd>Matched</dd>
-                                <dt>Route distance</dt>
-                                <dd id="distanceStatus"></dd>
-                                <dt>Fare eligibility</dt>
-                                <dd id="eligibilityStatus"></dd>
-                            </dl>
-                            <small id="serviceNote" hidden></small>
-                            <small id="tripHint">Choose two stops to see a fare.</small>
-                            <details id="mappedStops" hidden>
-                                <summary>Mapped path</summary>
-                                <small>Estimated alignment. Service and intermediate stops may vary.</small>
-                                <ol></ol>
-                            </details>
-                            <small id="mapCredit" hidden>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> via Para · ODbL 1.0</small>
-                            <a id="manualQuote" class="manual-quote" asp-controller="FareQuote" asp-action="Index"
-                               hidden="@(ViewData["Offline"] is true)">Estimate by distance</a>
+                            <small id="tripHint"></small>
                         </div>
                         <hr />
-                        <small id="dataStatus" role="status">Loading routes…</small>
-                        <button type="button" id="retryRoutes" hidden>Refresh routes</button>
 
                         <div class="passenger-picker">
-                            <div id="vehicleLabel" class="field-label">Jeepney type</div>
+                            <div id="vehicleLabel" class="field-label">Jeepney Type</div>
                             <div class="toggle" role="radiogroup" aria-labelledby="vehicleLabel">
                                 <input class="toggle-input" type="radio" id="vehicleTraditional" name="vehicle" value="Traditional" checked />
                                 <label class="toggle-btn" for="vehicleTraditional">Traditional</label>
@@ -94,7 +77,7 @@
                             </div>
                         </div>
                         <div class="passenger-picker">
-                            <div id="passengerTypeLabel" class="field-label">Passenger type</div>
+                            <div id="passengerTypeLabel" class="field-label">Passenger Type</div>
                             <div class="toggle" role="radiogroup" aria-labelledby="passengerTypeLabel">
                                 <input class="toggle-input" type="radio" id="passengerRegular" name="passengerType" value="regular" checked />
                                 <label class="toggle-btn" for="passengerRegular">Regular</label>
@@ -102,8 +85,8 @@
                                        aria-describedby="passengerTypeHint" />
                                 <label class="toggle-btn" for="passengerDiscounted">Discounted</label>
                                 <span class="toggle-highlight" aria-hidden="true"></span>
+                                <span id="passengerTypeHint" role="tooltip">For students, senior citizens, and persons with disabilities</span>
                             </div>
-                            <small id="passengerTypeHint">Discounts apply to students, senior citizens and persons with disabilities.</small>
                         </div>
 
                     </div>
@@ -115,12 +98,14 @@
             </div>
 
             <section class="map-wrap">
-                <div class="map-card map-banner">
-                    <small id="routeLabel">Selected route</small>
-                    <strong id="routeText">—</strong>
+                <div class="map-banner">
+                    <button type="button" class="map-card" data-details="sheetToggle">
+                        <small id="routeLabel">Selected route</small>
+                        <strong id="routeText">—</strong>
+                    </button>
                 </div>
 
-                <div id="map"><p>Select stops under Trip details if the map is unavailable.</p></div>
+                <div id="map"><p>Map unavailable.</p></div>
 
                 <dialog id="platformPicker" aria-labelledby="platformPrompt">
                     <strong id="platformPrompt"></strong>
@@ -138,9 +123,11 @@
                 </button>
 
                 <div class="map-bottom">
-                    <div class="map-card"><small>Origin</small><strong id="originText">—</strong></div>
-                    <div class="map-card"><small id="distLabel">Distance</small><strong id="distText">—</strong></div>
-                    <div class="map-card"><small>Destination</small><strong id="destText">—</strong></div>
+                    <button type="button" class="map-card" data-details="locationInput"><small>Origin</small><strong id="originText">—</strong></button>
+                    <button type="button" class="map-card" id="openDistance" aria-haspopup="dialog" title="Estimate fare by distance" disabled>
+                        <small id="distLabel">Distance</small><strong id="distText">—</strong>
+                    </button>
+                    <button type="button" class="map-card" data-details="destinationInput"><small>Destination</small><strong id="destText">—</strong></button>
                 </div>
             </section>
 
@@ -148,12 +135,11 @@
 
     </div>
 
-    <partial name="_Coverage" />
     <script>
         const sheet = document.querySelector('.left-col');
         const sheetToggle = document.getElementById('sheetToggle');
         const mobileTabs = document.getElementById('mobileTabs');
-        const mobileLayout = window.matchMedia('(max-width: 900px)');
+        const mobileLayout = window.matchMedia('(max-width: 900px) and ((width < 540px) or (height > 540px))');
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let sheetAnimation;
 
@@ -180,8 +166,28 @@
             );
         });
 
-        sheet.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && sheet.classList.contains('open')) {
+        document.querySelectorAll('[data-details]').forEach(card => {
+            card.addEventListener('click', () => {
+                if (mobileLayout.matches && !sheet.classList.contains('open')) sheetToggle.click();
+                const target = document.getElementById(card.dataset.details);
+                if (target === sheetToggle) {
+                    sheet.querySelector('.panel').scrollTop = 0;
+                    if (mobileLayout.matches) sheetToggle.focus({ preventScroll: true });
+                    else document.getElementById('locationInput').focus();
+                    return;
+                }
+                target.focus({ preventScroll: true });
+                const reveal = () => {
+                    if (target === document.activeElement) target.scrollIntoView({ block: 'center', inline: 'nearest' });
+                };
+                if (sheetAnimation?.playState === 'running') {
+                    sheetAnimation.finished.then(reveal, () => {});
+                } else reveal();
+            });
+        });
+
+        document.getElementById('main-content').addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('dialog') && sheet.classList.contains('open')) {
                 sheetToggle.click();
                 sheetToggle.focus();
             }
@@ -195,6 +201,39 @@
         });
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
+    <div id="locationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Boarding stops"></div>
+    <div id="destinationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Destination stops"></div>
+    <dialog id="distanceDialog" aria-labelledby="distanceTitle">
+        <button type="button" id="closeDistance" class="btn-close float-end" aria-label="Close"></button>
+        <h2 id="distanceTitle">Manual estimate</h2>
+        <label for="distanceVehicle">Jeepney type</label>
+        <select id="distanceVehicle" class="form-select">
+            <option>Traditional</option>
+            <option>Modern</option>
+        </select>
+        <label for="distancePassenger">Passenger type</label>
+        <select id="distancePassenger" class="form-select">
+            <option>Regular</option>
+            <option>Discounted</option>
+            <option>Student</option>
+            <option>Senior Citizen</option>
+            <option>PWD</option>
+        </select>
+        <label for="distanceKm">Route distance (km)</label>
+        <input id="distanceKm" class="form-control" type="number" inputmode="decimal"
+               min="1" max="50" step="0.1" required autofocus aria-describedby="distanceHelp distanceError" />
+        <small id="distanceHelp">Enter 1 to 50 km in steps of 0.1 km.</small>
+        <div role="status">
+            <p id="distanceError" class="text-danger mb-0"></p>
+            <section id="distanceResult" hidden>
+                Estimated fare
+                <strong id="distanceTotal"></strong>
+                <div id="distanceBreakdown"></div>
+                <small id="distanceVersion"></small>
+            </section>
+        </div>
+        <a id="distanceGuide" href="@Url.Content("~/FareMatrix/Traditional")">View fare matrix</a>
+    </dialog>
     <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>
 </body>
 </html>

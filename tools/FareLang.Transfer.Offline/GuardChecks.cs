@@ -30,7 +30,12 @@ internal static class GuardChecks
         Reject(() => ImportOptions.CheckTarget("Server=localhost", Commit));
         Reject(() => ImportOptions.CheckTarget(dedicated + ";Failover Partner=other", FailureRehearsal));
         Reject(() => ImportOptions.CheckTarget(dedicated + ";AttachDbFilename=fake", FailureRehearsal));
-        Reject(() => ImportOptions.CheckDatabase(disposable.ToLowerInvariant(), Commit));
+        foreach (var name in new[] { disposable, "FareLang99_CommitTest", "FareLang99_Acceptance",
+                     "FareLang119_Demo", "FareLang99_LocalDemo" })
+        {
+            Reject(() => ImportOptions.CheckTarget($"Server=localhost;Database={name}", Commit));
+            Reject(() => ImportOptions.CheckDatabase($" {name.ToLowerInvariant()} ", Commit));
+        }
         Reject(() => ImportOptions.CheckDatabase("PRIVATE", FailureRehearsal));
         Reject(() => ImportOptions.CheckDatabase(disposable, (ImportMode)75));
         foreach (var mode in new[] { Rehearsal, Commit }) foreach (var map in TransferMapping.Tables) ImportOptions.Checkpoint(mode, map);
@@ -86,6 +91,9 @@ internal static class GuardChecks
             catch (Exception e) { result = e; }
             if (calls != expected || (message == null ? result != null : result == null || !result.Message.Contains(message, StringComparison.OrdinalIgnoreCase)) ||
                (result is TransferException && result.Message.Contains("PRIVATE"))) throw new Exception("Simulation failed " + calls + " " + result?.GetType().Name);
+            if (failures.IndexOfAny(['C', 'R', 'I']) >= 0 &&
+                (result is not TransferException || !result.Message.Contains("Do not replay the import.")))
+                throw new Exception("An uncertain outcome must explicitly forbid replay.");
             good++;
         }
         await Sim(Rehearsal, "", "SRI", null);
@@ -98,9 +106,10 @@ internal static class GuardChecks
         await Sim(Rehearsal, "R", "SR", "not confirmed");
         await Sim(Commit, "C", "SCRI", "commit");
         await Sim(Commit, "CR", "SCR", "unknown");
+        await Sim(Commit, "CI", "SCRI", "could not be verified");
         await Sim(Rehearsal, "I", "SRI", "could not be verified");
         await Sim(Commit, "SI", "SRI", "could not be verified");
         Console.WriteLine($"Transaction simulations: {good - before} passed. Total Phase D checks: {good} passed.");
-        if (good != 61) throw new Exception("GuardChecks count mismatch");
+        if (good != 71) throw new Exception("GuardChecks count mismatch");
     }
 }

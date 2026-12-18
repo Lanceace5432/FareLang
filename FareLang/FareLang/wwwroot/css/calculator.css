@@ -6,23 +6,29 @@
 
 body {
     margin: 0;
-    min-height: 100vh;
     background: var(--page-gradient);
     font-family: var(--font-main);
     color: var(--color-navy);
 }
 
 .page {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
     padding-block: var(--page-inset);
 }
 
 .site-header {
+    flex-shrink: 0;
     margin-top: 0;
     margin-bottom: var(--page-inset);
 }
 
 /* ---------- Layout ---------- */
 .layout {
+    flex: 1;
+    min-height: 0;
     width: var(--page-width);
     margin-inline: auto;
     display: grid;
@@ -32,10 +38,17 @@ body {
 
 .left-col {
     min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr);
 }
 
 /* ---------- Left panel ---------- */
 .panel {
+    position: relative;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: clamp(18px, 1.75vw, 24px);
     display: flex;
     flex-direction: column;
@@ -45,11 +58,16 @@ body {
     box-shadow: var(--card-shadow);
 }
 
+.panel > * { flex-shrink: 0; }
+
+.details-heading {
+    margin-bottom: 16px;
+}
+
 .tab {
     font: 800 1.5rem/1.2 var(--font-main);
     letter-spacing: -.03em;
     color: var(--color-accent-blue);
-    margin-bottom: 20px;
     background: none;
     border: 0;
     padding: 0;
@@ -71,15 +89,48 @@ body {
 .field {
     width: 100%;
     height: 48px;
-    padding: 0 14px;
+    padding: 0 36px 0 14px;
     margin-bottom: 16px;
-    background: var(--field);
+    background-color: var(--field);
+    text-overflow: ellipsis;
     border: 1px solid var(--field-border);
     border-radius: 15px;
     box-shadow: 0 2px 4px #0000000a;
     color: inherit;
     font: 400 var(--text-body) var(--font-main);
 }
+
+.stop-options {
+    position: fixed;
+    z-index: 3000;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border-radius: 14px;
+    padding: 5px;
+    box-shadow: 0 6px 20px #061c5426;
+}
+
+.stop-options .dropdown-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 9px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font-size: .9375rem;
+    color: var(--color-navy);
+}
+
+.stop-options .dropdown-item:is(:hover, .active) {
+    color: var(--color-accent-blue);
+    background: #eaf1ff;
+}
+
+.stop-options [aria-selected="true"] { font-weight: 700; }
 
 .toggle {
     --toggle-inset: 4px;
@@ -174,16 +225,35 @@ body {
 
 .passenger-picker {
     grid-column: 1 / -1;
-    margin-top: 12px;
-}
-
-.passenger-picker:has(#passengerDiscounted:checked) #passengerTypeHint {
-    display: block;
-    margin-top: 6px;
+    margin-top: 16px;
 }
 
 #passengerTypeHint {
-    display: none;
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 6px);
+    pointer-events: none;
+    z-index: 2;
+    width: min(100%, 252px);
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #fff;
+    color: var(--color-navy);
+    box-shadow: 0 4px 16px #00023633;
+    font-size: var(--text-small);
+    line-height: 1.45;
+    text-wrap: pretty;
+    visibility: hidden;
+}
+
+#passengerDiscounted:focus-visible ~ #passengerTypeHint {
+    visibility: visible;
+}
+
+@media (hover: hover) {
+    #passengerDiscounted:hover ~ #passengerTypeHint {
+        visibility: visible;
+    }
 }
 
 .fare-card {
@@ -236,30 +306,26 @@ body {
     color: #e5ecff;
     font-size: var(--text-small);
     line-height: 1.45;
-    overflow-wrap: anywhere;
+}
+
+#fareBreakdown {
+    display: flex;
+    align-items: baseline;
+    gap: .35em;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+    #fareBreakdown { font-size: .75rem; }
 }
 
 .trip-status {
+    /* Reserve two lines for instructions or an estimate, even when empty. */
+    min-height: 2.9em;
     grid-column: 1 / -1;
     font-size: var(--text-small);
     line-height: 1.45;
-}
-
-#tripChecks:not([hidden]) {
-    display: grid;
-    grid-template-columns: fit-content(48%) minmax(0, 1fr);
-    gap: 2px 8px;
-    margin: 6px 0 0;
-    color: #e5ecff;
-    overflow-wrap: anywhere;
-}
-
-#tripChecks dd {
-    margin: 0;
-    text-align: right;
-    text-wrap: balance;
-    font-weight: 700;
-    color: #fff;
 }
 
 #tripHint {
@@ -267,29 +333,27 @@ body {
     font-weight: 600;
 }
 
-#mapCredit:not([hidden]) { display: block; }
-#mapCredit a { color: inherit; }
-
-#dataStatus[data-warning] {
-    color: #ffe8ae;
+#tripHint.no-fare {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: .2em;
+    min-height: 2.7em;
+    padding: .15em 10px;
+    border-radius: 8px;
+    background: #ffedc5;
+    color: var(--color-navy);
+    font-weight: 700;
+    line-height: 1.2;
 }
 
-#retryRoutes {
-    grid-column: 1 / -1;
-    justify-self: start;
-    padding: 6px 0;
-    background: transparent;
-    color: #fff;
-    border: none;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    font: 700 var(--text-small) var(--font-main);
-    cursor: pointer;
+#tripHint.no-fare::before {
+    content: "";
+    flex: 0 0 18px;
+    height: 18px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='10' fill='%23932c00'/%3E%3Cpath d='M10 5v6m0 3v.2' stroke='white' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-#retryRoutes:focus-visible {
-    outline-color: #fff;
-}
 
 .complaint {
     display: flex;
@@ -304,6 +368,21 @@ body {
     color: var(--color-grey-text);
 }
 
+#distanceDialog {
+    margin: auto;
+    width: min(390px, 92vw);
+    border: 0;
+    border-radius: 18px;
+    padding: 24px;
+    color: var(--color-navy);
+}
+
+#distanceDialog::backdrop { background: #00023680; }
+#distanceTitle { font-size: 1.3rem; font-weight: 700; }
+#distanceDialog label, #distanceGuide { display: block; margin: 14px 0 4px; font-weight: 600; }
+#distanceResult { margin-top: 16px; padding: 16px; border-radius: 12px; color: white; background: #0b2b80; }
+#distanceTotal { display: block; font-size: 1.8rem; }
+
 .complaint a {
     color: #b53600;
     font-weight: 700;
@@ -312,6 +391,7 @@ body {
 
 /* ---------- Map card ---------- */
 .map-wrap {
+    container-type: size;
     position: relative;
     min-width: 0;
     overflow: hidden;
@@ -324,6 +404,7 @@ body {
 #map {
     position: absolute;
     inset: 0;
+    background-color: #eef3fa;
 }
 
 #map p {
@@ -360,6 +441,7 @@ body {
         white-space: nowrap;
         overflow-x: auto;
         overflow-y: hidden;
+        text-overflow: ellipsis;
         scrollbar-width: none;
         cursor: grab;
         user-select: none;
@@ -373,23 +455,36 @@ body {
             cursor: grabbing;
         }
 
+button.map-card {
+    border: 0;
+    color: inherit;
+    text-align: left;
+}
+
+button.map-card strong {
+    cursor: pointer;
+}
+
 .map-banner {
+    display: flex;
+    align-items: center;
+    background: white;
+    border-radius: 16px;
     position: absolute;
     top: 16px;
     left: 16px;
     right: 16px;
     min-height: 64px;
-    padding: 8px 16px;
     z-index: 1000;
-    overflow-wrap: anywhere;
 }
 
-    .map-banner strong {
-        font-size: 1.125rem;
-        white-space: normal;
-        cursor: auto;
-        user-select: text;
-    }
+.map-banner .map-card {
+    flex: 1;
+    align-self: stretch;
+    padding: 8px 16px;
+}
+
+.map-banner strong { font-size: 1.125rem; }
 
 #platformPicker {
     width: min(320px, 90vw);
@@ -503,13 +598,14 @@ body {
         background: #fff;
     }
 
-.locate-btn:disabled {
-    display: none;
-}
+@media (width > 900px), (min-width: 540px) and (max-height: 540px) {
+    .layout {
+        grid-template-rows: minmax(0, 1fr);
+        max-height: 800px;
+    }
 
-@media (width > 900px) {
     .left-col {
-        display: grid;
+        container-type: size;
     }
 
     .panel > .field-label,
@@ -527,20 +623,28 @@ body {
         line-height: 1.35;
     }
 
-    .map-wrap {
-        position: sticky;
-        top: var(--page-inset);
-        align-self: start;
-        height: clamp(400px, 100svh - 76px - 3 * var(--page-inset), 920px);
+    @media (max-height: 720px) {
+        .page { --page-inset: 12px; }
+        .site-header { min-height: 60px; padding-block: 2px; }
+    }
+
+    @media (max-width: 900px) {
+        .page {
+            --page-width: 96%;
+            --page-inset: 6px;
+            padding-bottom: calc(var(--tab-space, 0px) + 6px);
+        }
+        .layout { grid-template-columns: min(45%, 310px) minmax(0, 1fr); }
+        .site-header { margin-top: 0; }
     }
 }
 
-@media (width > 900px) and (height <= 840px) {
+@container (max-height: 680px) {
     .panel {
         padding: 12px 18px;
     }
 
-    .panel .tab {
+    .panel .details-heading {
         margin-bottom: 8px;
     }
 
@@ -562,7 +666,21 @@ body {
     }
 }
 
-@media (max-width: 900px) {
+@container (max-height: 575px) {
+    .panel { padding: 10px 12px; }
+    .panel .tab { font-size: 1.2rem; }
+    .panel .details-heading { margin-bottom: 2px; }
+    .panel .field-label { margin-bottom: 3px; }
+    .panel .field { margin-bottom: 6px; }
+    .panel .fare-card { padding: 10px 12px; }
+    .panel .fare-amount { margin-top: 0; font-size: 1.65rem; }
+    .panel .fare-card hr { margin-top: 6px; }
+    .passenger-picker, .complaint { margin-top: 6px; }
+    .toggle { min-height: 44px; }
+}
+
+@media (max-width: 900px) and ((width < 540px) or (height > 540px)) {
+
     body {
         --safe-bottom: env(safe-area-inset-bottom, 0px);
         --sheet-duration: 280ms;
@@ -570,30 +688,26 @@ body {
     }
 
     html,
-    .left-col .panel {
+    .left-col.open .panel {
         scrollbar-width: none;
     }
 
     html::-webkit-scrollbar,
-    .left-col .panel::-webkit-scrollbar {
+    .left-col.open .panel::-webkit-scrollbar {
         display: none;
     }
 
     .page {
-        height: 100vh;
-        height: 100dvh;
-        min-height: calc(564px + var(--safe-bottom));
         padding: 8px 0 calc(var(--tab-space, var(--safe-bottom)) + 8px);
-        display: flex;
-        flex-direction: column;
-        transition: padding-bottom var(--sheet-duration) var(--sheet-easing);
     }
 
     body.fare-expanded .page {
         padding-bottom: calc(8px + var(--safe-bottom));
+        transition: padding-bottom var(--sheet-duration) var(--sheet-easing);
     }
 
     .site-header {
+        margin-top: 0;
         margin-bottom: 8px;
     }
 
@@ -610,10 +724,8 @@ body {
     }
 
     .layout {
-        flex: 1;
-        min-height: 0;
         grid-template-columns: minmax(0, 1fr);
-        grid-template-rows: minmax(0, 1fr) fit-content(68%);
+        grid-template-rows: minmax(0, 1fr) auto;
         row-gap: 10px;
         align-items: stretch;
     }
@@ -623,27 +735,138 @@ body {
         height: auto;
         min-height: 0;
         border-radius: 16px;
-        container-type: size;
     }
 
     .left-col {
         grid-row: 2;
-        min-height: 0;
-        display: grid;
-        grid-template-rows: minmax(0, 1fr);
+        max-height: max(120px, 100dvh - 300px);
         position: relative;
         z-index: 2000;
     }
 
+    .panel {
+        padding: 4px 14px 12px;
+        border-radius: 16px;
+    }
+
+    .details-heading {
+        order: -2;
+        margin-bottom: 4px;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #fff;
+    }
+
+    .tab {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 44px;
+        font-size: 1.125rem;
+        cursor: pointer;
+    }
+
+    .route-notice { order: -2; }
+
+    .chev {
+        display: inline-block;
+        transition: transform .3s;
+    }
+
+    body.fare-expanded .locate-btn { display: none; }
+    .left-col.open .chev { transform: rotate(180deg); }
+
+    .left-col:not(.open) :is(.field-label, .field, .passenger-picker, .stop-error) {
+        display: none;
+    }
+
+    .left-col:not(.open) .fare-card hr { display: none; }
+    .left-col:not(.open) .badge { display: block; }
+
+    .left-col.open {
+        max-height: max(150px, min(76dvh, 100dvh - 264px));
+    }
+
+    .left-col.open .panel {
+        scroll-behavior: smooth;
+    }
+
+    .left-col.open .field-label {
+        display: block;
+        margin-bottom: 5px;
+    }
+
+    .left-col.open .field {
+        display: block;
+        height: 44px;
+        margin-bottom: 12px;
+    }
+
+    .left-col.open #destinationInput { margin-bottom: 0; }
+    .passenger-picker { margin-top: 10px; }
+
+    .fare-card {
+        order: -1;
+        padding: 10px 14px;
+        border-radius: 12px;
+    }
+
+    .left-col.open .fare-card {
+        padding-block: 14px;
+        margin-bottom: 14px;
+    }
+
+    .fare-amount {
+        margin-top: 0;
+        font-size: 1.75rem;
+    }
+
+    .fare-card hr { margin: 6px 0; }
+    .badge { padding: 3px 9px; }
+
+    .complaint { display: none; }
+    .left-col.open .complaint {
+        display: flex;
+        margin-top: 10px;
+        font-size: var(--text-small);
+    }
+
+    @media (max-height: 740px) {
+        .left-col.open .panel { padding-block: 0 8px; }
+        .left-col.open .details-heading { margin-bottom: 0; }
+        .left-col.open .field-label { margin-bottom: 3px; }
+        .left-col.open .field { margin-bottom: 8px; }
+        .left-col.open .complaint { margin-top: 6px; }
+
+        .left-col.open .fare-card {
+            padding-block: 8px;
+            margin-bottom: 8px;
+        }
+        .left-col.open .fare-amount { font-size: 1.5rem; }
+        .left-col.open .fare-card hr { margin-block: 4px; }
+        .passenger-picker { margin-top: 6px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        body.fare-expanded .page, .mobile-tabs, .mobile-tabs a, .chev { transition: none; }
+        .left-col.open .panel { scroll-behavior: auto; }
+    }
+}
+
+@container (max-height: 560px) or (max-width: 520px) {
     .map-banner {
         top: 8px;
         left: 8px;
         right: 8px;
         min-height: 44px;
-        padding: 5px 10px;
         border-radius: 14px;
     }
 
+    .map-banner .map-card { padding: 5px 10px; }
     .map-card { gap: 2px; }
     .map-card strong { font-size: .875rem; }
     .map-bottom strong { font-size: .8125rem; }
@@ -661,7 +884,7 @@ body {
             border-radius: 14px;
         }
 
-    @media (max-width: 359px) {
+    @container (max-width: 335px) {
         .map-bottom small { font-size: .6875rem; }
         .map-bottom .map-card { padding-inline: 6px; }
     }
@@ -684,173 +907,60 @@ body {
         padding: 5px 10px;
     }
 
-    @container (height < 260px) {
-        .map-bottom,
-        .leaflet-control-zoom {
-            display: none;
-        }
-
-        .locate-btn {
-            bottom: 18px;
-        }
-
-        #map p {
-            top: 62%;
-        }
-    }
-
-    .panel {
-        height: auto;
-        /* Keep estimate details and saved-data warnings reachable on short screens. */
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        padding: 4px 14px 12px;
-        border-radius: 16px;
-    }
-
-    .tab {
-        order: -2;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        -webkit-tap-highlight-color: transparent;
-        min-height: 44px;
-        flex-shrink: 0;
-        margin-bottom: 4px;
-        font-size: 1.125rem;
-        cursor: pointer;
-    }
-
-    .chev {
-        display: inline-block;
-        transition: transform .3s;
-    }
-
-    .left-col.open .chev {
-        transform: rotate(180deg);
-    }
-
-    .left-col:not(.open) :is(.field-label, .field, .passenger-picker) {
-        display: none;
-    }
-
-    .left-col:not(.open) .badge {
-        display: block;
-    }
-
-    .left-col.open {
-        max-height: max(190px, min(60dvh, 100dvh - 296px));
-    }
-
-    .left-col.open .panel { scroll-behavior: smooth; scroll-padding-top: 52px; }
-
-    .left-col.open .tab {
-        position: sticky;
-        top: -4px;
-        box-shadow: 0 4px white;
-        z-index: 2;
-        background: #fff;
-    }
-
-    .left-col.open .field-label {
-        display: block;
-        margin-bottom: 5px;
-    }
-
-    .left-col.open .field {
-        display: block;
-        flex-shrink: 0;
-        height: 44px;
-        margin-bottom: 12px;
-    }
-
-    .passenger-picker {
-        margin-top: 10px;
-    }
-
-    .fare-card {
-        flex-shrink: 0;
-        padding: 10px 14px;
-        border-radius: 12px;
-    }
-
-    .left-col.open .fare-card {
-        padding-block: 14px;
-    }
-
-    .fare-amount {
-        margin-top: 0;
-        font-size: 1.75rem;
-    }
-
-    .fare-card hr { margin: 6px 0; }
-    .badge { padding: 3px 9px; }
-
-    .complaint {
-        display: none;
-    }
-
-    .left-col.open .complaint {
-        display: flex;
-        margin-top: 10px;
-        font-size: var(--text-small);
-    }
-
-    @media (max-height: 760px) {
-        .locate-btn {
-            left: 8px;
-            right: auto;
-        }
-    }
-
-    @media (max-height: 740px) {
-        .left-col.open { max-height: max(190px, min(60dvh, 100dvh - 280px)); }
-        .left-col.open .panel { padding-block: 0 8px; }
-        .left-col.open .tab { margin-bottom: 0; }
-        .left-col.open .field-label { margin-bottom: 3px; }
-        .left-col.open .field { margin-bottom: 8px; }
-        .left-col.open .complaint { margin-top: 6px; }
-
-        .left-col.open .fare-card {
-            padding-block: 8px;
-        }
-        .left-col.open .fare-amount { font-size: 1.5rem; }
-        .left-col.open .fare-card hr { margin-block: 4px; }
-        .passenger-picker { margin-top: 6px; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .page,
-        .mobile-tabs,
-        .mobile-tabs a,
-        .chev {
-            transition: none;
-        }
-
-        .left-col.open .panel {
-            scroll-behavior: auto;
-        }
+    @container (max-height: 260px) {
+        .locate-btn { right: auto; left: 8px; }
     }
 }
-.fare-card .manual-quote:not([hidden]) {
-    display: inline-block;
-    margin-top: 5px;
-    font-size: 0.875rem;
-    font-weight: 700;
-    color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+
+/* Keep the optional street layer clear of the stop cards on short maps. */
+@container (max-height: 320px) {
+    .leaflet-top.leaflet-right {
+        display: flex;
+        align-items: flex-start;
+        margin-top: 48px;
+    }
 }
 
-#mappedStops { font-size: .84rem; margin: .5rem 0; }
-#mappedStops summary { cursor: pointer; font-weight: 700; color: white; text-decoration: underline; }
-#mappedStops ol { padding-left: 1.5rem; margin: .4rem 0; max-height: 9rem; overflow: auto; }
-#mappedStops li { padding: .15rem 0; }
+@container (max-height: 205px) {
+    .leaflet-control-zoom, .locate-btn { display: none; }
+}
 
 #map .route-sketch { display: block; width: 100%; height: 100%; background-color: #eef3fa; }
 #map .route-sketch-label { position: absolute; bottom: 23%; left: 5%; font-size: .8rem; font-weight: 700; color: #123d88; }
 
-.stop-error:empty { display: none; }
-@media (max-width: 900px) {
-    .left-col:not(.open) .stop-error, .fare-expanded .locate-btn { display: none; }
+
+.fare-card hr { opacity: 1; margin-bottom: 0; }
+.route-notice:not([hidden]) {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    padding: 8px 12px;
+    background: #ffedc5;
+    color: var(--color-navy);
 }
+
+#dataStatus {
+    white-space: pre-line;
+    font-size: var(--text-small);
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+#retryRoutes {
+    min-height: 44px;
+    padding: 4px;
+    font-weight: 700;
+    color: var(--color-accent-blue);
+}
+
+.locate-btn:disabled { display: none; }
+
+@media (max-width: 900px) {
+    .fare-expanded #map :is(p, .route-sketch-label) { display: none; }
+}
+
+.stop-error:empty { display: none; }

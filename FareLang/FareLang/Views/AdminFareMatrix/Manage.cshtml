@@ -1,90 +1,129 @@
 @model FareMatrixDraftModel
 @{
     Layout = "_EditorLayout";
-    ViewData["Title"] = "Manage fares";
+    ViewData["Title"] = "Edit Fare Matrix";
 }
-<main class="matrix-editor fare-workspace">
-    <h1>Manage fares</h1>
-    <div class="matrix-editor-actions">
-        <a asp-controller="FareMatrix" asp-action="Index" class="matrix-editor-cancel">View fare matrix</a>
-        <a asp-action="History" class="matrix-editor-cancel">Publication history</a>
-        @if (Model.Revision.HasValue)
-        {
-            <a asp-action="Review" class="matrix-editor-primary">Review saved draft</a>
-        }
-    </div>
-    <form method="post" asp-action="Save" class="matrix-editor-form">
+
+<main id="main-content" tabindex="-1" class="matrix-editor" aria-labelledby="editor-title">
+    <h1 id="editor-title">Edit Fare Matrix</h1>
+    @if (TempData["Feedback"] is string feedback)
+    {
+        <p class="alert alert-success mb-3" role="status">@feedback</p>
+    }
+    <form asp-action="SaveChanges" method="post" class="matrix-editor-form">
         <input type="hidden" asp-for="Revision" />
-        <span asp-validation-for="Revision" role="alert"></span>
-        <section class="matrix-editor-card matrix-editor-section">
-            <h2>@(Model.Revision.HasValue ? "Edit shared draft" : "Create a draft")</h2>
-            <p>Save your draft, then review and publish it to update the fare matrix and map.</p>
-            @if (Model.LatestPublishedDate is { } last)
-            {
-                <p>Choose a date after @last.ToString("d MMM yyyy"). Today’s rates apply as soon as you publish. Future rates start at midnight in Manila.</p>
-            }
-            <div asp-validation-summary="ModelOnly" role="alert"></div>
+        <input type="hidden" name="expectedDate" value="@Model.LatestPublishedDate?.ToString("yyyy-MM-dd")" />
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="validation-summary-errors mb-0" role="alert">
+                <ul>
+                    @foreach (var field in ViewData.ModelState)
+                    {
+                        foreach (var error in field.Value.Errors)
+                        {
+                            <li data-field="@field.Key">@(string.IsNullOrEmpty(error.ErrorMessage) ? "Check the value entered." : error.ErrorMessage)</li>
+                        }
+                    }
+                </ul>
+            </div>
+        }
+        <section class="matrix-editor-card" aria-labelledby="matrix-information">
+            <header class="matrix-editor-section">
+                <h2 id="matrix-information"><span aria-hidden="true">01</span> Matrix Information</h2>
+            </header>
             <div class="matrix-editor-fields">
                 <div>
+                    <label for="Category">Jeepney type</label>
+                    <select class="form-select" id="Category">
+                        <option value="Traditional">Traditional Jeepney</option>
+                        <option value="Modern">Modern Jeepney</option>
+                    </select>
+                </div>
+                <div>
                     <label asp-for="EffectiveDate"></label>
-                    <input asp-for="EffectiveDate" aria-describedby="EffectiveDate-error" type="date" required />
-                    <span asp-validation-for="EffectiveDate" id="EffectiveDate-error"></span>
+                    <input class="form-control" asp-for="EffectiveDate" type="date" required />
                 </div>
                 <div>
                     <label asp-for="Source"></label>
-                    <input asp-for="Source" aria-describedby="Source-error" maxlength="500" required />
-                    <span asp-validation-for="Source" id="Source-error"></span>
-                </div>
-                <div>
-                    <label asp-for="ChangeNote"></label>
-                    <input asp-for="ChangeNote" aria-describedby="ChangeNote-error" maxlength="1000" required />
-                    <span asp-validation-for="ChangeNote" id="ChangeNote-error"></span>
+                    <input class="form-control" asp-for="Source" maxlength="500" required />
                 </div>
             </div>
         </section>
-        <section class="matrix-editor-card matrix-editor-section">
-            <h2>Rates in pesos</h2>
-            <p>The base fare covers the first 4 km. Modern rates apply to air-conditioned modern and electric jeepneys.</p>
-            <div class="matrix-editor-fields rate-grid">
+        <section class="matrix-editor-card" aria-labelledby="computation-rules">
+            <header class="matrix-editor-section">
+                <h2 id="computation-rules"><span aria-hidden="true">02</span> Fare Computation Rules</h2>
+            </header>
+            <div class="matrix-editor-fields matrix-editor-rules" data-rates="Traditional">
                 <div>
-                    <label asp-for="TraditionalBaseFare"></label>
-                    <input asp-for="TraditionalBaseFare" aria-describedby="TraditionalBaseFare-error" type="number" step="0.01" min="0.01" required />
-                    <span asp-validation-for="TraditionalBaseFare" id="TraditionalBaseFare-error"></span>
+                    <label asp-for="TraditionalBaseFare">Minimum fare</label>
+                    <div class="matrix-editor-measure"><span aria-hidden="true">&#8369;</span><input class="form-control" asp-for="TraditionalBaseFare" type="number" min="0.01" step="0.01" required /></div>
                 </div>
                 <div>
-                    <label asp-for="TraditionalRatePerKm"></label>
-                    <input asp-for="TraditionalRatePerKm" aria-describedby="TraditionalRatePerKm-error" type="number" step="0.01" min="0.01" required />
-                    <span asp-validation-for="TraditionalRatePerKm" id="TraditionalRatePerKm-error"></span>
+                    <label for="TraditionalDistance">Base distance (km)</label>
+                    <input class="form-control" id="TraditionalDistance" value="@FareLang.Services.FareCalculationService.BaseDistanceKm" readonly />
                 </div>
                 <div>
-                    <label asp-for="ModernBaseFare"></label>
-                    <input asp-for="ModernBaseFare" aria-describedby="ModernBaseFare-error" type="number" step="0.01" min="0.01" required />
-                    <span asp-validation-for="ModernBaseFare" id="ModernBaseFare-error"></span>
-                </div>
-                <div>
-                    <label asp-for="ModernRatePerKm"></label>
-                    <input asp-for="ModernRatePerKm" aria-describedby="ModernRatePerKm-error" type="number" step="0.01" min="0.01" required />
-                    <span asp-validation-for="ModernRatePerKm" id="ModernRatePerKm-error"></span>
+                    <label asp-for="TraditionalRatePerKm">Extra per kilometer</label>
+                    <div class="matrix-editor-measure"><span aria-hidden="true">&#8369;</span><input class="form-control" asp-for="TraditionalRatePerKm" type="number" min="0.01" step="0.01" required /></div>
                 </div>
             </div>
+            <div class="matrix-editor-fields matrix-editor-rules" data-rates="Modern">
+                <div>
+                    <label asp-for="ModernBaseFare">Minimum fare</label>
+                    <div class="matrix-editor-measure"><span aria-hidden="true">&#8369;</span><input class="form-control" asp-for="ModernBaseFare" type="number" min="0.01" step="0.01" required /></div>
+                </div>
+                <div>
+                    <label for="ModernDistance">Base distance (km)</label>
+                    <input class="form-control" id="ModernDistance" value="@FareLang.Services.FareCalculationService.BaseDistanceKm" readonly />
+                </div>
+                <div>
+                    <label asp-for="ModernRatePerKm">Extra per kilometer</label>
+                    <div class="matrix-editor-measure"><span aria-hidden="true">&#8369;</span><input class="form-control" asp-for="ModernRatePerKm" type="number" min="0.01" step="0.01" required /></div>
+                </div>
+            </div>
+            <div class="matrix-editor-fields mt-3">
+                <div class="reason">
+                    <label asp-for="ChangeNote">Reason for change</label>
+                    <input class="form-control" asp-for="ChangeNote" maxlength="1000" required />
+                </div>
+            </div>
+        </section>
+        <footer class="matrix-editor-card matrix-editor-footer">
+            <label class="confirm-rates">
+                <input type="checkbox" class="form-check-input" name="confirmed" value="true" required />
+                I confirm both rates and the effective date.
+            </label>
             <div class="matrix-editor-actions">
-                <button asp-action="Preview" class="matrix-editor-cancel">Compare rates</button>
-                <button class="matrix-editor-primary">Save draft</button>
+                <a class="matrix-editor-cancel" asp-controller="FareMatrix" asp-action="Index">Cancel</a>
+                <button class="matrix-editor-primary" type="submit">Save changes</button>
             </div>
-        </section>
-        @if (Model.Preview.Count > 0)
-        {
-            <partial name="_Comparison" model="Model" />
-        }
+        </footer>
     </form>
-    @if (Model.Revision.HasValue)
-    {
-        <details class="matrix-editor-card">
-            <summary>Discard saved draft</summary>
-            <form method="post" asp-action="Discard" class="matrix-editor-actions">
-                <input type="hidden" name="revision" value="@Model.Revision" />
-                <button class="matrix-editor-cancel">Permanently discard this draft</button>
-            </form>
-        </details>
-    }
 </main>
+<script>
+    const category = document.getElementById('Category');
+    const groups = document.querySelectorAll('[data-rates]');
+    function showRates(type) {
+        category.value = type;
+        for (const group of groups) group.hidden = group.dataset.rates !== type;
+    }
+    category.addEventListener('change', () => showRates(category.value));
+    for (const group of groups) {
+        group.addEventListener('invalid', () => showRates(group.dataset.rates), true);
+    }
+    showRates(document.querySelector('[data-rates]:has(.input-validation-error)')?.dataset.rates ?? category.value);
+    // A corrected rate should clear only its own error, not another field's or the publication warning.
+    const summary = document.querySelector('.validation-summary-errors');
+    for (const input of document.querySelectorAll('[data-rates] input.input-validation-error')) {
+        input.setAttribute('aria-invalid', 'true');
+        input.addEventListener('input', () => {
+            if (!input.validity.valid || input.valueAsNumber >= 1e16) return;
+            input.classList.remove('input-validation-error');
+            input.removeAttribute('aria-invalid');
+            for (const item of summary.querySelectorAll('li')) {
+                if (item.dataset.field === input.name) item.remove();
+            }
+            summary.hidden = !summary.querySelector('li');
+        });
+    }
+</script>

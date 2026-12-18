@@ -107,7 +107,7 @@ internal sealed class TargetImport(IReadOnlyDictionary<TransferMapping, DataTabl
             await using var check = new SqlCommand(
                 $"SELECT COUNT_BIG(*) FROM [farelang].[{map.Target}] WITH (TABLOCKX, HOLDLOCK)", db, tx);
             if (await check.ExecuteScalarAsync() is not long count || count != 0)
-                throw new TransferException("Destination must be empty. Stop and reconcile before retrying.");
+                throw new TransferException("Destination must be empty. Stop and reconcile independently. Do not replay the import.");
         }
     }
 
