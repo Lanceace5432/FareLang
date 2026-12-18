@@ -83,7 +83,8 @@ namespace FareLang.Tests
         }
 
         [Fact]
-        public async Task SqliteRepository_ReturnsCorrectFare()
+        [Trait("Category", "Integration")]
+        public async Task RiderQuote_IsIdenticalWithEfCoreAndInMemoryRepositories()
         {
             using var connection =
                 new SqliteConnection("Data Source=:memory:");
@@ -91,25 +92,26 @@ namespace FareLang.Tests
             await connection.OpenAsync();
 
             var options =
-                new DbContextOptionsBuilder<FareLangDbContext>()
+                new DbContextOptionsBuilder<ApplicationDbContext>()
                     .UseSqlite(connection)
                     .Options;
 
-            await using var db = new FareLangDbContext(options);
+            await using var db = new ApplicationDbContext(options);
 
             await db.Database.EnsureCreatedAsync();
             await FareMatrixSeeder.SeedAsync(db);
 
-            var repository = new FareMatrixRepository(db);
-            var service = new FareCalculationService(repository);
+            IFareQuoteService databaseService = new FareCalculationService(new FareMatrixRepository(db));
+            IFareQuoteService demoService = new FareCalculationService(new InMemoryFareMatrixRepository());
 
-            var result = service.CalculateFareQuote(
-                JeepneyType.Modern,
-                6,
-                new DateOnly(2026, 11, 5));
+            var databaseQuote = await databaseService.CalculateFareQuoteAsync(JeepneyType.Modern, 7m, PassengerType.Student);
+            var demoQuote = await demoService.CalculateFareQuoteAsync(JeepneyType.Modern, 7m, PassengerType.Student);
 
-            Assert.Equal(21.75m, result.RegularFare);
-            Assert.Equal(1, result.FareMatrixVersion);
+            Assert.Equal(databaseQuote, demoQuote);
+            Assert.Equal(24.25m, databaseQuote.RegularFare);
+            Assert.Equal(19.25m, databaseQuote.FinalFare);
+            Assert.Equal(1, databaseQuote.FareMatrixVersion);
+            Assert.Equal(new DateOnly(2026, 9, 28), databaseQuote.FareMatrixEffectiveDate);
         }
 
         [Fact]
