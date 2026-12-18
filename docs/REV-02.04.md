@@ -2,7 +2,7 @@
 
 **Working draft · 18 December 2026 · [Issue #99](https://github.com/Lanceace5432/FareLang/issues/99) under #89 · target branch `revision`**
 
-The importer loads one consistent snapshot into an empty, migrated SQL Server database. A successful run preserves identifiers, relationships, precision and visit order. It supports neither incremental updates nor overwrites. **The synthetic rehearsal is incomplete. No operational transfer or cutover has been demonstrated.**
+The importer loads one consistent snapshot into an empty, migrated SQL Server database. A successful run preserves identifiers, relationships, precision and visit order. It supports neither incremental updates nor overwrites. **The full synthetic rehearsal failed the identity-state check. No operational transfer or cutover has been demonstrated.**
 
 ## Scope and dependencies
 
@@ -18,7 +18,7 @@ All 2,924 approved transit rows matched the original BE-04 archive. The [#120 re
 
 All 28 recorded SHA-256 hashes matched. A separate custom-format logical dump completed with exit 0. Its contents list included the nine table data entries, the full archive read passed, and an offline comparison matched every selected field to the dump by key. The two captures used separate snapshots. No isolated restore, SQL Server load or cutover was demonstrated. Keep the dump, raw data and detailed receipts private. Database roles, object storage contents and external project settings need separate recovery coverage.
 
-The restricted package contains exact copies of the nine CSVs, two reference exports, manifest and mapping. The importer reads PostgreSQL. CSVs cannot be passed as `FARELANG_SOURCE`. After approval, prove a restore in an isolated environment and restrict the local reader to the authorized source. Compare its selected projections with the package before transfer. Bind `FARELANG_ROUTE_IDS_FILE` to the verified manifest. Never point a synthetic mode at this data or use operational commit as a rehearsal.
+The restricted package contains exact copies of the nine CSVs, two reference exports, manifest and mapping. The importer reads PostgreSQL. CSVs cannot be passed as `FARELANG_SOURCE`. The approved subset was loaded into a separate PostgreSQL 17 cluster on loopback. A restricted reader independently matched all nine table projections and both regenerated views in read-only repeatable read. The cluster was stopped after verification. Full backup restoration remains pending in an isolated environment with compatible roles and extensions, including `supabase_vault`, which is unavailable on the local Windows installation. Bind `FARELANG_ROUTE_IDS_FILE` to the verified manifest. Never point a synthetic mode at this data or use operational commit as a rehearsal.
 
 ## Transfer contract
 
@@ -112,21 +112,25 @@ The importer read 535 physical records and 26 rows per view. Target preflight pa
 
 All measured state matched, including two NULL identity counters. SQL Server recorded `RESOURCE_SEMAPHORE` execution-memory waits of 25,005 ms during key validation and 29,986 ms during Routes bulk copy against the 30-second default. No prolonged lock wait or deadlock was recorded in that window. The underlying memory consumer remains unknown.
 
-[TargetImport.cs](../tools/FareLang.Transfer/TargetImport.cs) now uses a 120-second per-table bulk timeout only for `--rehearse-transit-failure`. It logs preflight and table timing, counts, failures and uncommitted progress. Other timeouts and transaction safeguards are unchanged. The rebuilt version passed offline checks only. SQL Server signalled low memory in 27/31 samples and all 11 follow-up samples, with 5–15 MB of regular query-grant space available in the latter. Hold the retry until memory recovers and approval is recorded.
+[TargetImport.cs](../tools/FareLang.Transfer/TargetImport.cs) now uses a 120-second per-table bulk timeout only for `--rehearse-transit-failure`. It logs preflight and table timing, counts, failures and uncommitted progress. Other timeouts and transaction safeguards are unchanged. The rebuilt version passed offline checks before the later LocalDB run. SQL Server signalled low memory in 27/31 samples and all 11 follow-up samples, with 5–15 MB of regular query-grant space available in the latter. Retain the memory check for future runs.
 
-## Remaining execution evidence · Expected outcomes only
+## Synthetic execution evidence · 18 December 2026
 
-Use separate attempts and preserve earlier files. Fill each pending cell with a sanitized evidence link, build ID, date, exit code, checkpoint or acknowledgement, counts, identity changes and report hashes.
+Ace ran the PostgreSQL-to-SQL Server tests at `fdae4e24` against migration `20261217190243_InitialSqlServer` on SQL Server 2025 LocalDB. Each rehearsal used a fresh instance. The commit and duplicate test shared one target. These runs used a single Windows owner and an adapted launcher. They do not verify the named-instance restricted grants or cross-login isolation. No timeout recurred during these runs.
 
-| Scenario and argument | Required observation | Evidence |
-|---|---|---|
-| E.4.1 retry · `--rehearse-transit-failure` | Fresh baseline. Stage 65 Routes then 65 Trips, reach the checkpoint before fare identities, inject failure, exit 1, acknowledge rollback, both change flags false and reports identical. | Pending — attempt 2 |
-| E.4.2 · `--rehearse-failure` | Reach both fare identity tables, exit 1 and confirm rollback. Report each counter before and after even when rows are empty. | Pending — identity grants and fresh baseline |
-| E.4.3 · no arguments | Reconcile all 535 rows and both views, then roll back. Require exit 0 and identical reports for an unchanged result. | Pending — fresh target and full writer permissions |
-| E.4.4 · `--commit-fixture` | On empty CommitTest only, require exit 0, acknowledged commit, reconciled counts, pilot results and safe identity headroom. | Pending — separate write approval |
-| E.4.5 · `--commit-fixture` again | Only after verified commit. Require rejection at the nonempty-target check, exit 1 and identical committed reports. | Pending — duplicate evidence |
+| Scenario | Import exit | Verifier before / after | Observed result |
+|---|---:|---:|---|
+| E.4.1 transit failure | 1 | 0 / 0 | **Pass.** Staged 65 routes and 65 trips. Injected failure before fare writes. Rollback acknowledged, counters unchanged and reports identical. |
+| E.4.2 fare failure | 1 | 0 / 1 | **Partial.** Reached both fare identity tables and rolled back all rows. Both counters advanced. |
+| E.4.3 full dry run | 1 | 0 / 1 | **Fail.** Validated 535 rows and both views. All rows rolled back. Expected exit 0 and unchanged state were not achieved. |
+| E.4.4 fixture commit | 0 | 0 / 0 | **Pass.** Commit acknowledged, 535 physical rows and 26 visits per view. Control 064 excluded. |
+| E.4.5 duplicate | 1 | 0 / 0 | **Pass.** Nonempty target rejected. Both reports match the committed result. |
 
-**Identity drift means the target changed.** Stop and retire it without reseeding. The two identity-consuming rollback tests may require distinct fresh targets. Both the importer and verifier enforce the rehearsal name. Any additional target needs separate review. Reserve CommitTest for commit testing.
+Both E.4.2 and E.4.3 retained version identity 309 and rule identity 3091, previously NULL. Each verifier reported 51004. The before/after reports show unchanged schema and migration history. Both affected targets were retired without reseeding. Eight of ten supplied reports matched the recorded raw hashes. Only the two reports with redacted server identifiers differed, as disclosed in the handover.
+
+The [#113 evidence](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7833572511) at `c521757` records 47 validation tests, five transaction simulations and five LocalDB tests passing. The SQL tests cover duplicate, malformed and orphan trips, post-fare rollback with identity detection, and interruption followed by fresh commit and duplicate rejection. They use synthetic in-memory input. Rejecting reuse on drift is a passing safety test, while the unchanged full rehearsal still fails. These tests are separate from the 354 offline checks.
+
+[Decision requested from Ace](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7833613193). Keep strict unchanged-state checks until a disposable-target policy is explicitly approved. Never reset identities to mask a difference. Keep the commit target separate from rehearsal targets.
 
 ## Operational backup, cutover and recovery · Proposed
 
@@ -139,9 +143,10 @@ Use separate attempts and preserve earlier files. Fill each pending cell with a 
 
 - [x] Synthetic selection, restricted sessions, schema repeatability and empty baselines verified.
 - [x] Unexpected timeout rollback compared independently. Offline remediation verified.
-- [ ] Complete E.4.1–E.4.5 above. Verify inherited access on other local instances separately if authorized.
+- [x] Verified the restricted PostgreSQL source and reviewed the E.4.1, E.4.4 and E.4.5 passes.
+- [ ] Resolve E.4.2 and E.4.3 against the agreed identity policy. Verify inherited access on other local instances separately if authorized.
 - [x] Confirm #97/#98 merged into `revision`.
-- [ ] Verify #99 against the integrated branch, resolve approved data gaps with #120 and coordinate formal NUnit coverage with #113 after #108.
+- [ ] Verify #99 against the integrated branch, reconcile the SQL Server destination with #120 and track integration of #113.
 - [x] Approved manifest, extract provenance, nine source counts, pilot evidence and selected dump values verified.
 - [ ] **Operational evidence pending** — isolated restore, guarded real-data rehearsal, authorized SQL Server transfer and #103 reconciliation.
 - [ ] **Release evidence pending** — cutover and rollback sign-offs, sanitized report links and final review for #99.

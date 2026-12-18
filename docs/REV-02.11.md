@@ -42,6 +42,7 @@ Both directions matched the [pinned trip fingerprints](../tools/FareLang.Transfe
 ## Remaining evidence
 
 - [x] Source selection, archive equality, evidence and dump comparison.
-- [ ] Isolated restore and verified read-only local source.
+- [x] Approved-only PostgreSQL source loaded and checked by a separate restricted reader. All 2,953 rows matched across nine tables, including nulls, sequence fields and numeric text. Each regenerated view matched all 26 reference visits.
+- [ ] Full logical backup restoration in a compatible isolated environment remains pending. The subset build does not exercise managed extensions such as supabase_vault.
 - [ ] Guarded rehearsal and authorized SQL Server transfer through #99.
 - [ ] Independent target comparison, both directions, review safety and persistence with #103. Supply the result to #121 for the SQL Server-only restart check.
