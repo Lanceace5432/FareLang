@@ -13,7 +13,20 @@
     <form asp-action="SaveChanges" method="post" class="matrix-editor-form">
         <input type="hidden" asp-for="Revision" />
         <input type="hidden" name="expectedDate" value="@Model.LatestPublishedDate?.ToString("yyyy-MM-dd")" />
-        <div asp-validation-summary="All" class="mb-0" role="alert"></div>
+        @if (!ViewData.ModelState.IsValid)
+        {
+            <div class="validation-summary-errors mb-0" role="alert">
+                <ul>
+                    @foreach (var field in ViewData.ModelState)
+                    {
+                        foreach (var error in field.Value.Errors)
+                        {
+                            <li data-field="@field.Key">@(string.IsNullOrEmpty(error.ErrorMessage) ? "Check the value entered." : error.ErrorMessage)</li>
+                        }
+                    }
+                </ul>
+            </div>
+        }
         <section class="matrix-editor-card" aria-labelledby="matrix-information">
             <header class="matrix-editor-section">
                 <h2 id="matrix-information"><span aria-hidden="true">01</span> Matrix Information</h2>
@@ -99,4 +112,18 @@
         group.addEventListener('invalid', () => showRates(group.dataset.rates), true);
     }
     showRates(document.querySelector('[data-rates]:has(.input-validation-error)')?.dataset.rates ?? category.value);
+    // A corrected rate should clear only its own error, not another field's or the publication warning.
+    const summary = document.querySelector('.validation-summary-errors');
+    for (const input of document.querySelectorAll('[data-rates] input.input-validation-error')) {
+        input.setAttribute('aria-invalid', 'true');
+        input.addEventListener('input', () => {
+            if (!input.validity.valid || input.valueAsNumber >= 1e16) return;
+            input.classList.remove('input-validation-error');
+            input.removeAttribute('aria-invalid');
+            for (const item of summary.querySelectorAll('li')) {
+                if (item.dataset.field === input.name) item.remove();
+            }
+            summary.hidden = !summary.querySelector('li');
+        });
+    }
 </script>
