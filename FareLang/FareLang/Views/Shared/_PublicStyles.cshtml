@@ -1,3 +1,9 @@
+@* The browser checks for navigation opt-in before external stylesheets may be ready. *@
+<style>
+    @@media screen and (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+        @@view-transition { navigation: auto; }
+    }
+</style>
 <link rel="icon" href="~/favicon.ico" asp-append-version="true" />
 <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
 <script defer src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>

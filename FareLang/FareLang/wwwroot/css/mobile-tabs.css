@@ -56,7 +56,6 @@
     }
 
     /* Keep navigation separate from the page content on full-page loads. */
-    @view-transition { navigation: auto; }
     :root { view-transition-name: none; }
     #main-content, .hero-section > .container { view-transition-name: tab-content; }
     .mobile-tabs:not([inert]) a[aria-current="page"] { view-transition-name: tab-pill; }
