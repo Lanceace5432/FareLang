@@ -50,6 +50,12 @@ rejects a publication linked to the draft.
 
 ## Evidence reusable for #99
 
+Under [revised #99](https://github.com/Lanceace5432/FareLang/issues/99), one verified transfer is sufficient. The five LocalDB tests cover invalid input, interruptions and replay on fixtures. They cannot certify the approved snapshot, private backup or retained SQL Server copy. The owner still needs to document the approved transfer, reconcile counts, fares, stop order and exclusions in SSMS and link route, fare and administrator persistence checks after restart from #103 and #121.
+
+### Earlier fixture guide
+
+The last column below records gaps in the original NUnit run only. Repeated rehearsals, identity recovery, a reusable importer and full environment restoration are outside revised #99. The [separate CLI results](https://github.com/Lanceace5432/FareLang/blob/57c9d88/docs/REV-02.04.md) add evidence. Rows rolled back in [E.4.2](https://github.com/Lanceace5432/FareLang/pull/162#issuecomment-7836413059) and [E.4.3](https://github.com/Lanceace5432/FareLang/pull/162#issuecomment-7836651934), but identity counters advanced and the strict unchanged-state checks failed.
+
 The five SQL cases do not correspond one-to-one with the [five CLI scenarios](../tools/FareLang.Transfer/fixtures/README.md).
 Three cases covered duplicate, malformed and orphan trips (SQL errors 2627, 547 and 547).
 They supplement E.4.1 with real constraint failures after staging Routes.
