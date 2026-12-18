@@ -1,12 +1,14 @@
 ## Change
 
-<!-- Link the issue and describe the behavior or documentation change. -->
+<!-- Link the issue or included PRs. Describe the behavior or documentation change. -->
 
 ## Verification
 
-<!-- List the checks you ran, results and anything still unverified. Use commit permalinks for evidence. -->
+<!-- List checks, results and any gaps. For promotions, include the tested SHA and evidence links. -->
 
 ## Branch
 
-- [ ] This change targets `revision`, or it is a tested release from `revision` to `main`.
-<!-- For releases, include the tested commit and links to the included PRs. Keep revision after merging. -->
+- [ ] This PR targets `dev` from a topic branch or follows one step of `dev` → `test` → `stage` → `release` → `main`.
+- [ ] I rechecked the diff against the chosen base.
+
+<!-- Keep the shared branches after merging. Leave revision unchanged. -->
