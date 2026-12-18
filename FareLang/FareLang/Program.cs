@@ -4,6 +4,7 @@ using FareLang.Services;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Data.SqlClient;
 using System.Threading.RateLimiting;
 
@@ -169,6 +170,13 @@ namespace FareLang
 
             if (!frontend)
                 app.UseHttpsRedirection();
+            // PMTiles readers request individual byte ranges. Serve the uncompressed
+            // archive directly so the offsets refer to the original file.
+            app.UseStaticFiles(new StaticFileOptions
+            {
+                ContentTypeProvider = new FileExtensionContentTypeProvider(
+                    new Dictionary<string, string> { [".pmtiles"] = "application/vnd.pmtiles" })
+            });
             if (app.Environment.IsDevelopment() || frontend)
             {
                 // Serve live wwwroot files before routing to precompressed build assets.

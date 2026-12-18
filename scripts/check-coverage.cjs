@@ -3,6 +3,45 @@ const { chromium, devices } = require('playwright-core');
 const assert = require('node:assert/strict');
 const baseURL = new URL(process.argv[2] ?? 'http://localhost:5020').origin;
 
+async function checkStreets(page) {
+    // Failed tile decodes can leave a loaded canvas filled with one background color.
+    await page.waitForFunction(() => {
+        for (const tile of document.querySelectorAll('.local-streets canvas.leaflet-tile-loaded')) {
+            const { data } = tile.getContext('2d').getImageData(0, 0, tile.width, tile.height);
+            const pixels = new Uint32Array(data.buffer);
+            if (pixels.some(pixel => pixel !== pixels[0])) return true;
+        }
+        return false;
+    });
+}
+
+async function coldStart(browser) {
+    // A laptop can reach localhost while Wi-Fi is off, with no previous cache.
+    const ctx = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+    try {
+        const page = await ctx.newPage();
+        await page.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => false }));
+        const external = [];
+        await page.route('**/*', route => {
+            if (new URL(route.request().url()).origin === baseURL) return route.continue();
+            external.push(route.request().url());
+            return route.abort();
+        });
+        const header = page.waitForResponse(r => r.url().endsWith('.pmtiles') && r.status() === 206);
+        await page.goto('/');
+        await page.getByRole('link', { name: 'Calculate my fare', exact: true }).click();
+        const response = await header;
+        const [, start, end] = /^bytes (\d+)-(\d+)\//.exec(response.headers()['content-range']);
+        assert.equal((await response.body()).length, Number(end) - Number(start) + 1);
+        await page.waitForSelector('#locationInput:enabled');
+        await page.fill('#locationInput', 'PITX (departure)');
+        await page.fill('#destinationInput', 'Plaza Lawton');
+        assert.equal(await page.textContent('#distText'), '11.473 km');
+        await checkStreets(page);
+        assert.deepEqual(external, []);
+    } finally { await ctx.close(); }
+}
+
 async function check(browser, mobile) {
     const ctx = await browser.newContext({ baseURL, reducedMotion: 'reduce',
         ...(mobile ? devices['Pixel 7'] : { viewport: { width: 1366, height: 900 } }) });
@@ -76,7 +115,8 @@ async function check(browser, mobile) {
         await pick('location', 'PITX (departure)');
         await pick('destination', 'Plaza Lawton');
         assert.equal(await page.textContent('#distText'), '11.473 km');
-        assert.ok(await page.isVisible('.route-sketch'));
+        await page.waitForSelector('#map .mapped-leg', { state: 'attached' });
+        await checkStreets(page);
         await ctx.setOffline(false);
         await page.waitForSelector('#routeNotice[hidden]', {state: 'attached'});
         assert.equal(await page.inputValue('#locationInput'), 'PITX (departure)');
@@ -90,6 +130,7 @@ async function check(browser, mobile) {
 (async () => {
     const browser = await chromium.launch({ channel: 'chrome' });
     try {
+        await coldStart(browser);
         await check(browser, false);
         await check(browser, true);
     } finally { await browser.close(); }

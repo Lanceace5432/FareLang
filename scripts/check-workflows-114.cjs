@@ -204,7 +204,8 @@ async function walk(browser, width, height) {
             assert.equal(await trip.textContent('#fareAmount'), '₱20.00');
             await trip.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
             await rider.setOffline(true);
-            await trip.locator('#dataStatus').filter({hasText:/Saved.*outdated/is}).waitFor();
+            await trip.waitForFunction(() => !navigator.onLine && !document.querySelector('#retryRoutes').disabled);
+            assert.ok(await trip.isHidden('#routeNotice'));
         }
         await save.click();
         await page.locator('.alert-success').waitFor();
@@ -218,7 +219,7 @@ async function walk(browser, width, height) {
             await rider.setOffline(false);
             const live = await (await refresh).json();
             assert.equal(live.version, 2);
-            await trip.locator('#routeNotice').waitFor({state:'hidden'});
+            await trip.locator('#fareAmount').filter({hasText:'₱19.25'}).waitFor();
             assert.equal(await trip.textContent('#routeText'), 'Sample Market → Sample Terminal');
             assert.equal(await trip.textContent('#fareLabel'), 'ESTIMATED FARE');
             assert.equal(await trip.textContent('#fareAmount'), '₱19.25');

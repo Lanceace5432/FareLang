@@ -1,10 +1,12 @@
-// Cache only a dedicated anonymous view and its local dependencies. Never cache
-// a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v36';
+// Cache only the anonymous shell and its public local assets. External street
+// tiles, authenticated pages, API responses and form posts stay out of this cache.
+const cacheName = 'farelang-calculator-v38';
+const streets = '/maps/metro-manila-20261218.pmtiles';
 const shell = '/Calculator/Offline';
 const assets = [
     '/lib/leaflet/leaflet.css', '/lib/leaflet/leaflet.js',
     '/lib/leaflet/images/layers.png', '/lib/leaflet/images/layers-2x.png',
+    '/lib/protomaps-leaflet/protomaps-leaflet.js',
     '/fonts/inter.woff2', '/fonts/jockey-one.woff2',
     '/lib/bootstrap/dist/css/bootstrap.min.css', '/lib/bootstrap/dist/js/bootstrap.bundle.min.js',
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
@@ -33,6 +35,17 @@ self.addEventListener('install', event => {
         }));
         const cache = await caches.open(cacheName);
         await Promise.all(entries.map(([path, response]) => cache.put(path, response)));
+        // The localhost demo can keep the regional archive across offline reloads.
+        // Hosted clients fetch only the byte ranges needed for their viewport.
+        if (['localhost', '127.0.0.1', '[::1]'].includes(self.location.hostname)) {
+            try {
+                const response = await fetch(streets, { credentials: 'omit', redirect: 'error' });
+                if (response.status === 200 && !response.headers.get('content-type')?.includes('text/html'))
+                    await cache.put(streets, response);
+            } catch {
+                // Low storage must not prevent the calculator itself from installing.
+            }
+        }
         await self.skipWaiting();
     })());
 });
@@ -47,10 +60,32 @@ self.addEventListener('activate', event => {
     })());
 });
 
+// PMTiles reads single, explicit byte ranges. Cache Storage holds a whole file,
+// so return just the requested slice even when localhost is unreachable.
+let archive;
+async function streetRange(request, range) {
+    archive ??= caches.open(cacheName).then(cache => cache.match(streets)).then(file => file?.blob());
+    const file = await archive;
+    if (!file) return fetch(request);
+    const start = Number(range[1]);
+    const end = Math.min(Number(range[2]), file.size - 1);
+    if (start > end)
+        return new Response(null, { status: 416, headers: { 'Content-Range': 'bytes */' + file.size } });
+    return new Response(file.slice(start, end + 1), {
+        status: 206,
+        headers: { 'Content-Range': `bytes ${start}-${end}/${file.size}`, 'Content-Length': end - start + 1 }
+    });
+}
+
 self.addEventListener('fetch', event => {
     const request = event.request;
     const url = new URL(request.url);
     if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+    if (url.pathname === streets) {
+        const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get('Range'));
+        if (range) event.respondWith(streetRange(request, range));
+        return;
+    }
 
     // Let the browser load the landing page even during a slow server start.
     const navigation = request.mode === 'navigate' &&
