@@ -6,8 +6,6 @@ In **Details**, choose **Location** and **Destination** from the searchable drop
 
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 
-Start new work from `dev` and target `dev` in your pull request. The [branch and release guide](CONTRIBUTING.md) covers promotion through `test`, `stage` and `release` to `main`.
-
 ### Run the verified local copy on the provisioned Windows account
 
 From the repository root, run the following command in PowerShell 7.
@@ -51,7 +49,7 @@ On a new machine without the provisioned copy, use the frontend or sample databa
 Use Git, PowerShell 7 and the **.NET 10 SDK** or a later SDK with the .NET 10 and ASP.NET Core 10 runtimes installed. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet.
 
 ```powershell
-git clone --branch dev https://github.com/Lanceace5432/FareLang.git
+git clone --branch revision https://github.com/Lanceace5432/FareLang.git
 cd FareLang
 dotnet restore FareLang/FareLang.slnx
 dotnet build FareLang/FareLang.slnx --no-restore
@@ -81,7 +79,7 @@ To confirm the provider in your checkout, run this from the repository root.
 Select-String -Path FareLang/FareLang/Data/SqlServerSetup.cs -Pattern 'UseSqlServer'
 ```
 
-If the file is missing, check that you are on `dev`. The backend reads `ConnectionStrings:FareLangSqlServer`. The [dependency audit](https://github.com/Lanceace5432/FareLang/blob/75ed3925562e50b037172f81a270acc5214672b2/docs/backend-dependencies.md) covers the older PostgreSQL tools and rollback history.
+If the file is missing, check that you are on `revision`. The backend reads `ConnectionStrings:FareLangSqlServer`. The [dependency audit](https://github.com/Lanceace5432/FareLang/blob/75ed3925562e50b037172f81a270acc5214672b2/docs/backend-dependencies.md) covers the older PostgreSQL tools and rollback history.
 
 ### Check the SQL Server connection
 
