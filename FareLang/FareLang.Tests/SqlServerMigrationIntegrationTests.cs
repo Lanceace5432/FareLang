@@ -54,11 +54,11 @@ public sealed class SqlServerMigrationIntegrationTests
     {
         // Arrange
         await RunSetupAsync(command);
-        using var first = Snapshot();
+        using var first = Snapshot(command, 1);
 
         // Act
         await RunSetupAsync(command);
-        using var second = Snapshot();
+        using var second = Snapshot(command, 2);
 
         // Assert
         AssertSetup(first, versions, rules);
@@ -160,21 +160,46 @@ public sealed class SqlServerMigrationIntegrationTests
         Assert.That(sql.Message, Does.Contain(constraint));
     }
 
-    private DataSet Snapshot()
+    private DataSet Snapshot(string setup, int pass)
     {
         // Reuse the seven ordered SSMS results. Include the actual seed keys and values too.
         using var stream = GetType().Assembly.GetManifestResourceStream("verify-sql-server-schema.sql")!;
         using var script = new StreamReader(stream);
         var sql = script.ReadToEnd() + """
 
+            -- Snapshot: SeedVersions
             SELECT Id, VersionNumber, Status, EffectiveDate, Source, ChangeNote
             FROM farelang.FareMatrixVersions ORDER BY Id;
+            -- Snapshot: SeedRules
             SELECT Id, FareMatrixVersionEntityId, JeepneyType, BaseFare, RatePerKm
             FROM farelang.FareRules ORDER BY Id;
             """;
-        using var adapter = new SqlDataAdapter(sql, ConnectionString(_database));
+        using var connection = new SqlConnection(ConnectionString(_database));
+        connection.Open();
         var snapshot = new DataSet();
-        adapter.Fill(snapshot);
+        // Keep one session but give each result its own command and failure context.
+        var sections = sql.Split("-- Snapshot: ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var section in sections)
+        {
+            using var query = new StringReader(section);
+            var name = query.ReadLine()!;
+            using var command = new SqlCommand(query.ReadToEnd(), connection) { CommandTimeout = 30 };
+            using var adapter = new SqlDataAdapter(command);
+            var result = snapshot.Tables.Count + 1;
+            var timer = Stopwatch.StartNew();
+            try
+            {
+                adapter.Fill(snapshot, name);
+            }
+            catch (SqlException error) when (error.Number == -2)
+            {
+                throw new TimeoutException(
+                    $"Snapshot {setup} pass {pass}, result {result} ({name}) timed out. " +
+                    $"SQL Server error -2, command timeout {command.CommandTimeout} s, " +
+                    $"elapsed {timer.ElapsedMilliseconds} ms.", error);
+            }
+            Assert.That(snapshot.Tables.Count, Is.EqualTo(result), $"Expected one result for {name}.");
+        }
         return snapshot;
     }
 
@@ -182,6 +207,11 @@ public sealed class SqlServerMigrationIntegrationTests
     {
         using var db = Context();
         var tables = snapshot.Tables;
+        Assert.That(tables.Cast<DataTable>().Select(t => t.TableName), Is.EqualTo(new[]
+        {
+            "MigrationHistory", "RowCounts", "Objects", "Columns", "IndexKeys",
+            "ForeignKeys", "CheckConstraints", "SeedVersions", "SeedRules"
+        }));
         var migrations = db.Database.GetMigrations().ToArray();
         Assert.That(migrations, Is.Not.Empty);
         Assert.That(tables[0].Rows.Cast<DataRow>().Select(row => row["MigrationId"]), Is.EqualTo(migrations));
@@ -203,8 +233,18 @@ public sealed class SqlServerMigrationIntegrationTests
 
         Assert.That(tables[2].Select("type_desc = 'USER_TABLE'"), Has.Length.EqualTo(10));
         Assert.That(tables[2].Select("type_desc = 'VIEW'"), Has.Length.EqualTo(2));
-        Assert.That(tables[4].Select("is_disabled = true"), Is.Empty);
-        var statusIndex = tables[4].Select(
+        var keys = tables["IndexKeys"]!;
+        // Include the EF history key. Losing the same rows on both passes would evade GetXml().
+        Assert.That(keys.Rows, Has.Count.EqualTo(22));
+        var indexes = keys.AsEnumerable().Select(row => (row["TableName"], row["IndexName"])).Distinct();
+        Assert.That(indexes.Count(), Is.EqualTo(15));
+        Assert.That(keys.Select("ColumnName IS NULL"), Is.Empty);
+        var distanceKey = keys.AsEnumerable()
+            .Where(row => row.Field<string>("TableName") == "TripDistanceReadings" && row.Field<bool>("is_primary_key"))
+            .Select(row => row["ColumnName"]);
+        Assert.That(distanceKey, Is.EqualTo(new[] { "route_id", "trip_id", "trip_fingerprint", "stop_sequence" }));
+        Assert.That(keys.Select("is_disabled = true"), Is.Empty);
+        var statusIndex = keys.Select(
             "TableName = 'FareMatrixVersions' AND IndexName = 'IX_FareMatrixVersions_Status'").Single();
         Assert.That(statusIndex["ColumnName"], Is.EqualTo("Status"));
         Assert.That(statusIndex["is_unique"], Is.True);
