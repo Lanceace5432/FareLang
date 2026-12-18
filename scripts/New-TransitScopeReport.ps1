@@ -46,6 +46,12 @@ function Add-TransitKey([string]$kind, [string[]]$fields) {
     $value = $kind
     foreach ($field in $fields) {
         if ([string]::IsNullOrEmpty($field)) { throw 'Empty key component.' }
+        # Match SourceValues.ValidId in the importer. SQL keys allow 200 UTF-16
+        # units. Reject padding or malformed text before hashing the original ID.
+        if ($field.Length -gt 200 -or $field.Trim().Length -ne $field.Length -or
+            $field -cmatch '[\p{Cc}\uFEFF\uFFFD]') {
+            throw 'Invalid transit identifier.'
+        }
         $value += $field.Length.ToString([Globalization.CultureInfo]::InvariantCulture) + ':' + $field
     }
     $bytes = [Text.Encoding]::Unicode.GetBytes($value)

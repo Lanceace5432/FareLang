@@ -63,6 +63,27 @@ function Assert-InvalidField($Table, $Field, $Value, $Message) {
     $rows | Export-Csv -NoTypeInformation -Encoding UTF8 -LiteralPath $path
 }
 
+function Test-LinkedId($Parent, $Child, $Field, [string]$Value, [switch]$Valid) {
+    # Change every reference as well so the orphan checks cannot hide an invalid ID.
+    $parentPath = Join-Path $tables "$Parent.csv"
+    $childPath = Join-Path $tables "$Child.csv"
+    $parents = @(Import-Csv -LiteralPath $parentPath -Encoding UTF8)
+    $children = @(Import-Csv -LiteralPath $childPath -Encoding UTF8)
+    $original = $parents[0].$Field
+    $linked = @($children | Where-Object { $_.$Field -ceq $original })
+    if (!$linked.Count) { throw 'Missing fixture references.' }
+    function Write-LinkedId($Id) {
+        $parents[0].$Field = $Id
+        foreach ($row in $linked) { $row.$Field = $Id }
+        $parents | Export-Csv -NoTypeInformation -Encoding UTF8 -LiteralPath $parentPath
+        $children | Export-Csv -NoTypeInformation -Encoding UTF8 -LiteralPath $childPath
+    }
+    Write-LinkedId $Value
+    if ($Valid) { Get-TestReport | Out-Null }
+    else { Assert-Rejected 'Invalid transit identifier.' { Get-TestReport } }
+    Write-LinkedId $original
+}
+
 New-Item -ItemType Directory -Path $root | Out-Null
 try {
     New-Item -ItemType Directory -Path $tables | Out-Null
@@ -98,6 +119,16 @@ try {
     }
     Assert-Rejected 'Unexpected count: StopTimes' { Get-TestReport }
     $visits | Export-Csv -NoTypeInformation -Encoding UTF8 -LiteralPath $csv
+    $bus = [char]::ConvertFromUtf32(0x1F68C)
+    Test-LinkedId Routes Trips route_id 'r0 '
+    Test-LinkedId Routes Trips route_id '   '
+    Test-LinkedId Trips StopTimes trip_id ([char]0xA0 + 't0')
+    Test-LinkedId Trips StopTimes trip_id "t`t0"
+    Test-LinkedId Stops StopTimes stop_id ('s' + [char]0xFEFF + '0')
+    Test-LinkedId Stops StopTimes stop_id ('s' + [char]0xFFFD + '0')
+    Test-LinkedId Stops StopTimes stop_id (('s' * 199) + $bus)
+    Test-LinkedId Stops StopTimes stop_id (('s' * 198) + $bus) -Valid
+
     Assert-InvalidField Routes route_id r1 'Duplicate route.'
     Assert-InvalidField Trips route_id r1 'Expected one distinct trip per approved route.'
     Assert-InvalidField Trips trip_id t1 'Expected one distinct trip per approved route.'
@@ -117,7 +148,7 @@ try {
     $lengths[0], $lengths[1] = 2,12
     New-TestVisits $lengths | Export-Csv -NoTypeInformation -Encoding UTF8 -LiteralPath $csv
     Assert-Rejected 'Expected 26,971 forward visit pairs.' { Get-TestReport }
-    'PASS: 3 transit digest checks and 14 invalid package checks. No database was queried.'
+    'PASS: 3 transit digest checks, a 200-unit ID and 21 invalid package checks. No database was queried.'
 } finally {
     foreach ($file in @($output,$manifest) + @($names | ForEach-Object { "$tables\$_.csv" })) {
         if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file }
