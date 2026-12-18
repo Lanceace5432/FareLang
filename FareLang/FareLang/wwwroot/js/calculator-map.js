@@ -328,22 +328,27 @@ function renderSnapshot(cached) {
 
 function showUnavailable(reason) {
     $('retryRoutes').disabled = false;
-    if (snapshot) renderSnapshot(true);
-    else if (fareOnly) {
+    if (snapshot) {
+        renderSnapshot(true);
+        showStatus('');
+        return;
+    }
+    if (fareOnly) {
         saved = true;
         if ($('distanceDialog').open) renderDistance();
+        showStatus('Routes unavailable.', true);
+        return;
     }
     const offline = !navigator.onLine;
     const message = offline ? 'Offline'
         : reason === 'urn:farelang:no-routes' ? 'No routes available yet'
         : reason === 'urn:farelang:no-fares' ? 'Fares unavailable'
         : 'Routes and fares unavailable';
-    if (snapshot || fareOnly) showStatus(message + ' · ' + savedWarning(), true);
-    else showStatus(offline ? 'Offline. Connect to load routes and fares.' : message + '.', !offline);
+    showStatus(offline ? 'Offline. Connect to load routes and fares.' : message + '.', !offline);
 }
 
 async function refresh(currentFareVersion = null, reconnecting = false) {
-    if (!navigator.onLine && !reconnecting) return showUnavailable();
+    // The local server may be reachable even when the browser reports no network.
     if (activeRefresh && !reconnecting) return;
     // A mobile connection can return before the old network reports failure.
     // Give the new connection its own unconditional request immediately.
@@ -385,21 +390,20 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
     }
 }
 
-if (snapshot && navigator.onLine) renderSnapshot(true);
+if (snapshot) renderSnapshot(true);
 $('retryRoutes').addEventListener('click', () => refresh(null, true));
 window.addEventListener('online', () => {
     refresh(null, true);
     loadMap();
 });
 window.addEventListener('offline', () => {
-    activeRefresh?.abort();
-    activeRefresh = null;
-    showUnavailable();
+    // Check localhost before falling back to the saved fares.
+    refresh(null, true);
 });
 
 if (source === 'database') {
     function checkFares() {
-        if (document.hidden || !navigator.onLine) return;
+        if (document.hidden) return;
         // A review can expire at Manila midnight without a new fare publication.
         const manilaDay = time => Math.floor((time + 8 * 3600000) / 86400000);
         const current = snapshot && !saved && manilaDay(snapshot.savedAt) === manilaDay(Date.now());
@@ -411,7 +415,7 @@ if (source === 'database') {
 }
 refresh();
 
-// Leaflet is optional. Stop selection and pricing work even when the CDN is unreachable.
+// Leaflet and route geometry load locally. Only the street layer needs internet.
 function selectOnMap(kind, stop) {
     if (stop && !choices(kind, points.origin).includes(stop)) {
         inputs[kind].value = '';
@@ -504,10 +508,22 @@ function initMap() {
         maxBounds: [[14.2, 120.8], [14.9, 121.3]], zoomControl: false
     });
     L.control.zoom({ position: 'topright' }).addTo(map);
+    // The archive covers the calculator bounds. Leaflet keeps the stop and route
+    // layers interactive even if a browser can't render the vector tiles.
+    if (window.protomapsL) {
+        window.protomapsL.leafletLayer({
+            url: '/maps/metro-manila-20261218.pmtiles',
+            bounds: map.options.maxBounds, maxDataZoom: 13, noWrap: true,
+            flavor: 'light', lang: 'en', className: 'local-streets',
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+        }).addTo(map);
+    }
     const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap contributors'
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        zIndex: 2, className: 'online-streets'
     });
     L.control.layers({}, { 'Street map (online)': streets }).addTo(map);
+    window.addEventListener('offline', () => map.removeLayer(streets));
     map.createPane('pilot').style.zIndex = 350; // Between street tiles and the selected route.
     pilotLayer = L.layerGroup().addTo(map);
     routeLayer = L.layerGroup().addTo(map);
@@ -554,7 +570,6 @@ function retryAsset(event) {
 }
 
 function loadMap(retry = true) {
-    if (!navigator.onLine) return;
     if (map) {
         map.eachLayer(layer => {
             if (layer instanceof L.TileLayer) layer.redraw();

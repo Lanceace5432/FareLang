@@ -214,17 +214,19 @@ async function assess(browser, mobile) {
         const layers = page.locator('.leaflet-control-layers-toggle');
         await layers.waitFor();
         if (mapped) assert.equal(await page.locator('.leaflet-pilot-pane path').count(), 2);
-        assert.equal(tileRequests, 0, 'Street tiles must be opt-in');
+        assert.equal(tileRequests, 0, 'External street tiles must be opt-in');
+        await page.waitForSelector('#map .local-streets canvas.leaflet-tile-loaded', { state: 'attached' });
         if (mobile) await page.click('#sheetToggle');
         await layers.press('Enter');
         const streets = page.getByRole('checkbox', { name: 'Street map (online)' });
         await Promise.all([page.waitForRequest(tiles, { timeout: 10000 }), streets.press('Space')]);
-        await page.waitForSelector('#map .leaflet-tile', { state: 'attached', timeout: 5000 });
+        await page.waitForSelector('#map .online-streets img.leaflet-tile', { state: 'attached', timeout: 5000 });
         assert.ok(tileRequests > 0);
         assert.ok(await streets.isChecked());
         await streets.press('Space');
         assert.ok(!await streets.isChecked());
-        await page.waitForSelector('#map .leaflet-tile', { state: 'detached' });
+        await page.waitForSelector('#map .online-streets', { state: 'detached' });
+        await page.waitForSelector('#map .local-streets canvas.leaflet-tile-loaded', { state: 'visible' });
         await estimate(mapped ? '11.473 km' : '9.5 km', mapped ? '₱35.00' : '₱30.25', mapped);
         console.log('Local map by default, optional street layer and unchanged estimate passed');
         const stamp = () => page.evaluate(() => JSON.parse(localStorage.getItem('farelang.routes.v1.database')).savedAt);
@@ -232,8 +234,9 @@ async function assess(browser, mobile) {
         await ctx.setOffline(true);
         const offline = await page.reload({ waitUntil: 'domcontentloaded' });
         assert.ok(offline.fromServiceWorker());
-        await page.waitForSelector('#retryRoutes:enabled');
-        assert.match(await text('dataStatus'), /Saved .+may be outdated/is);
+        await page.waitForSelector('#locationInput:enabled', { state: 'attached' });
+        assert.ok(await page.isHidden('#routeNotice'));
+        assert.ok(await page.isHidden('#retryRoutes'));
         assert.ok(await page.isEnabled('#openDistance'));
         assert.equal(await stamp(), before);
         assert.equal(await page.locator('#locationInput').inputValue(), '');
@@ -244,12 +247,13 @@ async function assess(browser, mobile) {
         await outbound();
         const [refresh] = await Promise.all([page.waitForResponse(root.origin + '/api/routes'), ctx.setOffline(false)]);
         assert.equal(refresh.status(), 200);
-        await page.waitForSelector('#retryRoutes[hidden]', { state: 'attached' });
+        await page.waitForFunction(t => JSON.parse(localStorage.getItem(
+            'farelang.routes.v1.' + document.body.dataset.routeSource)).savedAt > t, before);
         assert.ok(await stamp() > before);
         assert.equal(await text('dataStatus'), '');
         assert.equal(await text('routeText'), lawton + ' → PITX (arrival)');
         await outbound();
-        console.log('Offline reload, stale warning, reconnection and selected route passed');
+        console.log('Offline reload, quiet fallback, reconnection and selected route passed');
         assert.equal(await page.locator('#manualQuote').count(), 0);
         assert.deepEqual(errors, []);
     } finally { await ctx.close(); }

@@ -49,6 +49,13 @@ async function stop() {
         await closed;
     }
 }
+async function checkSavedTrip(page) {
+    await page.waitForFunction(() => !navigator.onLine &&
+        !document.querySelector('#locationInput').disabled && !document.querySelector('#retryRoutes').disabled);
+    assert(await page.isHidden('#routeNotice'));
+    assert(await page.isHidden('#retryRoutes'));
+    assert.equal(await page.textContent('#dataStatus'), '');
+}
 async function checkCoverageTrip(page, data, version) {
     const trips = data.journeys.filter(j => j.routeId === 'MJ_OSM_15094000');
     assert.equal(trips.length, 38 * 37 / 2);
@@ -84,7 +91,7 @@ async function checkCoverageTrip(page, data, version) {
     const response = await page.reload({waitUntil:'domcontentloaded'});
     assert(response.fromServiceWorker());
     await select();
-    assert.match(await page.textContent('#dataStatus'), /outdated/);
+    await checkSavedTrip(page);
     const live = page.waitForResponse(r => r.url() === baseURL + '/api/routes' && r.ok());
     await page.context().setOffline(false);
     assert.equal((await (await live).json()).version, version);
@@ -141,8 +148,7 @@ async function checkSampleRider(version) {
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await page.screenshot({path: path.join(evidence, 'sample-rider-v' + version + '.png'), animations:'disabled'});
     await rider.setOffline(true);
-    await page.waitForFunction(() => /Offline.*Saved[\s\S]*outdated/.test(document.querySelector('#dataStatus').textContent));
-    assert(await page.isVisible('#retryRoutes'));
+    await checkSavedTrip(page);
     await choose('passengerDiscounted');
     assert.equal(await page.textContent('#fareAmount'), money(version === 1 ? 16 : 19.25));
     await page.reload({waitUntil:'domcontentloaded'});
@@ -152,7 +158,7 @@ async function checkSampleRider(version) {
     await choose('vehicleTraditional');
     await choose('passengerRegular');
     assert.equal(await page.textContent('#fareAmount'), money(version === 1 ? 20 : 24));
-    assert.match(await page.textContent('#dataStatus'), /outdated/);
+    await checkSavedTrip(page);
     const refresh = page.waitForResponse(r => r.url() === baseURL + '/api/routes' && r.ok());
     await rider.setOffline(false);
     await refresh;

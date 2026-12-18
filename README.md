@@ -25,7 +25,15 @@ The launcher reads the Windows user's encrypted credential from `%LOCALAPPDATA%\
 
 The [verification run](docs/REV-02.12.md) used an isolated restore for the test publication. See the [SQL checkpoints](docs/REV-02.08.md) and [transit comparison](docs/REV-02.11.md) for the results.
 
-The rider API exposes two pilot directions from the 65 imported routes. Search **Location** for additional boarding stops from the bundled maps. Distances remain estimates. Select the **Distance** card to check a manual fare. The map shows local stops and pilot lines by default. To request street tiles from OpenStreetMap, open **Layers** and select **Street map (online)**.
+The rider API exposes two pilot directions from the 65 imported routes. Search **Location** for additional boarding stops from the bundled maps. Distances remain estimates. Select the **Distance** card to check a manual fare.
+
+### Present without internet
+
+Build before leaving the network. Keep the app and local SQL Server running, open the landing page, then choose **Calculate my fare**. Streets, labels, route lines and stops load locally, even on a first visit with Wi-Fi off. Leave **Layers → Street map (online)** unchecked. When a saved calculator is available, it can also reopen on the same localhost address during a server interruption. Fares refresh automatically on reconnection.
+
+The [local archive](FareLang/FareLang/wwwroot/maps/metro-manila-20261218.pmtiles) contains Metro Manila vector tiles from the [Protomaps basemap](https://docs.protomaps.com/basemaps/downloads) dated 18 December 2026. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), with Natural Earth. Rendering uses [protomaps-leaflet 5.1.0](https://www.npmjs.com/package/protomaps-leaflet/v/5.1.0) and its [license](FareLang/FareLang/wwwroot/lib/protomaps-leaflet/LICENSE). No external street tiles are prefetched.
+
+To regenerate from an available planet build, run `pmtiles extract <planet.pmtiles> metro-manila-20261218.pmtiles --bbox=120.80,14.20,121.30,14.90 --minzoom=5 --maxzoom=13` followed by `pmtiles verify metro-manila-20261218.pmtiles`. When changing the build date, update the filename in the calculator and service worker and increment the cache version.
 
 On a new machine without the provisioned copy, use the frontend or sample database instructions below.
 
@@ -211,7 +219,7 @@ On [`75ed392`](https://github.com/Lanceace5432/FareLang/commit/75ed3925562e50b03
 | Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
 | The database cannot be opened | Check `UseSqlServer` in `Data/SqlServerSetup.cs`, the local SQL Server service and `ConnectionStrings__FareLangSqlServer` in this shell. Repeat the [connection check](#check-the-sql-server-connection) before starting the app. |
 | The calculator shows old data | Check `/api/routes` on the same port. The calculator refreshes in the background. If a connection fails, reconnect or select **Retry**. |
-| The map shows stops without streets | Select **Layers → Street map (online)** for OpenStreetMap tiles. Only this optional background and external links such as the LTFRB form need the internet. |
+| The map shows stops without streets | Confirm the local PMTiles archive is present under `wwwroot/maps`, rebuild and reload the calculator. The optional online layer and external links such as the LTFRB form need internet. |
 | Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |
 
 ## Project team
