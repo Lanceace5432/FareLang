@@ -5,6 +5,12 @@ Render the private #120 SSMS check offline in Windows PowerShell 5.1.
 Supply the approved package directory, its SHA256.csv digest from the
 independent custody receipt, and a new .sql path in a private directory
 outside Git. Never publish the generated query. No SQL connection is made.
+The package must cover all stops and routes, with at least two visits per
+trip and 26,971 forward pairs. The target digest binds the report to those
+same IDs, references and ordered visits. Compare all other fields under #103.
+.NOTES
+Run the synthetic checks from the repository root with Windows PowerShell 5.1:
+powershell.exe -NoProfile -File .\scripts\Test-TransitScopeReport.ps1
 #>
 [CmdletBinding()]
 param(
@@ -48,6 +54,9 @@ function Add-TransitKey([string]$kind, [string[]]$fields) {
 
 try {
     $counts = [ordered]@{ Routes=65; Trips=65; Stops=1152; StopTimes=1642 }
+    $unassignedRoutes = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    $sequences = [Collections.Generic.Dictionary[string,Collections.Generic.HashSet[int]]]::new([StringComparer]::Ordinal)
+    $usedStops = [Collections.Generic.Dictionary[string,bool]]::new([StringComparer]::Ordinal)
     foreach ($name in $counts.Keys) {
         $relative = "tables\$name.csv"
         $path = Join-Path $Package $relative
@@ -60,13 +69,46 @@ try {
         if ($rows.Count -ne $counts[$name]) { throw "Unexpected count: $name" }
         foreach ($row in $rows) {
             switch ($name) {
-                Routes    { Add-TransitKey R @($row.route_id) }
-                Trips     { Add-TransitKey T @($row.trip_id, $row.route_id) }
-                Stops     { Add-TransitKey S @($row.stop_id) }
-                StopTimes { Add-TransitKey V @($row.trip_id, $row.stop_sequence, $row.stop_id) }
+                Routes {
+                    Add-TransitKey R @($row.route_id)
+                    if (!$unassignedRoutes.Add($row.route_id)) { throw 'Duplicate route.' }
+                }
+                Trips {
+                    Add-TransitKey T @($row.trip_id, $row.route_id)
+                    if (!$unassignedRoutes.Remove($row.route_id) -or $sequences.ContainsKey($row.trip_id)) {
+                        throw 'Expected one distinct trip per approved route.'
+                    }
+                    $sequences.Add($row.trip_id, [Collections.Generic.HashSet[int]]::new())
+                }
+                Stops {
+                    Add-TransitKey S @($row.stop_id)
+                    if ($usedStops.ContainsKey($row.stop_id)) { throw 'Duplicate stop.' }
+                    $usedStops.Add($row.stop_id, $false)
+                }
+                StopTimes {
+                    Add-TransitKey V @($row.trip_id, $row.stop_sequence, $row.stop_id)
+                    if (!$sequences.ContainsKey($row.trip_id) -or !$usedStops.ContainsKey($row.stop_id)) {
+                        throw 'Visit references an unknown trip or stop.'
+                    }
+                    $usedStops[$row.stop_id] = $true
+                    $sequence = 0
+                    if (![int]::TryParse($row.stop_sequence, [ref]$sequence) -or $sequence -lt 1 -or
+                        $row.stop_sequence -cne [string]$sequence -or !$sequences[$row.trip_id].Add($sequence)) {
+                        throw 'Invalid or repeated visit sequence.'
+                    }
+                }
             }
         }
     }
+    if ($usedStops.ContainsValue($false)) { throw 'Unreferenced stop.' }
+    # Count visits, including revisits. Gaps in the original sequence are valid.
+    $pairs = 0
+    foreach ($trip in $sequences.Values) {
+        $n = $trip.Count
+        if ($n -lt 2) { throw 'Every approved trip needs at least two visits.' }
+        $pairs += $n * ($n - 1) / 2
+    }
+    if ($pairs -ne 26971) { throw 'Expected 26,971 forward visit pairs.' }
     $digests.Sort([StringComparer]::Ordinal)
     $payload = [Text.Encoding]::ASCII.GetBytes(($digests -join ''))
     $expected = [BitConverter]::ToString($sha.ComputeHash($payload)).Replace('-', '')
