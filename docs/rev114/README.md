@@ -1,0 +1,73 @@
+# Rider and administrator regression results
+
+**Candidate** [PR #157](https://github.com/Lanceace5432/FareLang/pull/157) with revision at 8eb1452. The rider and SQL pilot runs used fab7a7f. The administrator retest used 12bf0c8, which changed only the editor view. Chrome 159.0.8154.59 on Windows. Desktop and emulated phone dimensions are CSS pixels. The rider tests used the local two-direction SQL Server pilot. Each admin walkthrough used a new LocalDB database, an ephemeral test administrator and synthetic fares. All account details are masked.
+
+## #104 · Trip selection and fare checks
+
+The 1440 × 900 test compared 24 manual quotes with the active v1 guide rows for Regular, Student, Senior Citizen and PWD. Both 50-row guides and the 7 km quotes also passed at 1366 × 900 and 412 × 839.
+
+| Fare class | 4 km | 7 km | 50 km |
+| --- | --- | --- | --- |
+| Traditional regular / discounted | ₱14.00 / ₱11.25 | ₱20.00 / ₱16.00 | ₱106.00 / ₱84.75 |
+| Modern regular / discounted | ₱17.00 / ₱13.50 | ₱24.25 / ₱19.25 | ₱127.50 / ₱102.00 |
+
+| Scenario | Expected outcome | Observed |
+| --- | --- | --- |
+| Distance validation | Accept 1 and 4.5 km. Reject 0.99, 50.01 and 4.55 km. | Passed. Invalid input hid the previous result and explained the range and step. [Distance quote](104-distance-1440.png) |
+| Directed Modern trips | Use the matching path and apply the discount before rounding. | Passed. Plaza Lawton → PITX arrival was 11.997 km at ₱36.25 / ₱29.00. PITX departure → Plaza Lawton was 11.473 km at ₱35.00 / ₱28.00. [Phone result](trip-390.png) |
+| Traditional and reversed stops | Match the forward path at Traditional rates. Reject the reversed arrival pair. | Passed. The unmatched Traditional fare cleared and the warning appeared. Modern explained its straight-line estimate. Identical stops prompted for two different stops. |
+| Matrix eligibility | Reserve the matrix label for eligible verified journeys. | Passed. Both pilot directions were estimates. A browser-only verified 7 km fixture showed the matrix label. The fixture made no database changes. |
+| Complaint link | Send only an anonymous GET from both quote flows. | Passed locally. No query, body or referrer was sent. The external site returned 403 on desktop and 307 then 403 on phone. The external form remains unverified. No complaint was submitted. |
+
+## #106 and #114 · Administrator regression
+
+| Scenario | Expected outcome | Observed at 1440 × 900 and 390 × 844 |
+| --- | --- | --- |
+| Login and recovery | Redirect protected pages to login. Reject incorrect credentials and clear the password. | Passed. Retrying reached the account and editor. [Desktop](login-error-1440.png) · [Phone](login-error-390.png) |
+| Hidden Modern minimum | Submitting with zero on the hidden Modern form should focus the invalid amount before any write. | Passed. The Modern group reopened, the field received focus and no save request was sent. |
+| Server validation | Reject a zero rate even if browser validation is disabled. | Passed after [12bf0c8](https://github.com/Lanceace5432/FareLang/commit/12bf0c8). On fab7a7f, a corrected rate kept its old warning. With two invalid rates, correcting one now leaves the other warning visible. Correcting both clears the summary. [Desktop](invalid-rate-1440.png) · [Phone](invalid-rate-390.png) |
+| Confirmation | Keep both rates in one form and expose Save changes above the phone tabs. | Passed. [Desktop](confirm-1440.png) · [Phone](confirm-390.png) |
+| Publication | Publish the corrected minimum and show confirmation. | Passed. The guide identified the new rates as app-published and omitted the audited PDF. [Desktop](published-1440.png) · [Phone](published-390.png) |
+| Stale save | Refuse the older editor and provide a keyboard-accessible recovery path. | Passed. HTTP 409, functional skip link and reload with the winning ₱18.00 minimum. [Desktop](stale-1440.png) · [Phone](stale-390.png) |
+| Sign-out | End the session and challenge further access. | Passed. Login reopened and the editor returned HTTP 302 to login. |
+
+The separate [#123 SQL workflow](https://github.com/Lanceace5432/FareLang/blob/c3ad9a5/docs/rev123/README.md) reproduced all ten checkpoint rows on fab7a7f. Insert, edit, stale discard, discard, invalid save, publication, stale save, restart and restore all matched the original pilot evidence. After restart the calculator and guide showed v2. Restoring v1 created a draft and left v2 and its single audit row intact. These backend operations remain separate from the single Save changes page.
+
+## #122 · Navigation and action inventory
+
+| Role and page | Control and expected destination or result | Observed |
+| --- | --- | --- |
+| Visitor · Home | Logo / Home → top. Hero links → calculator or guide. How it works → steps. Ride chapters → guides or external sources. Sign in → login. | Internal links and fragments passed. External articles are references. |
+| Visitor · Privacy and Error | Header, mobile navigation, skip link and Privacy footer → corresponding destinations. | Passed on both widths. |
+| Rider · Calculator | Details → sheet. Selected Route → details. Origin / Destination → matching field. Location control hides in the expanded phone sheet. Passenger and vehicle controls update the quote. | Passed at 390 × 844. [Keyboard checks](https://github.com/Lanceace5432/FareLang/blob/fab7a7f/docs/rev105/README.md) also cover the two passenger groups. |
+| Rider · Mapped trips | Open picker → select board and exit → use in calculator → focus price. Clear route resets the fare. | 65 directions present. All 46 priced handoffs passed. The remaining pairs without reliable paths were unpriced. Baclaran → Sucat Exit used bundled map data. |
+| Rider · Distance and guides | Enter distance → inline dialog. Guide link → matching matrix. Jeepney selector → other guide. Close → calculator. | Passed. The standalone quote route returned 404. The LTFRB destination is reported above. |
+| Rider · Offline | Empty client → explanation. Saved client → timestamp, warning and retry. Reconnect → fresh data, warning clears. | Passed at 390 × 844 and 1440 × 900. Only the anonymous calculator shell was cached. A separate database with no trips still supplied manual rates. |
+| Signed out · Protected and retired paths | Protected pages → login. No request or approval navigation. Retired request paths → 404. | Passed for account, editor, preview pages, both request URL prefixes and the former request detail path. |
+| Admin · Account and published fares | Manage published fares → editor. Cancel → public guide. Administrator link → account. Log out → login. | Passed. The HTML editor root redirects to Manage. Save changes posts the confirmed rates and reports success or errors. |
+| Admin · Development preview | Traditional / Modern → preview editor → preview result. No publication. | Passed. Preview showed the development message and did not change the ₱14 minimum. No separate workflow pages were restored. |
+
+## Reproduce
+
+Use the candidate application, this PR's scripts, Chrome, Node.js with Playwright Core, .NET 10, SQL Server LocalDB and sqlcmd. Restore the solution first. The admin script creates and removes its own test databases. The rider script expects the initial two-direction SQL pilot served locally. It only reads data. Set `RIDER_SCREENSHOTS=1` to capture rider evidence.
+
+~~~powershell
+dotnet restore FareLang/FareLang.slnx
+node scripts/check-workflows-114.cjs
+node scripts/check-rider-104.cjs http://localhost:5157
+node scripts/check-public-site.cjs http://localhost:5157
+node scripts/check-mapped-fares.cjs http://localhost:5157
+node scripts/check-offline-107.cjs http://localhost:5157
+~~~
+
+The optional LTFRB check in #157 uses the Playwright package and opens the external page. It never submits a complaint. [Calculator, offline and SQL reproduction steps](https://github.com/Lanceace5432/FareLang/blob/fab7a7f/docs/rev90/merge-checks.md) include the separate zero-trip setup.
+
+## Cross-checks
+
+The combined solution with #157 at 12bf0c8 and [#170](https://github.com/Lanceace5432/FareLang/pull/170) passed 362 .NET tests, including the 30 new NUnit input cases. The [two-context test in #161](https://github.com/Lanceace5432/FareLang/blob/776e8ac/FareLang/FareLang.Tests/DraftChangeNUnitTests.cs#L120-L150) checked a teammate's edge case. Both an edit and a discard from the stale tracked context preserved the winning draft. The browser retest covered a stale publication separately.
+
+For #124, this is dreinotfound's walkthrough. [Adelaine's four matching captures](https://github.com/Lanceace5432/FareLang/blob/e6528e2/docs/rev124/adelaine/HANDOFF.md) independently cover login and the hidden-rate case on fab7a7f at 1366 × 768 and 375 × 812. Her other 19 screenshots cover earlier builds.
+
+## Open dependencies
+
+This is candidate evidence. Repeat after #157 integrates with revision. #114 depends on #104, #106 and #107. The full approved-import checks in #90 and #123 still need #120 and the matching browser and redacted SSMS evidence. A separate read-only database check must confirm a non-default imported route. The bundled explorer and pilot cannot establish that.
