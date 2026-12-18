@@ -185,6 +185,7 @@ internal static class ValidationChecks
             }
         }
         Case("full pinned shape", () => pilot.Validate(SnapshotValidation.Validate(data, selected, today), data));
+        ApprovedSnapshotChecks.Run(data);
         Edit(d, "stop_id", "wrong");
         void Verify() => pilot.CheckOutput(output, data);
         foreach (DataRow r in output.Rows) r["observed_at"] = end;

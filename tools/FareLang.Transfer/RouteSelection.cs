@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 
 namespace FareLang.Transfer;
@@ -5,12 +6,14 @@ namespace FareLang.Transfer;
 internal sealed class RouteSelection
 {
     private const int ApprovedRouteCount = 65;
+    // SHA-256 of the exact UTF-8 file recorded in docs/REV-02.11.md.
+    private const string ApprovedManifest = "443139341cc6b085c00ceac73a687471ee94d635a2f723cfa1a7cf9f74c199a3";
     private readonly HashSet<string> ids = new(StringComparer.Ordinal);
+    public bool MatchesApprovedManifest { get; private set; }
 
     private RouteSelection() { }
 
-    // The operator supplies the owner's manifest outside the repository. The count
-    // guards against partial input, but cannot establish the provenance of a file.
+    // Hash and parse the same bytes. The fixture uses a separate synthetic manifest.
     public static RouteSelection FromFile(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
@@ -19,7 +22,14 @@ internal sealed class RouteSelection
         RouteSelection selection;
         try
         {
-            selection = Parse(File.ReadLines(path, new UTF8Encoding(false, true)));
+            var bytes = File.ReadAllBytes(path);
+            using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(true, true),
+                detectEncodingFromByteOrderMarks: false);
+            var lines = new List<string>();
+            while (reader.ReadLine() is { } line)
+                lines.Add(line);
+            selection = Parse(lines);
+            selection.MatchesApprovedManifest = Convert.ToHexStringLower(SHA256.HashData(bytes)) == ApprovedManifest;
         }
         catch (DecoderFallbackException)
         {

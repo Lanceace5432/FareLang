@@ -4,7 +4,8 @@ Run `dotnet run --project tools/FareLang.Transfer.Offline` from the repository r
 
 ## Starting fixtures
 
-- Pass synthetic lines directly to `RouteSelection.Parse`. Use a temporary file for `FromFile` checks. Only the file entry point enforces the operational count of 65. A count cannot establish owner approval.
+- Pass synthetic lines directly to `RouteSelection.Parse`. Use a temporary file for `FromFile` checks. The file entry point requires 65 IDs. Operational commits also require the original manifest digest from [#120](../../docs/REV-02.11.md).
+- [Approved snapshot checks](../FareLang.Transfer.Offline/ApprovedSnapshotChecks.cs) extend the two public pilot directions with synthetic rows matching the approved counts. Verify the per-table counts, forward pairs, version date, per-vehicle rates, unreviewed estimates and pilot ordering. The offline checks use no private source data.
 - Create one table per `TransferMapping.Tables` entry in its declared column order. Use `DBNull.Value` for absent fields and UTC instants with ticks divisible by 10. Call `SnapshotValidation.Validate` with a fixed Manila calendar date.
 - Use a published version effective on that date, two positive rules for distinct vehicle types and no publication audit. Add an audit and a draft with a separate version number, revision GUID and its own pair of rules for mutation cases.
 - Use one synthetic route and trip. Visit two case-distinct stop IDs in the order `x, X, x` at sequences `1, 3, 4`. Keep a candidate reading with all three review fields absent. Include a verified reading with distinct sources and a separate active eligible Electric service review.

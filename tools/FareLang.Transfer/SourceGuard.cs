@@ -30,6 +30,8 @@ internal static class SourceGuard
                 Reader.Equals(settings.Username, StringComparison.OrdinalIgnoreCase) ||
                 selection.ToArray().Any(id => id.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)))
                 throw new TransferException("Fixture inputs cannot be used for an operational commit.");
+            if (!selection.MatchesApprovedManifest)
+                throw new TransferException("Route manifest differs from the approved #120 file. Check the original bytes.");
             return;
         }
 
@@ -94,19 +96,26 @@ internal static class SourceGuard
             throw new TransferException("Connected session does not match the isolated fixture.");
     }
 
-    public static void CheckCounts(IReadOnlyDictionary<TransferMapping, DataTable> tables)
+    public static void CheckCounts(IReadOnlyDictionary<TransferMapping, DataTable> tables,
+        ImportMode mode = ImportMode.Rehearsal)
     {
         foreach (var map in TransferMapping.Tables)
         {
-            int expected = map.Target switch
+            var (fixture, approved) = map.Target switch
             {
-                "FareMatrixVersions" => 3, "FareRules" => 6, "FarePublications" => 1,
-                "Routes" or "Trips" => 65, "Stops" => 151, "StopTimes" => 215,
-                "TripDistanceReadings" => 27, "TripServiceReviews" => 2,
-                _ => throw new TransferException("Unknown fixture table.")
+                "FareMatrixVersions" => (3, 1),
+                "FareRules" => (6, 2),
+                "FarePublications" => (1, 0),
+                "Routes" or "Trips" => (65, 65),
+                "Stops" => (151, 1152),
+                "StopTimes" => (215, 1642),
+                "TripDistanceReadings" => (27, 26),
+                "TripServiceReviews" => (2, 0),
+                _ => throw new TransferException("Unknown transfer table.")
             };
+            int expected = mode == ImportMode.Commit ? approved : fixture;
             if (!tables.TryGetValue(map, out var table) || table.Rows.Count != expected)
-                throw new TransferException($"Unexpected fixture row count for {map.Target}.");
+                throw new TransferException($"Expected {expected} rows in {map.Target}.");
         }
     }
 }

@@ -32,14 +32,16 @@ internal sealed record TransferMapping(string Source, string Target, string[] Co
         ["route_id", "trip_id", "trip_fingerprint", "operator_name", "vehicle_class", "service_active",
          "fare_eligible", "source", "reviewed_by", "reviewed_at", "valid_until"], SelectedRoutes);
 
+    public static readonly TransferMapping Visits = new("public.stop_times", "StopTimes",
+        ["trip_id", "stop_sequence", "stop_id"], SelectedVisits);
+
     public static readonly IReadOnlyList<TransferMapping> Tables =
     [
         Versions, Rules, Publications, Routes,
         new("public.trips", "Trips", ["trip_id", "route_id"], SelectedRoutes),
         new("public.stops", "Stops", ["stop_id", "stop_name", "stop_lat", "stop_lon"],
             $"stop_id IN (SELECT stop_id FROM public.stop_times WHERE {SelectedVisits})"),
-        new("public.stop_times", "StopTimes", ["trip_id", "stop_sequence", "stop_id"], SelectedVisits),
-        Distances, Services
+        Visits, Distances, Services
     ];
 
     public string SourceQuery

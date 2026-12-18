@@ -59,8 +59,7 @@ internal sealed class Snapshot
         var pilot = new PilotComparison(
             await ReadTableAsync("route_stops", PilotComparison.BaseQuery + scope, true),
             await ReadTableAsync("reviewed_route_stops", PilotComparison.SourceQuery + scope, true));
-        if (mode != ImportMode.Commit)
-            SourceGuard.CheckCounts(tables);
+        SourceGuard.CheckCounts(tables, mode);
         await tx.CommitAsync();
         return new Snapshot(tables, pilot, selection, mode);
     }
@@ -70,6 +69,8 @@ internal sealed class Snapshot
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
         var current = SnapshotValidation.Validate(tables, selection, today);
         pilot.Validate(current, tables);
+        if (mode == ImportMode.Commit)
+            ApprovedSnapshot.Validate(tables, current);
         await new TargetImport(tables, pilot).ExecuteAsync(target, mode);
     }
 }

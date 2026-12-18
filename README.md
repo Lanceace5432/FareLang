@@ -70,7 +70,7 @@ Use **SQL Server 2019 or later** with a fresh database for the [Code First migra
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --schema-only
 ```
 
-Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. Use an empty target for [#99](https://github.com/Lanceace5432/FareLang/issues/99).
+Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. For the [one-time transfer of existing FareLang data](docs/REV-02.04.md), keep the designated target empty and skip sample seeding. After the transfer, run the [SSMS import check](docs/verify-import-99.sql) before testing edits on a separate copy.
 
 ### Prepare a sample database
 

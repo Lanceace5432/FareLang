@@ -6,13 +6,10 @@
 
 - Windows x64, Git, .NET 10 SDK and ASP.NET Core runtime, 64-bit Windows PowerShell 5.1 with local account cmdlets and permission to run reviewed scripts. Keep local security policy intact. Use a new shell without operational environment variables, SQL aliases, startup scripts, tracing or transcription.
 - PostgreSQL 17 with `psql` on PATH, UTF-8, local password authentication, loopback only on 127.0.0.1:5432. Use an isolated local cluster. SQL Server 2019+ named instance, compatibility level ≥130, Windows authentication, local shared memory and ODBC `sqlcmd.exe` on PATH. Use separate setup administrators for provisioning and restricted accounts for tests.
-- Start in a new folder. Run the setup blocks from the WIP repository root. Stop on every unexpected exit. Use the same WIP SHA throughout. Schema setup uses the exact #145 commit already merged into revision, even when this WIP branch predates it.
+- Start in a clean checkout of the reviewed transfer commit. Run the setup blocks from the repository root. Stop on every unexpected exit. Schema setup uses the exact #145 commit already merged into revision.
 
 ```powershell
 $ErrorActionPreference = 'Stop'
-git clone -b rev-02-04-repeatable-transfer https://github.com/Lanceace5432/FareLang.git FareLang-99
-if ($LASTEXITCODE) { throw 'Clone failed' }
-Set-Location FareLang-99
 git rev-parse HEAD
 $fx = Join-Path $PWD 'tools\FareLang.Transfer\fixtures'
 $schema = Join-Path (Split-Path $PWD.Path) 'FareLang-99-schema'
@@ -26,7 +23,7 @@ dotnet publish tools/FareLang.Transfer/FareLang.Transfer.csproj -c Release --sel
 if ($LASTEXITCODE) { throw 'Publish failed' }
 ```
 
-The [offline project](../../FareLang.Transfer.Offline) excludes the importer entry point. Expect 113 validation/pilot, 61 guard/transaction, 143 fixture and 37 copy simulations (354 total). Its checkpoint messages are simulated. No database service or credentials are needed for this check. It is separate from NUnit #113.
+The [offline project](../../FareLang.Transfer.Offline) excludes the importer entry point. Expect 113 validation/pilot, 19 approved snapshot, 61 guard/transaction, 143 fixture and 37 copy simulations (373 total). Its checkpoint messages are simulated. No database service or credentials are needed for this check. It is separate from NUnit #113.
 
 ## 2. Synthetic PostgreSQL source · once per clean cluster
 
@@ -170,6 +167,6 @@ Run these **separately** in order. Inspect each result before continuing. Never 
 
 ### Prior incident and results to return
 
-The original E.4.1 run ended with `SQL Server error -2. Check the target schema and permissions.` Exit 1 followed rollback acknowledgement, with no intentional checkpoint. SQL Server recorded RESOURCE_SEMAPHORE waits of 25,005 ms on key validation and 29,986 ms on Routes bulk copy. The independent rollback report matched the baseline exactly (see [incident and hash](../../../docs/REV-02.04.md)). Transit now has a 120-second per-table bulk timeout and timing logs. Other modes and preflight timeouts are unchanged. The later E.4.1 LocalDB retry passed. See the transfer report for the separate restricted-instance requirements.
+The original E.4.1 run ended with `SQL Server error -2. Check the target schema and permissions.` Exit 1 followed rollback acknowledgement, with no intentional checkpoint. SQL Server recorded RESOURCE_SEMAPHORE waits of 25,005 ms on key validation and 29,986 ms on Routes bulk copy. The independent rollback report matched the baseline exactly (see [incident and hash](https://github.com/Lanceace5432/FareLang/blob/57c9d88d67ffa8cffe941761ba7f44664e24d1df/docs/REV-02.04.md)). Transit now has a 120-second per-table bulk timeout and timing logs. Other modes and preflight timeouts are unchanged. The later E.4.1 LocalDB retry passed. See the transfer report for the separate restricted-instance requirements.
 
 Return the branch SHA, schema pin, runtime hash, versions, scenario, row counts, exit codes, sanitized timing and checkpoint messages, transaction acknowledgement, identity values, report hashes and any mismatch. Keep raw reports, login tokens, machine names, paths, credentials and original data private. The portable helper scripts still need live validation.
