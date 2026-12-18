@@ -6,6 +6,8 @@ In **Details**, choose **Location** and **Destination** from the searchable drop
 
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 
+Start new work from `revision` and target it in your pull request. See the [branch and release guide](CONTRIBUTING.md) for examples and the release process for `main`.
+
 ### Run the verified local copy on the provisioned Windows account
 
 From the repository root, run the following command in PowerShell 7.

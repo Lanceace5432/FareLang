@@ -1,0 +1,29 @@
+name: Branch policy
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, ready_for_review]
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check PR target and branch name
+        shell: bash
+        env:
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          if [[ "$GITHUB_BASE_REF" == main ]]; then
+            if [[ "$SOURCE_REPO" != "$GITHUB_REPOSITORY" || "$GITHUB_HEAD_REF" != revision ]]; then
+              echo "::error::Only a release from this repository's revision branch can target main. Change the base to revision."
+              exit 1
+            fi
+          elif [[ "$GITHUB_BASE_REF" != revision ]]; then
+            echo "::error::Target revision for ordinary changes or main for a release from revision."
+            exit 1
+          elif [[ ! "$GITHUB_HEAD_REF" =~ ^(feature|fix|docs|test|chore)/[1-9][0-9]*-[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
+            echo "::warning::For new work use type/issue-description, for example fix/107-retry-offline-map."
+          fi
