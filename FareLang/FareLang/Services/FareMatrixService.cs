@@ -162,7 +162,9 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     private static Dictionary<JeepneyType, FareRule> Validate(
         FareMatrixDraftModel model, FareMatrixVersionEntity? draft)
     {
-        if (model.Revision != draft?.Revision)
+        // A missing revision permits creation only when there is no existing draft.
+        if (model.Revision != draft?.Revision ||
+            (draft != null && draft.Revision.GetValueOrDefault() == Guid.Empty))
             throw new FareDraftConflictException();
         Validator.ValidateObject(model, new ValidationContext(model), validateAllProperties: true);
         if (model.EffectiveDate <= model.LatestPublishedDate)
