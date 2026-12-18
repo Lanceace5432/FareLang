@@ -30,6 +30,8 @@ For integration, stop the sample launcher and start the normal backend with `Con
 
 The sample run against #157 at `12bf0c8` passed all ten checkpoints. Sample Market → Sample Terminal cost [₱20 on v1 at 1440 × 900](sample-rider-v1.png) and [₱24 on v2 at 390 × 844](sample-rider-v2.png) after publication and restart. Both viewports reloaded offline with the saved price and cleared the warning on reconnect. These are simulated trips. The approved-data checks remain open.
 
+The [LocalDB loader](../../scripts/samples/seed-transit.cjs) is shared with the optional `--sample` run in #171. Each test creates its own database. The desktop and phone tests keep an anonymous rider offline while an administrator publishes, then compare the refreshed local cache with the live SQL response. The pilot-only and sample runs both passed all ten SQL checkpoints after sharing the loader.
+
 ## Repeat the pilot-only check
 
 Use a checkout containing #157 and this script, .NET 10, Node.js 22 or later, Chrome, sqlcmd and a running MSSQLLocalDB instance. Leave port 5123 free. Run these commands in PowerShell from the repository root.

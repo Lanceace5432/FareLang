@@ -9,7 +9,7 @@ const { setTimeout: wait } = require('node:timers/promises');
 const app = path.resolve('FareLang/FareLang');
 const output = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fl123-'));
 const dll = path.join(output, 'FareLang.dll');
-const instance = '(localdb)\\MSSQLLocalDB';
+const { instance, localSql, seedTransit } = require('./samples/seed-transit.cjs');
 const mode = process.argv[2];
 assert(process.argv.length <= 3 && [undefined, '--sample', '--serve-sample'].includes(mode),
     'Usage: node scripts/check-sql-123.cjs [--sample | --serve-sample]');
@@ -28,12 +28,7 @@ const env = {
 function dotnet(args, input) {
     return execFileSync('dotnet', args, { cwd: app, env, input, encoding: 'utf8', windowsHide: true });
 }
-function sql(query, target = database) {
-    const file = path.join(output, 'check.sql');
-    fs.writeFileSync(file, 'SET NOCOUNT ON;\n' + query);
-    return execFileSync('sqlcmd', ['-S', instance, '-E', '-d', target, '-b', '-x', '-I', '-W', '-h', '-1',
-        '-s', '|', '-f', '65001', '-i', file], { encoding: 'utf8', windowsHide: true }).trim();
-}
+const sql = localSql(database, output);
 let server, browser;
 async function start() {
     server = spawn('dotnet', [dll, '--urls', baseURL], { cwd: app, env, windowsHide: true, stdio: 'ignore' });
@@ -122,27 +117,8 @@ async function run() {
     assert(dotnet([dll, '--check-database']).trim().endsWith('Database ' + database),
         'Unexpected database target. Stopped before migrations.');
     dotnet([dll, '--migrate']);
-    const pilot = fs.readFileSync(path.join(app, 'Data/PilotMap.json'), 'utf8').replaceAll("'", "''");
-    sql("DECLARE @map nvarchar(max)=N'" + pilot + "';\n" + [
-        "SELECT t.routeId,t.tripId,CONVERT(int,j.[key])+1 seq,s.id,s.name,s.lat,s.lng INTO #visits",
-        "FROM OPENJSON(@map,'$.trips') WITH(routeId nvarchar(200),tripId nvarchar(200),stops nvarchar(max) AS JSON) t",
-        "CROSS APPLY OPENJSON(t.stops) j CROSS APPLY OPENJSON(j.value) WITH(id nvarchar(200),name nvarchar(max),lat float,lng float) s;",
-        "INSERT farelang.Routes(route_id,route_long_name) SELECT DISTINCT routeId,'Pilot' FROM #visits;",
-        "INSERT farelang.Trips(trip_id,route_id) SELECT DISTINCT tripId,routeId FROM #visits;",
-        "INSERT farelang.Stops(stop_id,stop_name,stop_lat,stop_lon) SELECT DISTINCT id,name,lat,lng FROM #visits;",
-        "INSERT farelang.StopTimes(trip_id,stop_sequence,stop_id) SELECT tripId,seq,id FROM #visits;",
-        "CREATE TABLE dbo.Check123 (Step int IDENTITY, ActionName varchar(30), Published int, Drafts int, LiveBase decimal(9,2), DraftBase decimal(9,2), Audits int);"
-    ].join('\n'));
-    if (sample) {
-        const seed = fs.readFileSync(path.join(__dirname, 'samples/transit.sql'), 'utf8');
-        sql(seed.replace('__SAMPLE_DATABASE__', database));
-        const counts = sql(`SELECT (SELECT COUNT(*) FROM farelang.Routes),
-            (SELECT COUNT(*) FROM farelang.Trips), (SELECT COUNT(*) FROM farelang.Stops),
-            (SELECT COUNT(*) FROM farelang.StopTimes), (SELECT COUNT(*) FROM farelang.reviewed_route_stops),
-            (SELECT COUNT(*) FROM farelang.TripServiceReviews), (SELECT COUNT(*) FROM farelang.TripDistanceReadings)`);
-        assert.equal(counts, '6|6|28|38|38|0|0');
-        console.log('Sample only. Routes, trips, stops, visits, exposed visits, service and distance reviews:', counts);
-    }
+    seedTransit({app, database, output});
+    sql("CREATE TABLE dbo.Check123 (Step int IDENTITY, ActionName varchar(30), Published int, Drafts int, LiveBase decimal(9,2), DraftBase decimal(9,2), Audits int);");
     function check(action, version, draft) {
         const row = sql("INSERT dbo.Check123 SELECT '" + action + "'," +
             "MAX(CASE WHEN Status=1 THEN VersionNumber ELSE 0 END), SUM(CASE WHEN Status=0 THEN 1 ELSE 0 END)," +
