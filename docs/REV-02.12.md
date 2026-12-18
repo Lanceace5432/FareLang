@@ -1,6 +1,6 @@
 ﻿# REV-02.12 - SQL Server independence and persistence (#121)
 
-**Pending live verification.** Adelaine prepared the original procedure. Rhea is continuing the SQL-only checks. Start after #99 and #120 and the independent #103 baseline comparison. Record the integrated commit, confirm #100–102 are present and coordinate the v1 checks with #103 before the first publication.
+**Pending live verification.** Ace leads the SQL-only checks with Rhea and Adelaine. Start after #99 and #120 and the independent #103 baseline comparison. Record the integrated commit, confirm #100–102 are present and coordinate the v1 checks with #103 before creating or editing a draft.
 
 ## Controlled setup
 
@@ -23,12 +23,16 @@ Confirm the local instance and exact acceptance name. Then start the backend in 
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --urls https://localhost:7044
 ```
 
-From a second Windows PowerShell 5.1 terminal in the repository docs directory run the [pilot response check](Check-121.ps1). Keep the reviewed application and script in the same checkout.
+From a second Windows PowerShell 5.1 terminal in the repository docs directory run the [pilot response check](Check-121.ps1) and the [v1 quote check](Check-121Quotes.ps1). Keep the reviewed application and scripts in the same checkout.
 
 ```powershell
 powershell.exe -NoProfile -File .\Check-121.ps1
 if ($LASTEXITCODE) { throw 'Pilot check failed' }
+powershell.exe -NoProfile -File .\Check-121Quotes.ps1
+if ($LASTEXITCODE) { throw 'Quote check failed' }
 ```
+
+The quote check reads both public matrices and submits four anonymous calculations with a fresh form token and cookie. It requires HTTP 200, no-store, the current English MVC markup and decimal points. It checks the 7 km row, regular fare, discount and final fare against v1 effective September 28, 2026. The quote form only calculates fares. Repeat both checks after restarting with an unpublished draft. Keep the browser and SQL session checks below.
 
 ## Evidence before publication
 
@@ -45,6 +49,8 @@ if ($LASTEXITCODE) { throw 'Pilot check failed' }
 - At `df5079e`, check Google Fonts, OpenStreetMap tiles and the Leaflet CDN in the browser Network panel. The #157 snapshot bundles Leaflet locally. Distinguish these resources and user-initiated outbound links from the local route API and coverage files. Repeat the core workflows with external requests blocked and record any loss of functionality.
 
 ## Local regression evidence
+
+From the docs directory, run `powershell.exe -NoProfile -File .\Test-121Quotes.ps1` to replay synthetic pages offline. The test replaces HTTP requests locally. It requires all four valid quotes to pass and rejects a missing form token, wrong matrix price, cached response, redirect, demo, wrong date or version, wrong discount, wrong final fare and wrong vehicle.
 
 On the `df5079e` migration, a disposable LocalDB database with fares and no transit data returned HTTP 503 through TestServer. A fresh host with the repository pilot fixture returned 200 with no-store, 25 stops and 157 journeys. The 7 km quote service results matched the four expected fares above.
 
