@@ -108,6 +108,15 @@ public abstract class AdminTestHost
         }));
     }
 
+    // Count every write on this fixture's shared SQLite connection, including
+    // updates that leave the row count and draft revision unchanged.
+    protected async Task<long> Writes()
+    {
+        await using var command = _connection.CreateCommand();
+        command.CommandText = "SELECT total_changes()";
+        return (long)(await command.ExecuteScalarAsync())!;
+    }
+
     protected async Task<FareMatrixDraftModel> GetDraft()
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, Editor);
