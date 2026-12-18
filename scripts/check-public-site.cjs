@@ -52,28 +52,15 @@ async function assess(browser, mobile) {
             console.log(type, rows.length, 'rows, 7 km', rows[6]);
         }
         for (const [type, regular, student] of expected) {
-            await open('/FareQuote');
-            console.log('Report link before quote', await page.locator('a[href*="ltfrb.gov.ph/complaints"]').count());
-            const candidate = await page.locator('link[href*="fare-quote.css"]').count() > 0;
-            if (candidate) await reportLink();
-            const form = page.locator('form[action*="/FareQuote/Calculate"]');
-            assert.equal(new URL(await form.getAttribute('action'), root).origin, root.origin);
-            await page.selectOption('#Type', type === 'EJeep' ? '1' : '0');
-            await page.selectOption('#PassengerType', '1');
-            await page.fill('#DistanceKm', '7');
-            const [response] = await Promise.all([
-                page.waitForResponse(root.origin + '/FareQuote/Calculate'),
-                form.locator('button[type=submit]').click()
-            ]);
-            assert.equal(response.status(), 200);
-            const values = await page.locator('table[aria-label="Fare breakdown"] td').allTextContents();
-            assert.equal(values[0]?.trim(), '₱' + regular);
-            assert.equal(values[2]?.trim(), '₱' + student);
-            if (candidate) {
-                assert.equal(await page.locator('.quote-result a').getAttribute('href'), '/FareMatrix/' + type);
-                assert.ok(await page.getByText(/Estimated · You entered/).isVisible());
-                assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
-            }
+            await open('/Calculator');
+            if (mobile) await page.click('#sheetToggle');
+            await page.click('#openDistance');
+            await page.selectOption('#distanceVehicle', type === 'EJeep' ? 'Modern' : 'Traditional');
+            await page.selectOption('#distancePassenger', 'Student');
+            await page.fill('#distanceKm', '7');
+            assert.ok((await page.innerText('#distanceBreakdown')).includes(regular));
+            assert.equal(await page.innerText('#distanceTotal'), '₱' + student);
+            await page.click('#closeDistance');
             await reportLink();
             console.log(type, '7 km quote matched');
         }
@@ -201,15 +188,7 @@ async function assess(browser, mobile) {
         assert.match(await text('routeLabel'), /9279677/);
         await outbound();
         console.log('Offline reload, stale warning, reconnection and selected route passed');
-        if (candidate) {
-            const manual = page.getByRole('link', { name: 'Estimate by distance' });
-            assert.ok(await manual.isVisible(), 'Manual estimate link missing on reconnection');
-            await manual.click();
-            await page.waitForURL(root.origin + '/FareQuote');
-            assert.equal(await page.locator('#DistanceKm').inputValue(), '');
-            await reportLink();
-            console.log('Manual estimate link opened without route data');
-        }
+        assert.equal(await page.locator('#manualQuote').count(), 0);
         assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
 }

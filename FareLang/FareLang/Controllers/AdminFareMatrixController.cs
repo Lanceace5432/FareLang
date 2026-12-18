@@ -29,7 +29,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
     public async Task<IActionResult> Manage()
     {
         var model = await service.GetManagementAsync();
-        return model.Revision.HasValue ? View("Draft", model) : View(model);
+        return View(model);
     }
 
     [HttpPost("SaveChanges")]
@@ -44,7 +44,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         {
             await using var transaction = await db.Database.BeginTransactionAsync();
             await service.LoadContextAsync(model);
-            if (model.LatestPublishedDate != expectedDate || model.Revision.HasValue)
+            if (model.LatestPublishedDate != expectedDate)
                 return StaleDraft();
             if (!ModelState.IsValid) return View(nameof(Manage), model);
 
@@ -62,36 +62,16 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         }
     }
 
-    [HttpGet("History")]
-    public async Task<IActionResult> History()
-    {
-        return View(await service.GetHistoryPageAsync());
-    }
-
-    [HttpGet("Review")]
-    public async Task<IActionResult> Review()
-    {
-        var model = await service.GetEditorAsync();
-        if (model.Revision == null) return RedirectToAction(nameof(Manage));
-        try
-        {
-            await service.PreviewAsync(model);
-            return View(model);
-        }
-        catch (FareDraftConflictException) { return StaleDraft(); }
-        catch (ValidationException ex) { return BadRequest(ex.Message); }
-    }
-
     [HttpPost("Publish")]
     public Task<IActionResult> Publish([FromForm] Guid revision, [FromForm] bool confirmed) =>
-        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(History));
+        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor));
 
     [HttpPost("Restore")]
     public Task<IActionResult> Restore([FromForm] int versionNumber, [FromForm] DateOnly effectiveDate,
         [FromForm] string note) =>
-        ApplyAsync(actor => service.RestoreAsync(versionNumber, effectiveDate, note, actor), nameof(Manage));
+        ApplyAsync(actor => service.RestoreAsync(versionNumber, effectiveDate, note, actor));
 
-    private async Task<IActionResult> ApplyAsync(Func<string, Task> change, string next)
+    private async Task<IActionResult> ApplyAsync(Func<string, Task> change)
     {
         var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(actor)) return Forbid();
@@ -99,9 +79,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         try
         {
             await change(actor);
-            TempData["Feedback"] = next == nameof(History)
-                ? "Fare matrix published." : "Version restored as a draft. Review it before publishing.";
-            return RedirectToAction(next);
+            return RedirectToAction(nameof(Manage));
         }
         catch (FareDraftConflictException) { return StaleDraft(); }
         catch (ValidationException ex) { return BadRequest(ex.Message); }
@@ -123,7 +101,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         {
             if (!browser) return ValidationProblem(ModelState);
             await service.LoadContextAsync(model);
-            return View("Draft", model);
+            return View(nameof(Manage), model);
         }
 
         try
@@ -134,12 +112,11 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
                 if (string.IsNullOrWhiteSpace(creator))
                     return Forbid();
                 await service.SaveAsync(model, creator);
-                TempData["Feedback"] = "Draft saved. Review it before publishing.";
                 return RedirectToAction(nameof(Manage));
             }
 
             await service.PreviewAsync(model);
-            return browser ? View("Draft", model) : Json(model);
+            return Json(model);
         }
         catch (ValidationException ex)
         {
@@ -153,7 +130,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         {
             return StaleDraft();
         }
-        return browser ? View("Draft", model) : ValidationProblem(ModelState);
+        return browser ? View(nameof(Manage), model) : ValidationProblem(ModelState);
     }
 
     [HttpPost("Discard")]

@@ -221,14 +221,14 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         using var quote = await _client.PostAsync("/FareQuote/Calculate", new FormUrlEncodedContent(
             new Dictionary<string, string>
             {
-                ["__RequestVerificationToken"] = await GetFormToken("/FareQuote"),
+                ["__RequestVerificationToken"] = await GetFormToken("/Calculator"),
                 ["Type"] = type.ToString(), ["PassengerType"] = "Student", ["DistanceKm"] = "7"
             }));
         quote.EnsureSuccessStatusCode();
-        var breakdown = await quote.Content.ReadAsStringAsync();
-        Assert.Contains("Matrix version 2", breakdown);
-        Assert.Contains($"₱{regular:0.00}</td>", breakdown);
-        Assert.Contains($"<strong>₱{discounted:0.00}</strong>", breakdown);
+        var breakdown = await quote.Content.ReadFromJsonAsync<FareQuote>();
+        Assert.Equal(2, breakdown!.FareMatrixVersion);
+        Assert.Equal((decimal)regular, breakdown.RegularFare);
+        Assert.Equal((decimal)discounted, breakdown.FinalFare);
     }
 
     [Theory]
@@ -311,7 +311,6 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     [InlineData("/FareMatrix/EJeep")]
     [InlineData("/Admin/Account/Login")]
     [InlineData("/Calculator")]
-    [InlineData("/FareQuote")]
     [InlineData("/Home/Privacy")]
     public async Task PublicPagesIncludeMobileHomeNavigation(string path)
     {
@@ -321,8 +320,6 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("/FareQuote", false)]
-    [InlineData("/FareQuote", true)]
     [InlineData("/Calculator", false)]
     [InlineData("/Calculator", true)]
     public async Task AnonymousFareSubmissionRequiresAntiforgeryAndUsesPublishedRates(string formPage, bool hasDraft)
@@ -348,11 +345,9 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         form["__RequestVerificationToken"] = token;
         using var result = await _client.PostAsync(path, new FormUrlEncodedContent(form));
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
-        var html = await result.Content.ReadAsStringAsync();
-        Assert.Contains("Fare breakdown", html);
-        Assert.Contains("Matrix version 1", html);
-        Assert.Contains("₱" + 19.25m.ToString("0.00"), html);
-        AssertExternalReportLink(html);
+        var quote = await result.Content.ReadFromJsonAsync<FareQuote>();
+        Assert.Equal(1, quote!.FareMatrixVersion);
+        Assert.Equal(19.25m, quote.FinalFare);
     }
 
     [Fact]
@@ -443,7 +438,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
             _client.PostAsync($"{Editor}/{action}", new FormUrlEncodedContent(form));
         Assert.Contains("Save changes", await _client.GetStringAsync(Editor + "/Manage"));
         Assert.Equal(HttpStatusCode.Redirect, (await Post("Save")).StatusCode);
-        Assert.Contains("Review saved draft", await _client.GetStringAsync(Editor + "/Review"));
+        Assert.Contains("Save changes", await _client.GetStringAsync(Editor + "/Manage"));
         var revision = (await GetDraft()).Revision!.Value;
         form["revision"] = revision.ToString();
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("Publish")).StatusCode);
@@ -452,11 +447,10 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         form["PublishedBy"] = "forged";
         Assert.Equal(HttpStatusCode.Redirect, (await Post("Publish")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Post("Publish")).StatusCode);
-        var history = await _client.GetStringAsync(Editor + "/History");
-        Assert.Contains("Version 2 · Effective", history);
-        Assert.Contains("Version 1 · Superseded", history);
-        Assert.Contains(Email, history);
-        Assert.DoesNotContain("forged", history);
+        using var scope = _app.Services.CreateScope();
+        var history = await scope.ServiceProvider.GetRequiredService<IFareMatrixDraftRepository>().HistoryAsync();
+        Assert.Equal(2, history.Count);
+        Assert.Equal(Email, history.Single(h => h.Version.VersionNumber == 2).Publisher);
         var live = await GetDraft();
         Assert.Null(live.Revision);
         Assert.Equal(20m, live.Current!.Rules[JeepneyType.Modern].BaseFare);
@@ -501,7 +495,8 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         for (int visit = 0; visit < 2; visit++)
         {
             var page = await _client.GetStringAsync(saved.Headers.Location);
-            Assert.Contains("Edit shared draft", page);
+            Assert.Contains("Save changes", page);
+            Assert.DoesNotContain("Review saved draft", page);
             Assert.Equal(revision, (await GetDraft()).Revision);
         }
     }
@@ -509,8 +504,8 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     [Fact]
     public async Task EditorRoutesRequireAdminAndEveryPostRequiresAntiforgery()
     {
-        string[] pages = ["", "/Manage", "/History", "/Review", "/Traditional", "/EJeep", "/Edit", "/Updated"];
-        string[] actions = ["Preview", "Save", "Discard", "Publish", "Restore", "Edit"];
+        string[] pages = ["", "/Manage", "/Traditional", "/EJeep", "/Edit", "/Updated"];
+        string[] actions = ["SaveChanges", "Preview", "Save", "Discard", "Publish", "Restore", "Edit"];
         foreach (var page in pages)
             Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor + page)).StatusCode);
         foreach (var action in actions)
@@ -620,7 +615,6 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     [Theory]
     [InlineData("/Calculator")]
     [InlineData("/Calculator/Offline")]
-    [InlineData("/FareQuote")]
     public async Task ReportingRequiresNoFareSubmission(string path)
     {
         AssertExternalReportLink(await _client.GetStringAsync(path));
@@ -778,6 +772,17 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         Assert.Equal(HttpStatusCode.MethodNotAllowed, post.StatusCode);
     }
 
+    [Theory]
+    [InlineData("/FareQuote")]
+    [InlineData("/Admin/FareMatrix/Review")]
+    [InlineData("/Admin/FareMatrix/History")]
+    [InlineData("/Admin/FareMatrix/Draft")]
+    public async Task RetiredPagesAreUnavailable(string path)
+    {
+        await PrepareDraftSubmission();
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(path)).StatusCode);
+    }
+
     [Fact]
     public async Task DirectPublicationRequiresConfirmationAndRejectsStaleForms()
     {
@@ -793,7 +798,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
         Assert.Equal(Editor + "/Manage", saved.Headers.Location?.OriginalString);
         Assert.Null((await GetDraft()).Revision);
-        Assert.Contains("Version 2", await _client.GetStringAsync(Editor + "/History"));
+        Assert.Equal(2, (await GetDraft()).Current?.VersionNumber);
         using var stale = await Save();
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Contains("Reload latest rates", await stale.Content.ReadAsStringAsync());

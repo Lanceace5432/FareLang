@@ -18,7 +18,7 @@ Run `dotnet test FareLang/FareLang.Tests` and `node --test FareLang/FareLang.Tes
 
 | Result | Desktop 1440 x 900 | Phone 390 x 844 | Check |
 | --- | --- | --- | --- |
-| Pass | [Landing page](story-1440.png) | [Landing page](story-390.png) | All three original ride chapters are visible. The current calculator uses inline distance entry. /FareQuote remains available by direct URL for compatibility. |
+| Pass | [Landing page](story-1440.png) | [Landing page](story-390.png) | All three original ride chapters are visible. The current calculator uses inline distance entry. The old /FareQuote, Review, Draft and History pages return 404. |
 | Pass | [Calculator](calculator-1440.png) | [Calculator](calculator-390.png) | Only the fare, estimate label, breakdown and controls remain in the card. [Discount help](hover-1440.png) appears on hover and disappears on pointer exit. |
 | Pass | [Manage fares](rates-1440.png) | [Manage fares](rates-390.png) | Sign in and open Manage published fares. Enter rates, date, source and reason. Confirm the rates and date. Save changes publishes in one transaction. |
 | Pass | SQL Server LocalDB | Chrome | Saving a PHP 17.00 Modern base created v3 with no draft left. The calculator loaded v3 and retained it offline. Invalid rates left the previous publication intact in integration tests. |
