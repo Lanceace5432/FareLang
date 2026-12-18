@@ -22,6 +22,14 @@ The publication tests also cover a failed audit write, recovery after restart, a
 
 The SQL pilot contains 25 stops and 157 directed journeys. The non-pilot handoff uses the bundled map files and published rates. Approved-import browser and redacted SSMS evidence for a non-default route remains outstanding.
 
+## Sample SQL retest
+
+With the fixture in #158, the public check still requires all 25 pilot stops and 157 pilot journeys. The `--sample` option also checks 3 named sample stops and 12 additional journeys. The regular Traditional estimates were ₱20 for 7 km outbound and ₱22 for 8 km back. Chrome passed at 1366 × 900 and 412 × 839, including both 50-row guides and offline reload. The separate offline checks passed at 1440 × 900 and 390 × 844.
+
+The pilot-only and zero-trip runs also passed on both widths. [Desktop and phone retests](https://github.com/Lanceace5432/FareLang/blob/3520b19/docs/rev114/README.md#sample-sql-retest-for-104-106-107-and-122) show an offline rider receiving the new fare when reconnecting after a publication. The report links issued the expected GET without a query, body or referrer. The external LTFRB page returned HTTP 403. No complaint was submitted.
+
+To repeat with the #158 fixture, run `node scripts/check-sql-123.cjs --serve-sample`. In a second terminal run `node scripts/check-public-site.cjs http://localhost:5125 --sample`. The offline, mapped fare and LTFRB scripts accept the same URL without a flag. The sample covers application behavior only.
+
 ## Reproduce
 
 Run the following from the repository root with .NET 10, Node.js and SQL Server LocalDB. The filtered SQL tests create isolated databases and remove them on completion.

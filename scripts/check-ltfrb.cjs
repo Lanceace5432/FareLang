@@ -1,6 +1,6 @@
 // Opt-in browser check. Follow the report links without touching the external form.
 const assert = require('node:assert/strict');
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('playwright-core');
 
 const base = new URL(process.argv[2] || 'https://localhost:7044');
 assert.ok(base.protocol === 'https:' || (base.protocol === 'http:' && base.hostname === 'localhost'));

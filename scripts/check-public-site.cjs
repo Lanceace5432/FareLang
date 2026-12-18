@@ -5,6 +5,8 @@ const origin = process.argv.slice(2).find(arg => !arg.startsWith('--'));
 const root = new URL(origin || 'https://localhost:7044');
 assert.ok(root.hostname === 'localhost' && ['http:', 'https:'].includes(root.protocol));
 const noTrips = process.argv.includes('--no-trips');
+const sample = process.argv.includes('--sample');
+assert.ok(!(noTrips && sample), 'Choose either --no-trips or --sample');
 const expected = process.argv.includes('--routes-only') ? [] :
     [['Traditional', '20.00', '16.00'], ['EJeep', '24.25', '19.25']];
 
@@ -94,11 +96,23 @@ async function assess(browser, mobile) {
         assert.equal(api.status(), 200);
         assert.match(api.headers()['cache-control'], /no-store/);
         const payload = await api.json();
-        assert.equal(payload.stops.length, 25);
-        assert.equal(payload.journeys.length, 157);
+        assert.equal(payload.source, 'database');
+        const sampleStops = payload.stops.filter(stop => stop.id.startsWith('SAMPLE-'));
+        const sampleTrips = payload.journeys.filter(j => j.routeId.startsWith('SAMPLE-'));
+        const pilot = payload.journeys.filter(j => j.routeId.startsWith('MJ_OSM_'));
+        assert.equal(payload.stops.length - sampleStops.length, 25);
+        assert.equal(sampleStops.length, sample ? 3 : 0);
+        assert.equal(sampleTrips.length, sample ? 12 : 0);
+        assert.equal(pilot.length, 157);
+        assert.equal(payload.journeys.length, pilot.length + sampleTrips.length);
+        for (const trip of sampleTrips) {
+            assert.equal(trip.confidence, 'Estimated');
+            assert.equal(trip.isMatrixFare, false);
+            assert.ok(trip.distanceKm > 0 && trip.regularFare > trip.discountedFare && trip.discountedFare > 0);
+        }
         // Older deployments omit mapEstimate. A partial pilot must fail this check.
-        const mapped = payload.journeys.some(j => Object.hasOwn(j, 'mapEstimate'));
-        for (const j of payload.journeys) {
+        const mapped = pilot.some(j => Object.hasOwn(j, 'mapEstimate'));
+        for (const j of pilot) {
             assert.deepEqual([j.distanceKm, j.regularFare, j.discountedFare], [null, null, null]);
             assert.equal(j.confidence, 'Not verified');
             assert.notEqual(j.fareEligible, true);
@@ -131,6 +145,13 @@ async function assess(browser, mobile) {
         const college = 'Manila Tytana College';
         const seaside = 'Seaside Boulevard';
         if (mobile) await page.click('#sheetToggle');
+        if (sample) {
+            await select('Sample Market', 'Sample Terminal');
+            await estimate('7 km', '₱20.00', true);
+            await select('Sample Terminal', 'Sample Market');
+            await estimate('8 km', '₱22.00', true);
+            console.log('Sample outbound and return estimates matched');
+        }
         await select(college, seaside);
         assert.equal(await text('fareAmount'), '—');
         assert.match(await text('tripHint'), /No fare for this trip/);
