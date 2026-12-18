@@ -1,23 +1,20 @@
 # FareLang
 
-FareLang is an ASP.NET Core MVC app for estimating Metro Manila jeepney fares. Choose a boarding stop and destination or enter a distance from 1 to 50 km. Compare regular and discounted fares for Traditional and Modern jeepneys. Administrators can update the published rates.
+<img align="right" src="FareLang/FareLang/wwwroot/images/fare-matrix/modern-mobile.png" width="22%" alt="Modern jeepney">
+
+**Magkano mula Cubao hanggang Quiapo?** Try a sample trip with FareLang, a jeepney fare calculator for Metro Manila. Compare regular and discounted fares by stop or distance.
+
+**[Run the demo](#local-setup)** · [SQL Server](#set-up-the-backend) · [Admin](#administrator-sign-in) · [Tests](#run-the-tests) · [Docs](#documentation)
+
+> **`revision`** is for local development. For the hosted app, [open FareLang](https://farelang.vercel.app/) or see [deployment on `main`](https://github.com/Lanceace5432/FareLang/blob/main/README.md).
 
 ## Local setup
 
-### Run in Visual Studio
-
-Open [FareLang.slnx](FareLang/FareLang.slnx) in Visual Studio 2026 and set **FareLang** as the startup project. Select a profile beside the Run button and press **F5**.
-
-| Profile | Use it for | Open |
-| --- | --- | --- |
-| `frontend` | Sample trips and fares without SQL Server. Admin sign-in is disabled. | [Calculator](http://localhost:5020/Calculator) |
-| `https` | Stored fares, imported routes and admin access. [Set up SQL Server](#set-up-the-backend) once per machine. | [Calculator](https://localhost:7044/Calculator) · [Admin](https://localhost:7044/Admin) |
-
-Press **Shift+F5** before switching profiles. Both use port 5020.
+The `frontend` profile includes a map, sample trips and fare guides. No database or admin account is required.
 
 ### Build from a clean checkout
 
-Install Git, PowerShell 7 and the .NET 10 SDK. If you already have the repository, open PowerShell at its root and skip the first two commands.
+You need Git, the **.NET 10 SDK**, repository access and a connection to NuGet for the first build. In PowerShell, start with the last command if you already have `revision` checked out.
 
 ```powershell
 git clone --branch revision https://github.com/Lanceace5432/FareLang.git
@@ -27,72 +24,121 @@ dotnet build FareLang/FareLang.slnx
 
 ### Run the frontend
 
-Select `frontend` in Visual Studio or run this command from the repository root.
-
 ```powershell
-dotnet run --project FareLang/FareLang --launch-profile frontend
+dotnet run --project FareLang/FareLang --no-build --launch-profile frontend
 ```
 
-In the [calculator](http://localhost:5020/Calculator), open **Details**. Choose **Cubao** for **Location**, **Quiapo** for **Destination**, then **Modern** and **Discounted**. The 10 km sample trip costs **₱25.00**. For a manual estimate, select **Distance** and enter the trip length in kilometers.
+Open [localhost:5020/Calculator](http://localhost:5020/Calculator). Under **Details**, choose **Cubao → Quiapo**, then **Modern** and **Discounted**.
 
-### Set up the backend
+| Sample trip | Regular | Discount | You pay |
+| :--- | ---: | ---: | ---: |
+| 10 km | ₱31.50 | ₱6.50 | **₱25.00** |
 
-If your `https` profile already connects to a local database, press **F5** and skip the sample setup. On the Windows account with the team's LocalDB copy, you can also run `pwsh -NoProfile -File .\scripts\Start-Local.ps1` to launch `FareLang99_Acceptance` using the saved credential.
+Try **Distance → Modern → Student → 10 km** to check the same result manually. Compare the [Traditional](http://localhost:5020/FareMatrix/Traditional) and [Modern](http://localhost:5020/FareMatrix/EJeep) guides for other distances.
 
-#### Prepare a sample database
+<details>
+<summary>Run in Visual Studio or change the demo port</summary>
 
-For a new Windows setup, use SQL Server 2019 or later. In SQL Server Management Studio, connect to your local instance with Windows Authentication and create an empty `FareLangDemo` database.
+Open [FareLang.slnx](FareLang/FareLang.slnx) in Visual Studio 2026. Select **FareLang** as the startup project, choose **frontend** and press **F5**. Use **https** after setting up SQL Server.
 
-<a id="check-the-sql-server-connection"></a>
+Both profiles use port `5020`. Stop the running profile with **Shift+F5** or **Ctrl+C** before switching. To run the demo on [port 5124](http://localhost:5124/Calculator), append `-- --urls http://localhost:5124` to the frontend command.
 
-Save the connection in the web project's .NET User Secrets so both Visual Studio and PowerShell can use it. Replace `.\SQLEXPRESS` with your instance name if needed, for example `(localdb)\MSSQLLocalDB`.
+</details>
+
+## Documentation
+
+| Topic | Project guides |
+| :--- | :--- |
+| Fare calculation | [MVC](docs/REV-01.01.md) · [OOP and SOLID](docs/REV-01.10.md) · [Fare calculations](docs/fare-matrix-audit.md) |
+| Fare management | [Publish and restore](docs/REV-02.07.md) · [Workflow tests](docs/REV-04.05.md) |
+| Data model | [ERD](docs/farelang-erd.svg) · [Data dictionary](docs/REV-02.09.md) · [SQL Server verification](docs/REV-02.12.md) |
+
+## Set up the backend
+
+Use **`https`** for stored fares and admin sign-in. Stop the demo first. If your local database is already configured, [start the backend](#start-the-backend).
+
+<details>
+<summary>Already have the team’s provisioned LocalDB copy?</summary>
+
+On the Windows account with the saved application credential, run the [local launcher](scripts/Start-Local.ps1) in PowerShell 7.
 
 ```powershell
-dotnet user-secrets set "ConnectionStrings:FareLangSqlServer" 'Server=.\SQLEXPRESS;Database=FareLangDemo;Integrated Security=True;Encrypt=True;TrustServerCertificate=True' --project FareLang/FareLang
-dotnet run --project FareLang/FareLang --launch-profile https -- --check-database
+pwsh -NoProfile -File .\scripts\Start-Local.ps1
 ```
 
-Confirm that the output shows your local server and **FareLangDemo**. The next command creates the schema and adds sample fares for manual estimates. To choose stops, use the `frontend` profile or a database with [imported route data](docs/REV-02.02.md).
+It opens the separate `FareLang99_Acceptance` copy without importing or seeding. Skip the sample setup below. Leave the frozen transfer database unchanged.
+
+</details>
+
+### Prepare a sample database
+
+Use SQL Server 2019 or later on Windows. In SQL Server Management Studio (SSMS), connect with Windows Authentication and create a **new, empty** database named `FareLangDemo`.
+
+From the repository root, replace `.\SQLEXPRESS` with your instance if needed. This overwrites the project’s local connection setting. The certificate exception is for local development only.
 
 ```powershell
-dotnet run --project FareLang/FareLang --launch-profile https -- --migrate
+$db = 'Server=.\SQLEXPRESS;Database=FareLangDemo;' +
+      'Integrated Security=True;Encrypt=True;TrustServerCertificate=True'
+dotnet user-secrets set "ConnectionStrings:FareLangSqlServer" $db --project FareLang/FareLang
 ```
 
-#### Start the backend
-
-Trust the local HTTPS certificate once with `dotnet dev-certs https --trust`. Select `https` and press **F5**, or run the following command in PowerShell.
+### Check the SQL Server connection
 
 ```powershell
-dotnet run --project FareLang/FareLang --launch-profile https
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --check-database
 ```
 
-Open the [calculator](https://localhost:7044/Calculator) and select **Distance**. With the sample rates, a **7 km** trip on a **Modern** jeepney costs **₱19.25** for a **Student**. Press **Ctrl+C** to stop a PowerShell launch.
+**Stop if the instance or database differs from SSMS.** Only after confirming your new `FareLangDemo` database, apply the [schema and sample fares](docs/REV-02.02.md).
 
-<a id="administrator-sign-in"></a>
+```powershell
+dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
+```
 
-## Demo admin account
+This seeds one fare version and two rules. Transit tables start empty. Use **Distance** for quotes or `frontend` for sample stops.
 
-For the local FareLang demo, start the `https` profile and open [Administrator Login](https://localhost:7044/Admin/Account/Login).
+### Start the backend
 
-| Field | Demo login |
-| --- | --- |
-| Email address | `rhea@gmail.com` |
-| Password | `123456` |
+Trust the local HTTPS certificate once, then launch the app.
 
-After signing in, select **Manage published fares** to review the rates. Use `FareLangDemo` for practice because **Save changes** publishes the new rates.
+```powershell
+dotnet dev-certs https --trust
+dotnet run --project FareLang/FareLang --no-build --launch-profile https
+```
 
-On a new machine, stop the app and run the following command in PowerShell 7. Enter the demo login above when prompted, then restart `https`. FareLang supports one local admin account. **Running the script again replaces the existing login.**
+Open [localhost:7044/Calculator](https://localhost:7044/Calculator). With the sample rates, **Modern → Student → 7 km** gives **₱19.25**.
+
+<a id="demo-admin-account"></a>
+
+## Administrator sign-in
+
+With `https` running, open [Administrator Login](https://localhost:7044/Admin/Account/Login). The `frontend` profile disables sign-in. Use your own sample database when practicing fare changes.
+
+<details>
+<summary>Configure a local owner for the first time</summary>
+
+Stop the app. In PowerShell 7, run the [owner setup script](scripts/Set-FareLangOwner.ps1). It prompts for an email and password and replaces any existing local owner settings in .NET User Secrets.
 
 ```powershell
 .\scripts\Set-FareLangOwner.ps1
 ```
 
-## Documentation
+Restart `https` and sign in. Keep credentials out of Git.
 
-- [MVC request flow](docs/REV-01.01.md) and [OOP and SOLID walkthrough](docs/REV-01.10.md)
-- [Database diagram](docs/farelang-erd.svg), [SQL Server data dictionary](docs/REV-02.09.md) and [migration guide](docs/REV-02.02.md)
-- [Fare administration](docs/fare-publication.md) and [route coverage](docs/coverage-plan.md)
-- <a id="run-the-tests"></a>[Test commands and results](docs/REV-01.05.md) and [SQL Server verification](docs/REV-02.12.md)
-- [All project docs](docs/)
+</details>
 
-The offline map uses [Protomaps](https://docs.protomaps.com/basemaps/downloads) with data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) and [Natural Earth](https://www.naturalearthdata.com/).
+## Run the tests
+
+After building, run the default .NET suite. The JavaScript tests require Node.js 22.18 or later.
+
+```powershell
+dotnet test FareLang/FareLang.slnx --no-build
+node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
+```
+
+[SQL Server integration tests](docs/REV-04.02.md) run separately against disposable databases.
+
+## Project team
+
+[Adelaine Entac](https://github.com/adelaineentac) · [Andrey Benedict Estrope](https://github.com/dreinotfound) · [Rhea Mae Cagil](https://github.com/rheacagil) · [Ace Lance Benegas](https://github.com/Lanceace5432)
+
+<sub>Map tiles by [Protomaps](https://docs.protomaps.com/basemaps/downloads). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/), with [Natural Earth](https://www.naturalearthdata.com/).</sub>
