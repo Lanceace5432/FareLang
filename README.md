@@ -16,7 +16,16 @@ pwsh -NoProfile -File .\scripts\Start-Local.ps1
 
 Open [Calculator](https://localhost:7044/Calculator) or [Admin](https://localhost:7044/Admin). Stop with **Ctrl+C**. Add `-NoBuild` to reuse an up-to-date Release build.
 
-This launcher uses the Windows user’s encrypted application credential in `%LOCALAPPDATA%\FareLang\Issue99\App.xml` and the separate SQL Server LocalDB acceptance copy. It never runs the importer or seeds data. The [#99 transfer result](docs/REV-02.04.md) stays frozen. The rider API exposes two pilot directions from the 65 imported routes. Distances remain unverified. Use **Enter distance** to check fares.
+The launcher reads the Windows user's encrypted credential from `%LOCALAPPDATA%\FareLang\Issue99\App.xml`. Both databases are on this PC in SQL Server LocalDB. FareLang needs no Supabase connection, import or sample seeding at startup.
+
+| Local database | Purpose |
+|---|---|
+| `FareLang99_Acceptance` | The app reads routes and fares here and saves admin changes here. |
+| `FareLang99_Frozen` | Read-only [original transfer](docs/REV-02.04.md). Keep it unchanged. |
+
+The [verification run](docs/REV-02.12.md) used an isolated restore for the test publication. See the [SQL checkpoints](docs/REV-02.08.md) and [transit comparison](docs/REV-02.11.md) for the results.
+
+The rider API exposes two pilot directions from the 65 imported routes. Distances remain estimates. Use **Enter distance** to check fares. The map shows local stops and pilot lines by default. To request street tiles from OpenStreetMap, open **Layers** and select **Street map (online)**.
 
 On a new machine without the provisioned copy, use the frontend or sample database instructions below.
 
@@ -181,7 +190,7 @@ node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 
 Run the four [explicit SQL Server migration tests](docs/REV-04.02.md#local-sql-server-checks) separately. The linked command uses `.\SQLEXPRESS` by default and supports LocalDB or another local named instance.
 
-The [REV-02 restart tests](FareLang/FareLang.Tests/SqlServerRestartTests.cs) use the same instance setting. They create and drop a unique database per test. One test follows the pilot routes, quotes and admin edits across fresh application hosts. The other expects HTTP 503 from both public APIs when the catalog is missing. These checks use synthetic data. The approved transfer still requires independent reconciliation in SSMS.
+The [REV-02 restart tests](FareLang/FareLang.Tests/SqlServerRestartTests.cs) use the same instance setting. They create and drop a unique database per test. One test follows the pilot routes, quotes and admin edits across fresh application hosts. The other expects HTTP 503 from both public APIs when the catalog is missing. These checks use synthetic data. The [independent comparison](docs/REV-02.08.md) covers the approved transfer.
 
 ```powershell
 dotnet test FareLang/FareLang.Tests --filter 'FullyQualifiedName~SqlServerRestartTests'
@@ -202,7 +211,7 @@ On [`75ed392`](https://github.com/Lanceace5432/FareLang/commit/75ed3925562e50b03
 | Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
 | The database cannot be opened | Check `UseSqlServer` in `Data/SqlServerSetup.cs`, the local SQL Server service and `ConnectionStrings__FareLangSqlServer` in this shell. Repeat the [connection check](#check-the-sql-server-connection) before starting the app. |
 | The calculator shows old data | Check `/api/routes` on the same port, then use **Refresh routes**. The browser may be using a saved snapshot. |
-| The map background is blank | Leaflet ships with the app. OpenStreetMap tiles require internet access. The manual quote works locally. **Report a problem** also opens an external LTFRB form. |
+| The map shows stops without streets | Select **Layers → Street map (online)** for OpenStreetMap tiles. Only this optional background and external links such as the LTFRB form need the internet. |
 | Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |
 
 ## Project team

@@ -1,56 +1,56 @@
-﻿# REV-02.08 — Reconciliation and SSMS persistence
+# REV-02.08 · SQL Server reconciliation and persistence
 
-Draft for #103 under #89. **Hold cutover.** Ace leads with Rhea and Adelaine. The transferred-data comparison and restart evidence are pending.
+[Issue #103](https://github.com/Lanceace5432/FareLang/issues/103) · [Coverage and exclusions](REV-02.11.md) · [Local app checks](REV-02.12.md) · [Inspection query](Acceptance-103.sql)
 
-## Compare before allowing application writes
+**Recommendation — use the verified local SQL Server copy for FareLang.** Keep the original [#99 transfer](REV-02.04.md) frozen and retain the backup. The separate test publication below belongs only to an isolated verification instance. No hosted cutover, full PostgreSQL restore or source retirement was performed.
 
-Wait for the single #99 commit acknowledgement, revocation of temporary writes and successful read-only SSMS baseline. #173 incorporates the importer from #162. Do not repeat the import. Coordinate with #120 in the same read-only window on the frozen destination.
+## Independent comparison
 
-Use the restricted verifier and protected #99 snapshot outside Git. Confirm the freeze point with the source owner. Check the migration ID, EF Core ProductVersion and both identity counters against the provisioning and transfer records. Verify each counter is at least the maximum imported ID and has room for the planned inserts. Verify the approved manifest, reference hashes and independent connection first.
+On 18 December 2026 UTC, a restricted reader reran the [baseline](verify-import-99.sql), [#120 transit report](../scripts/TransitScope.sql.in) and an independent typed comparison against the read-only #99 result. The same checks passed on a fresh restore of the checksum-verified SQL backup before any app edits. The original #99 verification used the separate custody receipt. This recheck used the previously verified frozen result as the reference for the local handoff files.
 
-Run the private transfer runner's reconcile action. Never use the importer as the independent check. Compare every field in both directions across all nine tables and each derived projection. Require zero missing, extra, duplicate or changed rows per dataset. Include exact coordinates, decimal amounts, microseconds, nulls, relationships, trip order, fingerprints, confidence and approval expiry. Retain private differences and report only totals.
+| Dataset | Approved | Frozen | Fresh restore |
+|---|---:|---:|---:|
+| Fare versions / rules / publications | 1 / 2 / 0 | 1 / 2 / 0 | 1 / 2 / 0 |
+| Routes / trips | 65 / 65 | 65 / 65 | 65 / 65 |
+| Stops / ordered visits | 1,152 / 1,642 | 1,152 / 1,642 | 1,152 / 1,642 |
+| Distance readings / service reviews | 26 / 0 | 26 / 0 | 26 / 0 |
+| **Physical rows** | **2,953** | **2,953** | **2,953** |
+| Base / reviewed view rows | 26 / 26 | 26 / 26 | 26 / 26 |
 
-| Dataset in report order | Verified source | SQL Server |
+Both databases returned `PASS 2953 26`. All 10,763 typed values matched in each comparison, with zero missing, extra, duplicate or changed rows. Both identity counters had headroom. All 65 trip sequences, 26,971 forward pairs and all 26 withheld estimates matched. [#120](REV-02.11.md) accounts for the other 87,853 transit records. The original published v1 has no audit entry.
+
+To reproduce the independent comparison, verify the approved ZIP against the separate custody receipt and use its private table and comparison CSVs. In a consistent read transaction, index each file by its complete mapped key, preserving nulls and rejecting duplicates. Read each [mapped SQL object](REV-02.04.md#transfer-contract), remove each matching key exactly once and require an empty index at the end. Compare every column, including exact floating-point coordinates, monetary decimals, UTC timestamps, visit sequences, fingerprints, confidence and approval expiry. Verify the two identity counters against the highest imported IDs. Keep row details and private hashes outside Git.
+
+## Recorded persistence checks
+
+The Release app at `97427b7` ran on SQL Server 2025 LocalDB. Between 15:54 and 15:59 UTC, each checkpoint used a new restricted SqlClient session with pooling disabled. The owner accepted these SQL results in place of interactive SSMS because its installation drive was unavailable. The same query runs in SSMS. All nine result sets were checked at each stage.
+
+| Action | Versions / rules / audits | Observed result |
 |---|---:|---|
-| Fare versions / rules / publication entries | 1 / 2 / 0 | Pending |
-| Routes / trips / stops / ordered visits | 65 / 65 / 1,152 / 1,642 | Pending |
-| Distance readings / service reviews | 26 / 0 | Pending |
-| Physical total | 2,953 | Pending |
-| Base / reviewed pilot visits | 26 / 26 | Pending |
+| Cold start before edits | 1 / 2 / 0 | v1 effective 2026-09-28, Traditional 14 + 2/km and Modern 17 + 2.40/km beyond 4 km. |
+| Create, reopen and retry creation | 2 / 4 / 0 | Draft with bases 16 and 20 and rates 2 and 3. Duplicate creation returned 409. |
+| Restart and sign in again | 2 / 4 / 0 | Prior ticket rejected. Draft revision, timestamps, rules and public v1 prices unchanged. |
+| Save from one session | 2 / 4 / 0 | Traditional base became 18. Revision and update time changed, creation time stayed fixed. |
+| Stale save and stale discard from a second session | 2 / 4 / 0 | Both returned 409. The complete winning report stayed identical. |
+| Discard, then repeat | 1 / 2 / 0 | Both children disappeared with the draft. Retry returned 409. Both reports matched baseline. |
+| New draft, confirm publication and retry discard | 2 / 4 / 1 | v2 effective 2026-12-18, bases 18 and 20, rates 2 and 3. Revision cleared, audit time equalled update time. Discard returned 409. |
+| Restart and sign in again | 2 / 4 / 1 | Identical published report, both versions intact, only v2 audited. [Four public quotes](REV-02.12.md) changed as expected. |
 
-The manifest excludes 87,853 unrelated records. Keep the legacy publication gap and all estimates unapproved. Compare both pilot directions, every visit in sequence and all timestamps against the frozen reference. Counts alone cannot establish equality.
+Zero orphaned trips, rules or audits, invalid visits or readings, or reviewed readings appeared at any checkpoint. Both views retained 26 visits and all eligibility flags stayed false. The report rejected the frozen catalog with error 51400 and the application login with 51401.
 
-## Reproduce persistence checks
+## Repeat on an isolated copy
 
-After #120 and the independent comparison pass, repeat the comparison on one separate acceptance copy. Keep the transfer destination frozen. The application needs its own restricted write identity on the copy. For [the report](Acceptance-103.sql), independently confirm read-only Windows permissions and visibility of every row. The script checks SELECT and direct write permissions on each object. Verify role memberships, row filters and indirect access separately.
+1. Use a separate private LocalDB instance or local SQL Express and a fresh verified restore named `FareLang99_Acceptance`. Confirm the instance as well as the name. Keep the running app copy and frozen database out of the test. Never rerun the importer.
+2. Give the app only the required reads and fare writes on the test copy. Give an independent verifier SELECT and VIEW DEFINITION with no write roles or indirect write access. Confirm unfiltered visibility. Use a fresh SSMS window with implicit transactions off or run the following from the repository root with the restricted Windows verifier.
 
-Use a new SSMS query window with implicit transactions off. From the repository root the equivalent command is
-
-~~~powershell
-sqlcmd.exe -S 'lpc:.\SQLEXPRESS' -E -b -I -d FareLang99_Acceptance -i .\docs\Acceptance-103.sql
+```powershell
+# For LocalDB use the dedicated test instance. For Express use lpc:.\SQLEXPRESS.
+$instance = Read-Host 'Verified local test instance'
+sqlcmd.exe -S $instance -E -b -I -d FareLang99_Acceptance -i .\docs\Acceptance-103.sql
 if ($LASTEXITCODE) { throw 'Stop and preserve evidence' }
-~~~
+```
 
-Require all nine result sets. A STOP message, a missing result or any error invalidates the report, even if sqlcmd exits with zero. The script returns early if a transaction is already open so that the caller retains control of it. In SSMS use the same shared-memory endpoint and copy. Close the dedicated window after recording the results. Initially require the counts above, zero orphans, zero invalid visits or readings, zero reviewed readings and all 26 pilot visits withheld. Expect version 1 with two distinct rules, Traditional 14.00 + 2.00/km and Modern 17.00 + 2.40/km beyond 4 km, combined base 31.00 and rate 4.40. At 7 km compare regular and student quotes against Modern 24.25 / 19.25 and Traditional 20.00 / 16.00. No pilot estimate may qualify as a verified fare.
+3. Require all nine results. A STOP message, incomplete output or error invalidates a checkpoint. The report checks the session, v1 and its audit gap, trip coverage and unreviewed readings. Compare all other counts and individual rates against the table above. Capture the [cold v1 checks](REV-02.12.md) before creating a draft. Repeat after each action and restart. Compare revision fingerprints and UTC timestamps privately.
+4. For disposable-fixture regression checks, confirm the report refuses an existing transaction without ending it, rejects an UPDATE-capable reader and catches modified v1 rules (51403), a one-visit trip (51404) and a falsely reviewed reading (51405).
 
-The report checks the original v1 and its missing audit entry (51403), route coverage including at least two visits per trip and 26,971 forward pairs (51404), and unreviewed evidence (51405) on every run. These checks allow additional drafts and publications. Compare the counts and all nine results against the expected stage, including the initial 1 / 2 / 0 fare counts before edits.
-
-Capture the initial report and #121 cold v1 routes and quotes **before any edits**, including draft creation. On the acceptance copy only, capture a fresh report after each step. Keep detailed outputs, timestamps and revision hashes private.
-
-| Step | Required evidence |
-| --- | --- |
-| Create and reopen a draft, then restart and reopen it | Two distinct rules, the same saved revision hash, and unchanged v1 prices and audit count. |
-| Edit, then retry from a stale session | A successful edit changes the hash and preserves creation time. A stale edit must leave the winning rates, update time and hash intact. |
-| Discard and retry | The draft and both child rules disappear. Repeating the request leaves published rows intact. |
-| Save and confirm a new draft | Publication clears the revision and adds one audit timestamp. Preserve the legacy v1 audit gap. |
-| Restart and sign in again | Recheck both rules per version, effective dates, UTC timestamps, publication history and the effective public matrix. |
-
-### Report regression checks
-
-On a disposable database only, start a transaction and run the report in the same session with XACT_ABORT on, then off in a separate run. Each attempt should stop with XACT_STATE() = 1 and @@TRANCOUNT = 1. End each test transaction yourself. A principal with UPDATE on FareRules must fail the permission check. Compare two draft edits with Traditional/Modern bases 16/20 then 17/19 and rates 2.50/3.00 then 2.60/2.90. The sums stay the same. Require different per-type values and revision hashes.
-
-On a disposable synthetic fixture, first require all nine results for v1 alone, then with a draft and with a later publication. Test each fault separately. Swap the v1 rates or add a v1 audit entry and expect 51403. Change four non-pilot visit counts from `[6, 6, 33, 33]` to `[1, 13, 28, 36]` while retaining all stops. The same 78 visits and 1,086 pairs must still trigger 51404. Add an independent source to one estimate and expect 51405. Require no results on these failures.
-
-Earlier LocalDB checks against the migration at `df5079e` covered the per-vehicle report, transaction guard and object-permission check on synthetic data. The new checks and named Windows session still require SQL Server execution. Record the integrated commit, UTC times, redacted before/after aggregates, discrepancies and reviewer before sign-off.
-
-On any mismatch freeze writes, preserve evidence, keep the prior source authoritative and escalate. Resolve any divergent writes before switching back. Recover only to a fresh isolated destination from a proven backup. Never repair the original or replay into a populated target.
+**Recovery.** On any unexplained mismatch, stop writes and preserve the reports. Keep the last verified baseline and reconcile any later writes before switching databases. Restore a proven backup to a fresh isolated destination and repeat comparison. Never repair the original in place or replay the transfer.
