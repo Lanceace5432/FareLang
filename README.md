@@ -6,6 +6,20 @@ In the calculator, select **Enter distance** to estimate a trip from 1 to 50 km 
 
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 
+### Run the verified local copy on the provisioned Windows account
+
+From the repository root, run the following command in PowerShell 7.
+
+```powershell
+pwsh -NoProfile -File .\scripts\Start-Local.ps1
+```
+
+Open [Calculator](https://localhost:7044/Calculator) or [Admin](https://localhost:7044/Admin). Stop with **Ctrl+C**. Add `-NoBuild` to reuse an up-to-date Release build.
+
+This launcher uses the Windows user’s encrypted application credential in `%LOCALAPPDATA%\FareLang\Issue99\App.xml` and the separate SQL Server LocalDB acceptance copy. It never runs the importer or seeds data. The [#99 transfer result](docs/REV-02.04.md) stays frozen. The rider API exposes two pilot directions from the 65 imported routes. Distances remain unverified. Use **Enter distance** to check fares.
+
+On a new machine without the provisioned copy, use the frontend or sample database instructions below.
+
 | Goal | Where to start | Local URL |
 |---|---|---|
 | Try the calculator without a database | [Run the frontend](#run-the-frontend) | [Calculator](http://localhost:5020/Calculator) |
@@ -72,7 +86,7 @@ Use **SQL Server 2019 or later** with a fresh database for the [Code First migra
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --schema-only
 ```
 
-Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. Use an empty target for [#99](https://github.com/Lanceace5432/FareLang/issues/99).
+Run [verify-sql-server-schema.sql](docs/verify-sql-server-schema.sql) in SSMS after each run. Expect one migration, nine empty application tables and two empty views. This command preserves existing rows. For the [one-time transfer of existing FareLang data](docs/REV-02.04.md), keep the designated target empty and skip sample seeding. After the transfer, run the [SSMS import check](docs/verify-import-99.sql) before testing edits on a separate copy.
 
 ### Prepare a sample database
 
