@@ -5,7 +5,7 @@
 The FareQuote/Index form posts vehicle type, passenger type and distance to
 FareQuoteController.Calculate. MVC binds FareQuotePageModel. The controller
 checks binding errors and calls IFareQuoteService. FareCalculationService
-reads one effective version through IFareMatrixRepository.GetVersionInEffectAsync
+reads one effective version through IFareMatrixReader.GetVersionInEffectAsync
 for the Manila date and applies the passenger discount before rounding.
 The Index view renders the returned quote or field errors.
 

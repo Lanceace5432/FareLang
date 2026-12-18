@@ -13,7 +13,7 @@ FareLang runs on **localhost**. Try the sample trips without a database, or conn
 
 ## Build from a clean checkout
 
-Use Git, the **.NET 10 SDK** and PowerShell 7. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet.
+Use Git, PowerShell 7 and the **.NET 10 SDK** or a later SDK with the .NET 10 and ASP.NET Core 10 runtimes installed. Run the examples from the repository root. If you already have the project, skip the first two commands. The first restore needs access to NuGet.
 
 ```powershell
 git clone --branch revision https://github.com/Lanceace5432/FareLang.git
@@ -44,7 +44,7 @@ To confirm the provider in your checkout, run this from the repository root.
 Select-String -Path FareLang/FareLang/Data/SqlServerSetup.cs -Pattern 'UseSqlServer'
 ```
 
-If the file is missing, check your branch. Older revisions used PostgreSQL. The `FareLangDb` setting and historical PostgreSQL migrations do not configure this SQL Server connection.
+If the file is missing, check that you are on `revision`. The backend reads `ConnectionStrings:FareLangSqlServer`. The [dependency audit](https://github.com/Lanceace5432/FareLang/blob/75ed3925562e50b037172f81a270acc5214672b2/docs/backend-dependencies.md) covers the older PostgreSQL tools and rollback history.
 
 ### Check the SQL Server connection
 
@@ -115,7 +115,7 @@ Before import, use the [local rollback test](docs/REV-02.02.md#test-the-two-view
 
 ## Administrator sign-in
 
-Use the existing local administrator account. For first-time setup only, stop the app and run the [setup script](scripts/Set-FareLangOwner.ps1) in PowerShell 7. It **replaces** `Admin:Email` and `Admin:PasswordHash` in .NET User Secrets for this project. Skip it if the account already works.
+The [login handler](FareLang/FareLang/Controllers/AccountController.cs) accepts one [configured administrator](FareLang/FareLang/Services/AdminCredentials.cs). If the account already works, go directly to [Admin](https://localhost:7044/Admin). For first-time setup only, stop the app and run the [setup script](scripts/Set-FareLangOwner.ps1) in PowerShell 7. It **replaces** `Admin:Email` and `Admin:PasswordHash` in .NET User Secrets for this project.
 
 ```powershell
 ./scripts/Set-FareLangOwner.ps1
@@ -126,7 +126,7 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https
 2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Saving a draft leaves public prices unchanged. Use the demo database for edits.
 3. Sign out and revisit the editor. It should redirect to login again.
 
-The configured owner can sign in directly. The [single-administrator change](https://github.com/Lanceace5432/FareLang/pull/134) removes account requests separately.
+Successful sign-in redirects to `/Admin`. Sign-out revokes the session on the server. If two editor tabs save different changes, the older revision returns HTTP 409. Reload the editor and compare the stored rates before resubmitting.
 
 ## How fares work
 
@@ -146,9 +146,11 @@ A **matrix fare** needs a verified distance, confirmed vehicle eligibility and a
 ## Architecture
 
 - **MVC request.** The [Razor form](FareLang/FareLang/Views/FareQuote/Index.cshtml) posts vehicle, passenger and distance to [`FareQuoteController.Calculate`](FareLang/FareLang/Controllers/FareQuoteController.cs). MVC binds a `FareQuotePageModel`. The controller returns validation errors or passes the quote back to the view.
-- **Dependency injection.** [`Program.CreateApp`](FareLang/FareLang/Program.cs) supplies [`FareCalculationService`](FareLang/FareLang/Services/FareCalculationService.cs) with an [`IFareMatrixRepository`](FareLang/FareLang/Services/IFareMatrixRepository.cs). The [in-memory implementation](FareLang/FareLang/Services/InMemoryFareMatrixRepository.cs) serves sample data. The [EF Core implementation](FareLang/FareLang/Services/FareMatrixRepository.cs) reads the local database. The calculation is identical for both sources.
+- **Dependency injection.** [`Program.CreateApp`](FareLang/FareLang/Program.cs) supplies [`FareCalculationService`](FareLang/FareLang/Services/FareCalculationService.cs) with an [`IFareMatrixReader`](FareLang/FareLang/Services/IFareMatrixRepository.cs). The [in-memory implementation](FareLang/FareLang/Services/InMemoryFareMatrixRepository.cs) serves sample data. The [EF Core implementation](FareLang/FareLang/Services/FareMatrixRepository.cs) loads the published version effective on the Manila date. The quote service uses its rates for both amounts.
 - **Draft changes.** [`AdminFareMatrixController.Save`](FareLang/FareLang/Controllers/AdminFareMatrixController.cs) requires administrator authorization and an anti-forgery token. [`FareAmountAttribute`](FareLang/FareLang/Models/FareMatrixDraftModel.cs) overrides `ValidationAttribute.IsValid` to check amounts. [`FareMatrixService.SaveAsync`](FareLang/FareLang/Services/FareMatrixService.cs) writes through [`IFareMatrixDraftRepository`](FareLang/FareLang/Services/IFareMatrixDraftRepository.cs). The controller redirects after saving, so refreshing the page does not submit the draft twice.
-- **Routes.** [`RoutesController`](FareLang/FareLang/Controllers/RoutesController.cs) combines stops and published rates into a [route snapshot](FareLang/FareLang/Services/RouteSnapshot.cs). The browser can reuse the last valid snapshot during an interruption. It never connects directly to the database.
+- **Routes.** [`RouteSnapshotService.GetAsync`](FareLang/FareLang/Services/RouteSnapshotService.cs) combines reviewed stops and effective rates. [`RoutesController`](FareLang/FareLang/Controllers/RoutesController.cs) returns the snapshot, HTTP 204 for a matching fare version or HTTP 503 when the data is unavailable.
+
+Follow the [MVC request walkthrough](docs/REV-01.01.md) from a passenger quote to a draft edit. [Section IV](https://github.com/Lanceace5432/FareLang/blob/a7d872506206b8ef10d7dae9244c6d9cd693f58d/docs/REV-01.10.md) explains the four OOP pillars and five SOLID principles using the 7 km example. The [NUnit and SQL Server results](https://github.com/Lanceace5432/FareLang/blob/298ec7f22b4811f5e4a271c20afc73a9fcb6c581/docs/REV-01.05.md) include the tested commit, commands and Visual Studio Test Explorer capture.
 
 ## Run the tests
 
@@ -159,13 +161,13 @@ dotnet test FareLang/FareLang.slnx
 node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 ```
 
-[`FareCalculationServiceTests`](FareLang/FareLang.Tests/FareCalculationServiceTests.cs) covers the 4 km boundary and the discount order. The original suite uses xUnit. When [NUnit discovery](https://github.com/Lanceace5432/FareLang/issues/108) and the two fixtures below are present, run this focused check or find the same classes in Visual Studio Test Explorer.
+For the REV-01 checks, run the filter below after the full suite. In Visual Studio, open `FareLang/FareLang.slnx`, select **Test > Test Explorer** and run all tests. The adapter discovers NUnit alongside xUnit.
 
 ```powershell
-dotnet test FareLang/FareLang.slnx --no-build --filter "FullyQualifiedName~AdminLoginViewModelTests|FullyQualifiedName~FareMatrixRestoreTests"
+dotnet test FareLang/FareLang.slnx --no-build --filter 'FullyQualifiedName~FareQuoteNUnitTests|FullyQualifiedName~FareMatrixContractIntegrationTests|FullyQualifiedName~AdminMvcNUnitTests'
 ```
 
-Expect six NUnit cases covering invalid login fields and draft restoration. See [REV-01.09](https://github.com/Lanceace5432/FareLang/issues/127) for the OOP and SOLID checks and [Section IV](https://github.com/Lanceace5432/FareLang/issues/128) for the code walkthrough task.
+On [`75ed392`](https://github.com/Lanceace5432/FareLang/commit/75ed3925562e50b037172f81a270acc5214672b2), the filter ran 20 NUnit cases. Six [quote cases](FareLang/FareLang.Tests/FareQuoteNUnitTests.cs) covered validation, the 4 km boundary and discount order. Seven [repository cases](FareLang/FareLang.Tests/FareMatrixContractIntegrationTests.cs) checked effective fares and invalid edits. Seven [MVC cases](https://github.com/Lanceace5432/FareLang/blob/75ed3925562e50b037172f81a270acc5214672b2/FareLang/FareLang.Tests/AdminMvcNUnitTests.cs) covered login, authorization, anti-forgery and redirects.
 
 ## Troubleshooting
 
