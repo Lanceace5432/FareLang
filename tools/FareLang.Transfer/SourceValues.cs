@@ -1,6 +1,6 @@
 using System.Data;
 using System.Globalization;
-using Npgsql;
+using System.Data.Common;
 
 namespace FareLang.Transfer;
 
@@ -35,7 +35,7 @@ internal static class SourceValues
     }
 
     // No inferred keys or Load/merge semantics. Keep every row for duplicate checks.
-    public static async Task<DataTable> ReadAsync(string table, NpgsqlDataReader reader)
+    public static async Task<DataTable> ReadAsync(string table, DbDataReader reader)
     {
         var rows = new DataTable(table);
         for (int i = 0; i < reader.FieldCount; i++)

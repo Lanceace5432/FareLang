@@ -19,6 +19,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Match the offline harness and exclude the transfer CLI entry point. -->
+    <Compile Include="../../tools/FareLang.Transfer/*.cs" Exclude="../../tools/FareLang.Transfer/Program.cs" Link="Transfer/%(Filename)%(Extension)" />
+    <PackageReference Include="Npgsql" Version="10.0.4" />
     <EmbeddedResource Include="..\..\docs\verify-sql-server-schema.sql" LogicalName="verify-sql-server-schema.sql" />
     <ProjectReference Include="..\FareLang\FareLang.csproj" />
   </ItemGroup>
