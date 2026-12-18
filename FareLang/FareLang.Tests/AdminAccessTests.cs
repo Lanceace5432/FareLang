@@ -349,6 +349,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         form["__RequestVerificationToken"] = token;
         using var result = await _client.PostAsync(path, new FormUrlEncodedContent(form));
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        Assert.True(result.Headers.CacheControl?.NoStore);
         var quote = await result.Content.ReadFromJsonAsync<FareQuote>();
         Assert.Equal(1, quote!.FareMatrixVersion);
         Assert.Equal(19.25m, quote.FinalFare);

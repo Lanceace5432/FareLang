@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace FareLang.Controllers
 {
     [Microsoft.AspNetCore.Authorization.AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public class FareQuoteController : Controller
     {
         private readonly IFareQuoteService _service;

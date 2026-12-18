@@ -167,6 +167,12 @@ node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 
 Run the four [explicit SQL Server migration tests](docs/REV-04.02.md#local-sql-server-checks) separately. The linked command uses `.\SQLEXPRESS` by default and supports LocalDB or another local named instance.
 
+The [REV-02 restart tests](FareLang/FareLang.Tests/SqlServerRestartTests.cs) use the same instance setting. They create and drop a unique database per test. One test follows the pilot routes, quotes and admin edits across fresh application hosts. The other expects HTTP 503 from both public APIs when the catalog is missing. These checks use synthetic data. The approved transfer still requires independent reconciliation in SSMS.
+
+```powershell
+dotnet test FareLang/FareLang.Tests --filter 'FullyQualifiedName~SqlServerRestartTests'
+```
+
 For the REV-01 checks, run the filter below after the full suite. In Visual Studio, open `FareLang/FareLang.slnx`, select **Test > Test Explorer** and run all tests. The adapter discovers NUnit alongside xUnit.
 
 ```powershell
@@ -182,7 +188,7 @@ On [`75ed392`](https://github.com/Lanceace5432/FareLang/commit/75ed3925562e50b03
 | Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
 | The database cannot be opened | Check `UseSqlServer` in `Data/SqlServerSetup.cs`, the local SQL Server service and `ConnectionStrings__FareLangSqlServer` in this shell. Repeat the [connection check](#check-the-sql-server-connection) before starting the app. |
 | The calculator shows old data | Check `/api/routes` on the same port, then use **Refresh routes**. The browser may be using a saved snapshot. |
-| The map background is blank | Leaflet and map tiles may require internet access. The manual quote works locally. **Report a problem** also opens an external LTFRB form. |
+| The map background is blank | Leaflet ships with the app. OpenStreetMap tiles require internet access. The manual quote works locally. **Report a problem** also opens an external LTFRB form. |
 | Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |
 
 ## Project team
