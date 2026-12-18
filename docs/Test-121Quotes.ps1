@@ -3,23 +3,27 @@ $ErrorActionPreference = 'Stop'
 function Invoke-WebRequest {
     param([uri]$Uri, $Headers, $MaximumRedirection, [switch]$UseBasicParsing,
         $SessionVariable, $Method, $WebSession, $Body)
-    if ($Uri.Authority -cne 'localhost:7044' -or $Uri.Scheme -ne 'https' -or
-        $MaximumRedirection -ne 0 -or !$UseBasicParsing -or $Headers.Pragma -ne 'no-cache') {
+    if ($Uri.GetLeftPart([UriPartial]::Authority) -cne $expectedOrigin -or
+        $MaximumRedirection -ne 0 -or !$UseBasicParsing -or $Headers.Pragma -ne 'no-cache' -or
+        $Headers['Cache-Control'] -ne 'no-store, no-cache') {
         throw 'Unexpected request options.'
     }
     $response = @{ StatusCode = 200; Headers = @{ 'Cache-Control' = 'no-cache, no-store' } }
     switch ($Uri.AbsolutePath) {
-        '/FareQuote' {
+        '/Calculator' {
+            if ($Method -or $Body) { throw 'Expected a calculator GET only.' }
             Set-Variable -Scope 1 -Name $SessionVariable -Value 'fixture-cookie'
-            $response.Content = '<input name="__RequestVerificationToken" type="hidden" value="fixture-token">'
-            if ($fault -eq 'token') { $response.Content = '' }
+            $response.Content = '<body data-route-source="database">'
+            if ($fault -eq 'frontend') { $response.Content = '<body data-route-source="demo">' }
+            if ($fault -ne 'token') { $response.Content += '<input name="__RequestVerificationToken" type="hidden" value="fixture-token">' }
         }
         { $_ -in '/FareMatrix/EJeep', '/FareMatrix/Traditional' } {
-            $vehicle, $base, $reduced = if ($_ -eq '/FareMatrix/EJeep') {
-                'Modern', '24.25', '19.25'
-            } else { 'Traditional', '20.00', '16.00' }
+            $vehicle, $base, $reduced, $badge = if ($_ -eq '/FareMatrix/EJeep') {
+                'Modern', '24.25', '19.25', 'App-published'
+            } else { 'Traditional', '20.00', '16.00', 'LTFRB' }
+            if ($fault -eq 'demo') { $badge = 'Demo' }
             $response.Content = @"
-<span class="matrix-badge">FareLang</span><summary>$vehicle Jeepney</summary>
+<span class="matrix-badge">$badge</span><summary>$vehicle Jeepney</summary>
 <small>Matrix version 1</small><time datetime="2026-09-28"></time>
 <tr><th scope="row">7</th><td>&#x20B1;$base</td><td>&#x20B1;$reduced</td></tr>
 "@
@@ -32,43 +36,57 @@ function Invoke-WebRequest {
             }
             $key = "$($Body.Type) $($Body.PassengerType)"
             $requests.Add($key)
-            $price, $rate, $off, $total = switch ($key) {
-                'Modern Regular'      { '24.25', '0',  '0.00', '24.25' }
-                'Modern Student'      { '24.25', '20', '5.00', '19.25' }
-                'Traditional Regular' { '20.00', '0',  '0.00', '20.00' }
-                'Traditional Student' { '20.00', '20', '4.00', '16.00' }
+            $vehicle, $passenger, $price, $rate, $off, $total = switch ($key) {
+                'Modern Regular'      { 1, 0, 24.25, 0,  0, 24.25 }
+                'Modern Student'      { 1, 1, 24.25, 20, 5, 19.25 }
+                'Traditional Regular' { 0, 0, 20,    0,  0, 20 }
+                'Traditional Student' { 0, 1, 20,    20, 4, 16 }
                 default { throw 'Wrong quote request.' }
             }
-            $response.Content = @"
-<section class="quote-result" aria-labelledby="breakdown-title">
-<h2>Fare breakdown</h2><p id="fare-result">$($Body.Type) jeepney &middot; $($Body.PassengerType) &middot; 7 km</p>
-<table><tr><th>Regular fare</th><td>&#8369;$price</td></tr>
-<tr><th>Discount ($rate%)</th><td>&#8369;$off</td></tr>
-<tr><th>Final fare</th><td><strong>&#8369;$total</strong></td></tr></table>
-<p>Estimated</p><small>Matrix version 1 &middot; Effective September 28, 2026</small>
-<a>View fare matrix</a></section>
-"@
+            $response.Headers['Content-Type'] = 'application/json; charset=utf-8'
+            $quote = @{
+                regularFare = $price
+                fareMatrixVersion = 1
+                fareMatrixEffectiveDate = '2026-09-28'
+                jeepneyType = $vehicle
+                passengerType = $passenger
+                distanceKm = 7
+                discountPercentage = $rate
+                finalFare = $total
+                discountAmount = $off
+            }
             switch ($fault) {
                 'cache'    { $response.Headers['Cache-Control'] = 'public' }
                 'redirect' { $response.StatusCode = 302 }
-                'demo'     { $response.Content = $response.Content.Replace('<h2>', '<strong>Demo fares only</strong><h2>') }
-                'date'     { $response.Content = $response.Content.Replace('September 28', 'September 29') }
-                'version'  { $response.Content = $response.Content.Replace('version 1', 'version 2') }
-                'discount' { $response.Content = $response.Content.Replace('20%', '10%') }
-                'fare'     { $response.Content = $response.Content.Replace('19.25', '19.50') }
-                'vehicle'  { $response.Content = $response.Content.Replace('Modern', 'Traditional') }
+                'html'     { $response.Headers['Content-Type'] = 'text/html' }
+                'date'     { $quote.fareMatrixEffectiveDate = '2026-09-29' }
+                'version'  { $quote.fareMatrixVersion = 2 }
+                'discount' { $quote.discountPercentage = 10 }
+                'fare'     { $quote.finalFare = 19.50 }
+                'vehicle'  { $quote.jeepneyType = 0 }
+                'passenger' { $quote.passengerType = 1 }
+                'distance' { $quote.distanceKm = 6 }
+                'regular'  { $quote.regularFare = 24 }
+                'missing'  { $quote.Remove('discountAmount') }
+                'string'   { $quote.discountAmount = '0' }
+                'boolean'  { $quote.passengerType = $false }
             }
+            $response.Content = $quote | ConvertTo-Json -Compress
+            if ($fault -eq 'array') { $response.Content = "[$($response.Content)]" }
         }
         default { throw 'Unexpected path.' }
     }
     $response
 }
 
-foreach ($fault in 'none','token','matrix','cache','redirect','demo','date','version','discount','fare','vehicle') {
+$expectedOrigin = 'https://localhost:7044'
+$faults = 'token','matrix','cache','redirect','demo','date','version','discount','fare','vehicle',
+    'html','passenger','distance','regular','missing','string','boolean','array','frontend'
+foreach ($fault in @('none') + $faults) {
     $requests = [Collections.Generic.List[string]]::new()
     try { $output = & "$PSScriptRoot/Check-121Quotes.ps1" }
     catch {
-        if ($fault -eq 'none' -or $_.Exception.Message -notmatch '^(Missing quote form token|Expected an uncached|Unexpected (Modern|Traditional))') { throw }
+        if ($fault -eq 'none' -or $_.Exception.Message -notmatch '^(Missing anonymous form token|Expected the database calculator|Expected an uncached|Unexpected (Modern|Traditional))') { throw }
         continue
     }
     if ($fault -ne 'none') { throw "Accepted fault $fault." }
@@ -76,4 +94,13 @@ foreach ($fault in 'none','token','matrix','cache','redirect','demo','date','ver
         throw 'Did not check all four quotes.'
     }
 }
-'PASS for the offline v1 replay and ten rejected faults.'
+$fault = 'none'
+$expectedOrigin = 'http://127.0.0.1:5123'
+& "$PSScriptRoot/Check-121Quotes.ps1" -Origin $expectedOrigin | Out-Null
+try {
+    & "$PSScriptRoot/Check-121Quotes.ps1" -Origin 'https://localhost.example.invalid:7044'
+    throw 'Accepted a remote origin.'
+} catch [System.Management.Automation.ParameterBindingException] {
+    # The origin must be rejected before issuing any requests.
+}
+"PASS for both loopback origins and $($faults.Count) rejected response faults."
