@@ -130,7 +130,17 @@ Both E.4.2 and E.4.3 retained version identity 309 and rule identity 3091, previ
 
 The [#113 evidence](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7833572511) at `c521757` records 47 validation tests, five transaction simulations and five LocalDB tests passing. The SQL tests cover duplicate, malformed and orphan trips, post-fare rollback with identity detection, and interruption followed by fresh commit and duplicate rejection. They use synthetic in-memory input. Rejecting reuse on drift is a passing safety test, while the unchanged full rehearsal still fails. These tests are separate from the 354 offline checks.
 
-[Decision requested from Ace](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7833613193). Keep strict unchanged-state checks until a disposable-target policy is explicitly approved. Never reset identities to mask a difference. Keep the commit target separate from rehearsal targets.
+### Disposable rehearsal policy
+
+Under the delegated team decision, reserve a different fresh database for each identity-consuming run. [Coordination and ownership](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7835095047). E.4.1 remains the unchanged-target proof. E.4.2 requires the injected checkpoint after both identity tables. E.4.3 requires full field, view and identity-headroom checks before rollback. Require acknowledged rollback, independently verified empty tables and views, unchanged schema and history, and both before/after identity values. A counter difference still fails the strict check. Record the difference separately and retire the target permanently from use. Never reseed or automatically retry. Any other discrepancy or uncertain transaction outcome blocks progress.
+
+### Named-instance preparation
+
+The migration subtree at revision 8bf2e25 matched b233c96. A first empty target recorded EF Core 10.0.14 instead of the pinned 10.0.15. The gate rejected it before grants or import. It is retired. Use the verified 10.0.15 runtime from the original baseline for this execution. Check the resolved dependency in the build output before provisioning. An identical migration tree alone does not pin the runtime.
+
+Three fresh SQL Server 17 rehearsal destinations (identity failure, full synthetic rollback and approved-source rollback) passed the official schema check and the original empty baseline comparison. All three produced SHA-256 778B98EBE81714023377F8CA6E512F324D166771BA132B15F5E3BDDBEAAD3654. The schema guard also compared 22 check definitions, both view definitions, five trusted foreign keys and two pristine identities. Setup used the provisioning identity. Restricted-session checks and execution on these destinations remain pending. No operational target was provisioned.
+
+Keep the stock fixture guard intact. For same-instance isolation use separately reviewed private builds, each pinned to one unused database, one rehearsal mode and the local Windows-authenticated instance. Match the verification scripts to that exact destination. Never accept an arbitrary target override.
 
 ## Operational backup, cutover and recovery · Proposed
 
@@ -144,7 +154,7 @@ The [#113 evidence](https://github.com/Lanceace5432/FareLang/issues/99#issuecomm
 - [x] Synthetic selection, restricted sessions, schema repeatability and empty baselines verified.
 - [x] Unexpected timeout rollback compared independently. Offline remediation verified.
 - [x] Verified the restricted PostgreSQL source and reviewed the E.4.1, E.4.4 and E.4.5 passes.
-- [ ] Resolve E.4.2 and E.4.3 against the agreed identity policy. Verify inherited access on other local instances separately if authorized.
+- [ ] Capture restricted E.4.2 and E.4.3 evidence under the disposable policy. Verify inherited access on other local instances separately if authorized.
 - [x] Confirm #97/#98 merged into `revision`.
 - [ ] Verify #99 against the integrated branch, reconcile the SQL Server destination with #120 and track integration of #113.
 - [x] Approved manifest, extract provenance, nine source counts, pilot evidence and selected dump values verified.
