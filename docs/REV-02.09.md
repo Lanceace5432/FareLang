@@ -272,6 +272,28 @@ WHERE OBJECT_SCHEMA_NAME(object_id) = N'farelang'
 ORDER BY TableName, name;
 ```
 
-**Local comparison · 18 December 2026.** The migrated SQL Server Express schema matched the nine primary keys, five relationships, 75 column definitions, 14 indexes and 22 checks above. The verification script returned seven result sets through both `sqlcmd` and the SQL Server Management Objects library installed with SSMS 22. The comparison used schema metadata only.
+### SSMS verification results
+
+On 18 December 2026, we ran the [schema script](verify-sql-server-schema.sql) and both catalog queries above in the **SSMS 22 query editor** on a local SQL Server Express demo database. All seven script results and both catalog checks matched the ERD and dictionary for [#118](https://github.com/Lanceace5432/FareLang/issues/118).
+
+| Result | Observed in SSMS |
+|---|---|
+| 1–2 · Migration and target | One migration, `20261217190243_InitialSqlServer`. The selected database had one fare version, two fare rules and no publications, transit rows or review evidence. Both views were empty. |
+| 3–4 · Objects and columns | Nine application tables and two views. All 75 column definitions matched, including nullability, precision, scale, collations and the single default. |
+| 5 · Index keys | Nine primary keys in the documented column order and five secondary indexes. The unique status index filtered on `Status = 0`. |
+| 6–7 · Relationships and checks | Five foreign keys and 22 checks, all enabled and trusted. Only the link from versions to rules cascaded on delete. All updates used `NO ACTION`. |
+| Identity and index queries | Both `Id` columns used seed 1 and increment 1. The nine primary keys were clustered and the five secondary indexes were nonclustered. |
+
+The application totals exclude EF history. The earlier `sqlcmd` and SQL Server Management Objects checks also returned seven result sets.
 
 [#103](https://github.com/Lanceace5432/FareLang/issues/103) covers the post-import data comparison. Recheck these definitions if [#99](https://github.com/Lanceace5432/FareLang/issues/99) or [#120](https://github.com/Lanceace5432/FareLang/issues/120) changes the transit schema.
+
+### App and SSMS connection
+
+For [#96](https://github.com/Lanceace5432/FareLang/issues/96), we followed the [connection check](../README.md#check-the-sql-server-connection) on the same database. The server and database names from [verify-sql-server.sql](verify-sql-server.sql) in SSMS both matched the app’s `--check-database` output. The first connection timed out. A local shared-memory connection succeeded, then the original README settings also passed on retry.
+
+With only the legacy connection configured, the app exited with code 1 and named the required `ConnectionStrings:FareLangSqlServer` setting without printing the legacy value. All 12 [SQL Server setup tests](../FareLang/FareLang.Tests/SqlServerSetupTests.cs) passed on `414341f`, including the scoped context and missing or invalid configuration cases. To repeat the tests after building, run this from the repository root.
+
+```powershell
+dotnet test FareLang/FareLang.Tests --no-build --filter "FullyQualifiedName~SqlServerSetupTests"
+```
