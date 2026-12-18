@@ -2,7 +2,7 @@
 
 FareLang is an ASP.NET Core MVC app for estimating Metro Manila jeepney fares. Choose two stops or enter a distance, select a Traditional or Modern jeepney, and compare regular and discounted fares.
 
-In the calculator, select **Enter distance** to estimate a trip from 1 to 50 km in 0.1 km steps using the same published prices as the stop calculator.
+In **Details**, choose **Location** and **Destination** from the searchable dropdowns. The destination list follows the direction of travel. The fare and map update as soon as both stops are selected. For a manual estimate, select **Distance** and enter 1 to 50 km in 0.1 km steps.
 
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 
@@ -25,7 +25,7 @@ The launcher reads the Windows user's encrypted credential from `%LOCALAPPDATA%\
 
 The [verification run](docs/REV-02.12.md) used an isolated restore for the test publication. See the [SQL checkpoints](docs/REV-02.08.md) and [transit comparison](docs/REV-02.11.md) for the results.
 
-The rider API exposes two pilot directions from the 65 imported routes. Distances remain estimates. Use **Enter distance** to check fares. The map shows local stops and pilot lines by default. To request street tiles from OpenStreetMap, open **Layers** and select **Street map (online)**.
+The rider API exposes two pilot directions from the 65 imported routes. Search **Location** for additional boarding stops from the bundled maps. Distances remain estimates. Select the **Distance** card to check a manual fare. The map shows local stops and pilot lines by default. To request street tiles from OpenStreetMap, open **Layers** and select **Street map (online)**.
 
 On a new machine without the provisioned copy, use the frontend or sample database instructions below.
 
@@ -130,7 +130,7 @@ After preparing the sample database, check the local certificate with `dotnet de
 dotnet run --project FareLang/FareLang --no-build --launch-profile https
 ```
 
-1. Open [Calculator](https://localhost:7044/Calculator) and select **Enter distance** with route data loaded. Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
+1. Open [Calculator](https://localhost:7044/Calculator) and select the **Distance** card. Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
 2. Compare the result with the 7 km row in the [Modern](https://localhost:7044/FareMatrix/EJeep) guide. The [Traditional guide](https://localhost:7044/FareMatrix/Traditional) shows ₱20.00 regular and ₱16.00 discounted at 7 km.
 3. For stop selection, [check route data](#check-route-data). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) until transit data is imported.
 
@@ -210,7 +210,7 @@ On [`75ed392`](https://github.com/Lanceace5432/FareLang/commit/75ed3925562e50b03
 |---|---|
 | Port 5020 is in use | Stop the other launch profile with **Ctrl+C**. Start one profile at a time. |
 | The database cannot be opened | Check `UseSqlServer` in `Data/SqlServerSetup.cs`, the local SQL Server service and `ConnectionStrings__FareLangSqlServer` in this shell. Repeat the [connection check](#check-the-sql-server-connection) before starting the app. |
-| The calculator shows old data | Check `/api/routes` on the same port, then use **Refresh routes**. The browser may be using a saved snapshot. |
+| The calculator shows old data | Check `/api/routes` on the same port. The calculator refreshes in the background. If a connection fails, reconnect or select **Retry**. |
 | The map shows stops without streets | Select **Layers → Street map (online)** for OpenStreetMap tiles. Only this optional background and external links such as the LTFRB form need the internet. |
 | Login is unavailable | Use the `https` profile, verify that the local owner is configured and restart the app after changing User Secrets. |
 
