@@ -8,7 +8,7 @@ namespace FareLang.Tests;
 public sealed class TransferTransactionSimulationTests
 {
     [TestCase("stage", "stage rollback inspect", "synthetic interruption")]
-    [TestCase("commit", "stage commit rollback inspect", "Reconcile")]
+    [TestCase("commit", "stage commit rollback inspect", "reconcile independently")]
     [TestCase("stage rollback", "stage rollback", "Outcome unknown")]
     [TestCase("commit rollback", "stage commit rollback", "Outcome unknown")]
     [TestCase("stage inspect", "stage rollback inspect", "could not be verified")]
@@ -33,6 +33,9 @@ public sealed class TransferTransactionSimulationTests
         Assert.That(calls, Is.EqualTo(expected.Split(' ')));
         Assert.That(error!.Message, Does.Contain(reason));
         if (failures != "stage")
+        {
             Assert.That(error, Is.TypeOf<TransferException>());
+            Assert.That(error!.Message, Does.Contain("Do not replay the import"));
+        }
     }
 }
