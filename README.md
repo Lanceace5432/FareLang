@@ -2,7 +2,7 @@
 
 <img align="right" src="FareLang/FareLang/wwwroot/images/fare-matrix/traditional-mobile.png" width="22%" alt="Traditional jeepney">
 
-**Magkano po?** FareLang helps Metro Manila commuters estimate jeepney fares. Pick two stops or enter a distance to compare regular and discounted fares for traditional and modern jeepneys.
+**Magkano po?** FareLang helps Metro Manila commuters estimate jeepney fares. Pick two stops to compare regular and discounted fares for traditional and modern jeepneys.
 
 **[Open FareLang](https://farelang.vercel.app/)** · [Calculator](https://farelang.vercel.app/Calculator) · [Traditional guide](https://farelang.vercel.app/FareMatrix/Traditional) · [Modern guide](https://farelang.vercel.app/FareMatrix/EJeep)
 
@@ -12,7 +12,7 @@
 
 ## Try a fare
 
-In the calculator, choose **Distance** and enter **7 km**.
+Choose a boarding stop and destination in **Details**, then select the jeepney and passenger types. The map shows the trip distance. For comparison, the **7 km** row in each fare guide gives these example prices.
 
 | Jeepney | Regular | Discounted |
 | :--- | ---: | ---: |

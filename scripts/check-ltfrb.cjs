@@ -15,14 +15,12 @@ async function check(browser, mobile, path) {
     try {
         const page = await context.newPage();
         page.setDefaultTimeout(60000);
-        const entry = await page.goto(path, { waitUntil: 'domcontentloaded' });
+        const entry = await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
         assert.equal(entry.status(), 200);
-        if (path === '/Calculator') {
-            if (mobile) await page.click('#sheetToggle');
+        if (mobile) await page.click('#sheetToggle');
+        if (path === 'stops') {
             await page.fill('#locationInput', 'Plaza Lawton');
             await page.fill('#destinationInput', 'PITX (arrival)');
-        } else {
-            await page.fill('#DistanceKm', '7');
         }
         const link = page.getByRole('link', { name: 'Report a problem to LTFRB', exact: true });
         assert.equal(await link.getAttribute('href'), destination);
@@ -79,7 +77,7 @@ async function check(browser, mobile, path) {
     try {
         console.log(base.origin, 'Chrome', browser.version());
         for (const mobile of [false, true]) {
-            for (const path of ['/Calculator', '/FareQuote']) {
+            for (const path of ['empty', 'stops']) {
                 try {
                     if (!await check(browser, mobile, path)) process.exitCode ||= 2;
                 } catch (error) {

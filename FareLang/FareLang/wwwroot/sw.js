@@ -1,6 +1,6 @@
 // Cache only the anonymous shell and its public local assets. External street
 // tiles, authenticated pages, API responses and form posts stay out of this cache.
-const cacheName = 'farelang-calculator-v41';
+const cacheName = 'farelang-calculator-v42';
 const streets = '/maps/metro-manila-20261218.pmtiles';
 const shell = '/Calculator/Offline';
 const assets = [
@@ -26,7 +26,8 @@ self.addEventListener('install', event => {
             if (path === shell) {
                 const html = await response.clone().text();
                 if (!html.includes('id="destinationOptions"') || html.includes('id="coverageTrip"') ||
-                    !html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
+                    html.includes('id="openDistance"') || !html.includes('id="routeNotice"') ||
+                    html.includes('__RequestVerificationToken'))
                     throw new Error('Invalid offline calculator');
             } else if (response.headers.get('content-type')?.includes('text/html')) {
                 throw new Error('Unexpected page instead of calculator asset');

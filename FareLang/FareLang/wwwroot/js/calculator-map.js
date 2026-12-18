@@ -1,4 +1,4 @@
-import { fetchRoutes, fetchFares, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
+import { fetchRoutes, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
 import { batches } from './coverage-index.js';
 import { mappedOrigins, stopChoices, tripFare, visitStops } from './coverage.js';
 import { stopDropdown } from './stop-dropdown.js';
@@ -13,7 +13,6 @@ const points = { origin: null, destination: null };
 const pesos = amount => '₱' + amount.toFixed(2);
 const savedTime = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 let snapshot = savedRoutes(source);
-let fareOnly = null;
 let saved = true;
 let activeRefresh = null;
 let selecting = 'origin';
@@ -256,42 +255,8 @@ document.querySelectorAll('.toggle-input').forEach(input => input.addEventListen
     else renderFare();
 }));
 
-function renderDistance() {
-    const vehicle = $('distanceVehicle').value;
-    const rates = (snapshot ?? fareOnly)?.data;
-    const table = rates?.estimateFares?.[vehicle];
-    const input = $('distanceKm');
-    $('distanceGuide').href = '/FareMatrix/' + (vehicle === 'Modern' ? 'EJeep' : 'Traditional');
-    $('distanceResult').hidden = true;
-    const invalid = !input.validity.valid && (!input.validity.valueMissing || input.validity.badInput);
-    input.setAttribute('aria-invalid', String(invalid));
-    $('distanceError').textContent = !table ? 'Rates unavailable. Reconnect and reload.'
-        : invalid ? 'Use a distance from 1 to 50 km with at most one decimal place.' : '';
-    if (!table || !input.validity.valid) return;
-
-    // The server publishes both prices for each tenth of a kilometre.
-    const index = Math.round(input.valueAsNumber * 10) - 1;
-    const regular = table.regular[index];
-    const total = $('distancePassenger').value === 'Regular' ? regular : table.discounted[index];
-    $('distanceTotal').textContent = pesos(total);
-    $('distanceBreakdown').textContent = 'Regular ' + pesos(regular) + ' · Discount ' + pesos(regular - total);
-    const prefix = source === 'demo' ? 'Demo' : 'Published';
-    $('distanceVersion').textContent = saved ? savedWarning()
-        : prefix + ' matrix v' + rates.version + ' · Effective ' + rates.effectiveDate;
-    $('distanceResult').hidden = false;
-}
-
-$('openDistance').addEventListener('click', () => {
-    $('distanceVehicle').value = document.querySelector('[name=vehicle]:checked').value;
-    $('distancePassenger').value = $('passengerDiscounted').checked ? 'Discounted' : 'Regular';
-    renderDistance();
-    $('distanceDialog').showModal();
-});
-$('distanceDialog').addEventListener('input', renderDistance);
-$('closeDistance').addEventListener('click', () => $('distanceDialog').close());
-
 function savedWarning() {
-    return 'Saved ' + savedTime.format((snapshot ?? fareOnly).savedAt) + '.\nFares may be outdated.';
+    return 'Saved ' + savedTime.format(snapshot.savedAt) + '.\nFares may be outdated.';
 }
 
 function showStatus(message, retry = false, detail = '') {
@@ -304,8 +269,6 @@ function showStatus(message, retry = false, detail = '') {
 let connections;
 function renderSnapshot(cached) {
     saved = cached;
-    $('openDistance').disabled = !snapshot.data.estimateFares;
-    if ($('distanceDialog').open) renderDistance();
     const nextStops = labelStops(snapshot.data);
     databaseOrigins = stopChoices(nextStops, snapshot.data.journeys)('origin');
     if (pendingBatches.size) loadOrigins();
@@ -334,12 +297,6 @@ function showUnavailable(reason) {
         showStatus(navigator.onLine ? 'Fares may be outdated' : 'Offline · Fares may be outdated', true, savedWarning());
         return;
     }
-    if (fareOnly) {
-        saved = true;
-        if ($('distanceDialog').open) renderDistance();
-        showStatus('Routes unavailable.', true);
-        return;
-    }
     const offline = !navigator.onLine;
     const message = offline ? 'Offline'
         : reason === 'urn:farelang:no-routes' ? 'No routes available yet'
@@ -362,19 +319,6 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
         next = await fetchRoutes(source, 20000, currentFareVersion, request);
     } catch (error) {
         if (activeRefresh !== request) return;
-        // A publication can be available before any route data has been imported.
-        if (!snapshot && error.status === 503 && error.cause !== 'urn:farelang:no-fares') {
-            const rates = await fetchFares(source, request).catch(() => null);
-            if (activeRefresh !== request) return;
-            if (rates) {
-                fareOnly = rates;
-                saved = false;
-                $('openDistance').disabled = false;
-                if ($('distanceDialog').open) renderDistance();
-                showStatus('Routes unavailable.', true);
-                return;
-            }
-        }
         showUnavailable(error.cause);
         return;
     } finally {
@@ -384,7 +328,6 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
         }
     }
     if (next && !request.signal.aborted) {
-        fareOnly = null;
         snapshot = next;
         renderSnapshot(false);
         showStatus('');
