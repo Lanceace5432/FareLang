@@ -5,13 +5,6 @@ const baseURL = new URL(process.argv[2] || 'http://localhost:5020').origin;
 const trips = Array.from({ length: 6 }, (_, i) =>
     require('../FareLang/FareLang/wwwroot/coverage/osm-20261206-' + (i + 1) + '.json').trips).flat();
 
-async function chooseTrip(page, id) {
-    await page.selectOption('#coverageTrip', String(id));
-    await page.waitForSelector('#locationInput:enabled');
-    assert.equal(await page.inputValue('#coverageTrip'), String(id));
-    assert.equal(await page.textContent('#fareAmount'), '—');
-}
-
 // Compare every offered interval with the v1 Modern rule. Exercise one
 // entire selection in the rendered Details panel for each direction below.
 async function checkPairs({ trips, data }) {
@@ -56,16 +49,19 @@ async function checkCalculator(page, km, amount) {
 }
 
 async function desktop(page) {
-    const ids = await page.locator('#coverageTrip option:not([value=""])').evaluateAll(opts => opts.map(o => Number(o.value)));
-    assert.deepEqual(ids.sort(), trips.map(t => t.id).sort());
+    assert.equal(await page.locator('#coverageTrip').count(), 0);
     const data = await (await page.request.get('/api/routes')).json();
     const totals = await page.evaluate(checkPairs, { trips, data });
     assert.deepEqual(totals, { priced: 21424, held: 5459 });
     await page.check('#vehicleModern');
     for (const { id, visits, line } of trips) {
-        await chooseTrip(page, id);
         await page.click('#locationInput');
-        await page.locator('#locationOptions [role=option]').first().click();
+        if (id === 9279638 || id === 9279677) {
+            const name = id === 9279638 ? 'PITX (departure)' : 'Plaza Lawton';
+            await page.locator('#locationOptions').getByRole('option', {name, exact: true}).click();
+        } else {
+            await page.click('#locationOptions [data-stop-id="' + id + ':0"]');
+        }
         await page.click('#destinationInput');
         const options = page.locator('#destinationOptions [role=option]');
         const exits = visits.filter((v, i) => i && !v.role.endsWith('_entry_only') &&
@@ -90,8 +86,8 @@ async function desktop(page) {
 async function mobile(page) {
     async function openBaclaran() {
         await page.click('#sheetToggle');
-        await chooseTrip(page, 15094000);
-        await page.focus('#locationInput');
+        await page.fill('#locationInput', 'Baclaran (toward Sucat');
+        await page.waitForSelector('#locationOptions [data-stop-id="15094000:0"]');
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('Enter');
         await page.keyboard.press('Tab');
@@ -121,7 +117,7 @@ async function mobile(page) {
     await page.context().setOffline(false);
     await page.waitForSelector('#retryRoutes[hidden]', { state: 'attached' });
     await checkCalculator(page, 13.316, '₱31.50');
-    await chooseTrip(page, '');
+    await page.fill('#locationInput', 'Plaza Lawton');
     assert.equal(await page.inputValue('#destinationInput'), '');
     console.log('Phone keyboard, discount, offline reload, reconnect and reset passed');
 }

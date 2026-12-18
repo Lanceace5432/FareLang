@@ -1,6 +1,6 @@
 // The menu lives outside the scrolling Details panel so it can open above
 // a field on a phone without resizing the sheet or clipping the last rows.
-export function stopDropdown(input, choices, onChange) {
+export function stopDropdown(input, choices, onChange, selected) {
     const menu = document.getElementById(input.getAttribute('aria-controls'));
     const panel = input.closest('.panel');
     const error = document.getElementById(input.id + 'Error');
@@ -51,15 +51,16 @@ export function stopDropdown(input, choices, onChange) {
     }
 
     function open(query = '') {
-        options = choices().filter(stop => stop.label.toLowerCase().includes(query));
+        options = choices(query).filter(stop => (stop.optionLabel ?? stop.label).toLowerCase().includes(query));
         if (!options.length) return close();
         menu.replaceChildren(...options.map((stop, index) => {
             const item = document.createElement('div');
             item.id = menu.id + '-' + index;
             item.className = 'dropdown-item';
             item.setAttribute('role', 'option');
-            item.setAttribute('aria-selected', String(input.value === stop.label));
-            item.textContent = stop.label;
+            item.dataset.stopId = stop.id;
+            item.setAttribute('aria-selected', String(selected()?.id === stop.id));
+            item.textContent = stop.optionLabel ?? stop.label;
             item.addEventListener('click', event => {
                 commit(stop);
                 if (event.pointerType === 'touch') input.blur();
@@ -70,7 +71,7 @@ export function stopDropdown(input, choices, onChange) {
         menu.classList.add('show');
         input.setAttribute('aria-expanded', 'true');
         position();
-        if (isOpen()) highlight(options.findIndex(stop => stop.label === input.value));
+        if (isOpen()) highlight(options.findIndex(stop => stop.id === selected()?.id));
     }
 
     menu.addEventListener('mousedown', event => event.preventDefault());
@@ -81,7 +82,7 @@ export function stopDropdown(input, choices, onChange) {
     });
     input.addEventListener('input', () => {
         const query = input.value.trim().toLowerCase();
-        const match = choices().find(stop => stop.label.toLowerCase() === query);
+        const match = choices(query).find(stop => (stop.optionLabel ?? stop.label).toLowerCase() === query);
         // Edits must invalidate the previous price immediately, even before blur.
         onChange(match ?? null);
         if (match) close();
@@ -89,7 +90,7 @@ export function stopDropdown(input, choices, onChange) {
     });
     input.addEventListener('blur', () => {
         close();
-        if (input.value && !choices().some(stop => stop.label.toLowerCase() === input.value.trim().toLowerCase())) {
+        if (input.value && !selected()) {
             input.setAttribute('aria-invalid', 'true');
             error.textContent = input.id === 'destinationInput' && document.getElementById('locationInput').value
                 ? 'Choose a later stop in this direction.' : 'Choose a stop from the list.';
@@ -115,5 +116,10 @@ export function stopDropdown(input, choices, onChange) {
     window.addEventListener('resize', position);
     window.visualViewport?.addEventListener('resize', position);
     window.visualViewport?.addEventListener('scroll', position);
-    return close;
+    function refresh() {
+        if (document.activeElement === input && (isOpen() || (input.value && !selected()))) {
+            open(selected() ? '' : input.value.trim().toLowerCase());
+        }
+    }
+    return { close, refresh };
 }

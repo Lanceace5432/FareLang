@@ -2,7 +2,7 @@
 
 FareLang is an ASP.NET Core MVC app for estimating Metro Manila jeepney fares. Choose two stops or enter a distance, select a Traditional or Modern jeepney, and compare regular and discounted fares.
 
-In **Details**, pick a route, then choose **Location** and **Destination** from the searchable dropdowns. The destination list follows the direction of travel. The fare and map update as soon as both stops are selected. For a manual estimate, select **Distance** and enter 1 to 50 km in 0.1 km steps.
+In **Details**, choose **Location** and **Destination** from the searchable dropdowns. The destination list follows the direction of travel. The fare and map update as soon as both stops are selected. For a manual estimate, select **Distance** and enter 1 to 50 km in 0.1 km steps.
 
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 

@@ -1,6 +1,6 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v34';
+const cacheName = 'farelang-calculator-v35';
 const shell = '/Calculator/Offline';
 const assets = [
     '/lib/leaflet/leaflet.css', '/lib/leaflet/leaflet.js',
@@ -22,7 +22,8 @@ self.addEventListener('install', event => {
             if (!response.ok) throw new Error('Calculator asset unavailable');
             if (path === shell) {
                 const html = await response.clone().text();
-                if (!html.includes('id="destinationOptions"') || !html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
+                if (!html.includes('id="destinationOptions"') || html.includes('id="coverageTrip"') ||
+                    !html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
                     throw new Error('Invalid offline calculator');
             } else if (response.headers.get('content-type')?.includes('text/html')) {
                 throw new Error('Unexpected page instead of calculator asset');

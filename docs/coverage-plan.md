@@ -1,8 +1,8 @@
 # BE-22 · Explore mapped trips offline
 
-**Six snapshots for 65 complete trips.** The route picker in **Details** starts with the database stops. Choose a specific direction to limit the map and both stop dropdowns to that route. Click or type in **Location** and **Destination**, then use the arrow keys and Enter to select a stop. The fare and map update directly. The first route option restores the database stops. Switching routes clears both stops and keeps the passenger type.
+**Six snapshots for 65 complete trips.** In **Details**, choose a boarding stop in **Location**. The menu includes the database stops and the starting stops of additional directions. Type to search intermediate stops too. Where names repeat, use the direction shown beside the stop. Choose a reachable **Destination** by tapping it or using the arrow keys and Enter. Changing to a different direction clears the destination and keeps the passenger type.
 
-The six map files carry no prices or approvals. The [reviewed BE-04 export](BE-04.md) supplies 26,971 forward pairs, of which 26,883 are selectable after boarding, alighting and identical-location exclusions. The calculator loads one mapped direction at a time and leaves the [server limits](../FareLang/FareLang/Services/RouteSnapshot.cs) unchanged.
+The six map files carry no prices or approvals. The [reviewed BE-04 export](BE-04.md) supplies 26,971 forward pairs, of which 26,883 are selectable after boarding, alighting and identical-location exclusions. The calculator indexes boarding stops from the map files, displays one active route at a time and leaves the [server limits](../FareLang/FareLang/Services/RouteSnapshot.cs) unchanged.
 
 ## Modern estimates
 

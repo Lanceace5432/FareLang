@@ -61,24 +61,7 @@ body {
 .panel > * { flex-shrink: 0; }
 
 .details-heading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
     margin-bottom: 16px;
-}
-
-#coverageTrip {
-    min-width: 0;
-    width: auto;
-    flex: 1;
-    font-weight: 600;
-    color: var(--color-accent-blue);
-    background-color: #eff5ff;
-    border: 1px solid #d5e3f9;
-    border-radius: 12px;
-    text-overflow: ellipsis;
-    padding-left: 10px;
-    cursor: pointer;
 }
 
 .tab {
@@ -776,6 +759,7 @@ button.map-card strong {
 
     .tab {
         display: flex;
+        width: 100%;
         align-items: center;
         justify-content: space-between;
         gap: 6px;
@@ -784,9 +768,6 @@ button.map-card strong {
         font-size: 1.125rem;
         cursor: pointer;
     }
-
-    .left-col:not(.open) .tab { width: 100%; }
-    .left-col.open #coverageTrip { min-height: 40px; }
 
     .route-notice { order: -2; }
 
@@ -798,7 +779,7 @@ button.map-card strong {
     body.fare-expanded .locate-btn { display: none; }
     .left-col.open .chev { transform: rotate(180deg); }
 
-    .left-col:not(.open) :is(.field-label, .field, .passenger-picker, #coverageTrip, .stop-error) {
+    .left-col:not(.open) :is(.field-label, .field, .passenger-picker, .stop-error) {
         display: none;
     }
 

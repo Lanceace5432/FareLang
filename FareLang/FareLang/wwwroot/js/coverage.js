@@ -1,4 +1,3 @@
-import { batches } from './coverage-index.js';
 import { modernMapQuote, matchJourney, canShowFare } from './calculator-data.js';
 
 // Visit indices preserve the direction and distinguish repeated stops on loops.
@@ -41,26 +40,21 @@ export function tripFare(data, trip, start, end) {
     } : {};
 }
 
-// SHA-256 is pinned per batch in the generated index, including offline responses.
-export async function readTrip(id) {
-    const batch = batches.find(b => b.routes.some(r => r.id === id));
+// The database already supplies the two PITX–Lawton directions. Keep the
+// remaining boarding visits searchable without adding a separate route field.
+export async function mappedOrigins(batch) {
     const response = await fetch(batch.path, {
         credentials: 'omit', integrity: batch.integrity, redirect: 'error', signal: AbortSignal.timeout(10000)
     });
     if (!response.ok) throw new Error('Map data unavailable');
     const { trips } = await response.json();
-    const trip = trips.find(t => t.id === id);
-    if (!trip) throw new Error('Missing trip');
-    return trip;
-}
-
-export function routeOptions() {
-    return batches.flatMap(b => b.routes)
-        .sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to) || a.name.localeCompare(b.name))
-        .map(r => {
-            const direction = r.from === r.to ? r.from + ' via ' + r.via : r.from + ' → ' + r.to;
-            return new Option(direction + ' · ' + r.name, r.id);
-        });
+    return trips.flatMap(trip => {
+        if (trip.id === 9279677 || trip.id === 9279638) return [];
+        const route = batch.routes.find(r => r.id === trip.id);
+        const direction = route.from === route.to ? 'via ' + route.via : 'toward ' + route.to;
+        return visitStops(trip).filter(s => exits(trip.visits, s.index).length)
+            .map(stop => ({ ...stop, trip, direction, routeName: route.name }));
+    });
 }
 
 // Preserve visit order even on loops. A name is never used as a journey key.

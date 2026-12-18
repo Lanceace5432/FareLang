@@ -12,9 +12,8 @@ async function check(browser, mobile) {
     await page.route('https://tile.openstreetmap.org/**', route => route.abort());
     async function open() {
         if (mobile) await page.click('#sheetToggle');
-        await page.waitForSelector('#coverageTrip:enabled');
-        assert.equal(await page.locator('#coverage, #coverageUse, #exploreTrips, datalist').count(), 0);
-        assert.equal(await page.locator('#coverageTrip option:not([value=""])').count(), 65);
+        await page.waitForSelector('#locationInput:enabled');
+        assert.equal(await page.locator('#coverage, #coverageUse, #exploreTrips, #coverageTrip, .details-heading select, datalist').count(), 0);
     }
     const tap = selector => mobile ? page.tap(selector) : page.click(selector);
     async function pick(kind, name) {
@@ -44,20 +43,11 @@ async function check(browser, mobile) {
         assert.equal(await page.inputValue('#destinationInput'), '');
         await tap('#destinationInput');
         const exits = await page.locator('#destinationOptions [role=option]').allTextContents();
-        assert.deepEqual(exits, ['Aseana Square', await page.inputValue('#coverageTrip') ? 'PITX' : 'PITX (arrival)']);
+        assert.deepEqual(exits, ['Aseana Square', 'PITX (arrival)']);
         await page.keyboard.press('Escape');
         assert.ok(await page.isHidden('#destinationOptions'));
         assert.ok(await page.isVisible('#locationInput'));
     }
-    async function change(id) {
-        await page.selectOption('#coverageTrip', id);
-        await page.waitForSelector('#locationInput:enabled');
-        assert.equal(await page.inputValue('#coverageTrip'), id);
-        assert.equal(await page.inputValue('#locationInput'), '');
-        assert.equal(await page.inputValue('#destinationInput'), '');
-        assert.equal(await page.textContent('#fareAmount'), '—');
-    }
-
     try {
         await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => !!navigator.serviceWorker.controller);
@@ -71,28 +61,27 @@ async function check(browser, mobile) {
             assert.equal(await page.textContent('#distText'), '2.455 km');
             assert.equal(await page.textContent('#fareAmount'), '₱17.00');
         }
-        await change('9279677');
-        await checkDampaTrip();
+
         await ctx.setOffline(true);
         await page.waitForFunction(() => !navigator.onLine);
         const reload = await page.reload({ waitUntil: 'domcontentloaded' });
         assert.ok(reload.fromServiceWorker());
         await open();
-        for (const id of ['15094003', '14879891', '21273269', '20671724', '11381594', '9279638']) {
-            await change(id);
+        for (const id of ['15094003', '14879891', '21273269', '20671724', '11381594', '15094000']) {
             await tap('#locationInput');
-            assert.ok(await page.locator('#locationOptions [role=option]').count());
-            await page.keyboard.press('Escape');
+            await tap('#locationOptions [data-stop-id="' + id + ':0"]');
+            assert.equal(await page.textContent('#fareAmount'), '—');
+            assert.equal(await page.inputValue('#destinationInput'), '');
         }
-        await pick('location', 'PITX');
+        await pick('location', 'PITX (departure)');
         await pick('destination', 'Plaza Lawton');
         assert.equal(await page.textContent('#distText'), '11.473 km');
         assert.ok(await page.isVisible('.route-sketch'));
         await ctx.setOffline(false);
         await page.waitForSelector('#routeNotice[hidden]', {state: 'attached'});
-        assert.equal(await page.inputValue('#coverageTrip'), '9279638');
+        assert.equal(await page.inputValue('#locationInput'), 'PITX (departure)');
         assert.equal(await page.textContent('#distText'), '11.473 km');
-        await change('');
+        await checkDampaTrip();
         assert.deepEqual(errors, []);
         console.log(mobile ? 'Pixel 7 emulation passed' : 'Desktop passed');
     } finally { await ctx.close(); }
