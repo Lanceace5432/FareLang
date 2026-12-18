@@ -42,12 +42,13 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         if (!confirmed) ModelState.AddModelError("", "Confirm publication before saving changes.");
         try
         {
-            await using var transaction = await db.Database.BeginTransactionAsync();
             await service.LoadContextAsync(model);
             if (model.LatestPublishedDate != expectedDate)
                 return StaleDraft();
             if (!ModelState.IsValid) return View(nameof(Manage), model);
 
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await db.LockPublicationAsync(expectedDate);
             var revision = await service.SaveAsync(model, actor);
             await service.PublishAsync(revision, confirmed, actor);
             await transaction.CommitAsync();

@@ -1,12 +1,14 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v31';
+const cacheName = 'farelang-calculator-v32';
 const shell = '/Calculator/Offline';
 const assets = [
     '/lib/leaflet/leaflet.css', '/lib/leaflet/leaflet.js',
     '/fonts/inter.woff2', '/fonts/jockey-one.woff2',
     '/lib/bootstrap/dist/css/bootstrap.min.css', '/lib/bootstrap/dist/js/bootstrap.bundle.min.js',
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
+    '/js/coverage.js', '/js/coverage-path.js', '/js/coverage-index.js', '/css/coverage.css',
+    ...Array.from({ length: 6 }, (_, i) => '/coverage/osm-20261206-' + (i + 1) + '.json'),
     '/css/public.css', '/css/mobile-tabs.css', '/css/calculator.css',
     '/images/admin-login/logo-mark.png'
 ];
@@ -20,7 +22,7 @@ self.addEventListener('install', event => {
             if (!response.ok) throw new Error('Calculator asset unavailable');
             if (path === shell) {
                 const html = await response.clone().text();
-                if (!html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
+                if (!html.includes('id="coverageUse"') || !html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
                     throw new Error('Invalid offline calculator');
             } else if (response.headers.get('content-type')?.includes('text/html')) {
                 throw new Error('Unexpected page instead of calculator asset');
@@ -54,6 +56,10 @@ self.addEventListener('fetch', event => {
     if (!navigation && !assets.includes(url.pathname)) return;
 
     event.respondWith((async () => {
+        if (url.pathname.startsWith('/coverage/')) {
+            const cached = await (await caches.open(cacheName)).match(url.pathname);
+            if (cached) return cached;
+        }
         try {
             const response = await fetch(request, { signal: AbortSignal.timeout(4500) });
             if (response.status < 500) return response;

@@ -33,7 +33,7 @@ async function walk(browser, width, height, mobile) {
         await key('Tab');
         assert.equal(await item(':focus').innerText(), 'Skip to main content');
         await key('Enter');
-        assert(await item('#rider-main:focus').count());
+        assert(await item('#main-content:focus').count());
     }
 
     try {
@@ -63,10 +63,11 @@ async function walk(browser, width, height, mobile) {
         assert(await item('#passengerDiscounted').isChecked());
         assert.notEqual(await origin.getAttribute('aria-invalid'), 'true');
         assert.equal(await item('#locationInputError').innerText(), '');
-        assert.match(await item('#distanceStatus').innerText(), /10 km/);
-        assert.equal(await item('#eligibilityStatus').innerText(), 'Demo only');
+        assert.match(await item('#distText').innerText(), /10 km/);
+        assert.equal(await item('#fareLabel').innerText(), 'ESTIMATED FARE');
         assert.equal(await item('#fareAmount').innerText(), '₱25.00');
-        assert.match(await item('#fareBreakdown').innerText(), /₱31\.50.*₱6\.50/);
+        const values = await Promise.all(['#regularAmount', '#discountAmount'].map(id => item(id).innerText()));
+        assert.deepEqual(values, ['₱31.50', '₱6.50']);
         await capture('trip');
         if (mobile) {
             await key('Escape');

@@ -3,6 +3,9 @@
 @{
     Layout = null;
     var vehicle = Model.IsModern ? "Modern Jeepney" : "Traditional Jeepney";
+    var demo = Environment.IsEnvironment("Frontend");
+    var audited = Model.MatchesAuditedGuide;
+    var rateLabel = demo ? "Demo" : audited ? "LTFRB" : Model.Version is null ? "FareLang" : "App-published";
     var artwork = Model.IsModern ? "modern.png" : "traditional.png";
     var mobileArtwork = Model.IsModern ? "modern-mobile.png" : "traditional-mobile.png";
     var mobileArtworkWidth = Model.IsModern ? 213 : 207;
@@ -25,9 +28,20 @@
         <main id="main-content" tabindex="-1" class="matrix-content">
             <section class="matrix-banner" aria-labelledby="matrix-title">
                 <div class="matrix-banner-copy">
-                    <span class="matrix-badge">@(Environment.IsEnvironment("Frontend") ? "Demo" : Model.MatchesAuditedGuide ? "LTFRB" : "FareLang")</span>
+                    <span class="matrix-badge">@rateLabel</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p><span class="d-md-none">LTFRB jeepney fares</span><span class="d-none d-md-inline">Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.</span></p>
+                    @if (Model.IsModern)
+                    {
+                        <p>Air-conditioned modern and electric jeepneys only.</p>
+                    }
+                    else if (audited && !demo)
+                    {
+                        <p><span class="d-md-none">LTFRB jeepney fares</span><span class="d-none d-md-inline">Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.</span></p>
+                    }
+                    else
+                    {
+                        <p>Traditional jeepney fares</p>
+                    }
                 </div>
                 <div class="matrix-art" aria-hidden="true">
                     <picture>
@@ -96,7 +110,7 @@
                         <img src="~/images/fare-matrix/info.png" alt="" />
                         <p>Source · @(Model.SourceLink?.Host ?? version.Source)</p>
                     </div>
-                    @if (Model.MatchesAuditedGuide)
+                    @if (audited)
                     {
                         var guideId = Model.IsModern ? "1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO" : "15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF";
                         <a class="matrix-pdf" href="https://drive.google.com/file/d/@guideId/view"

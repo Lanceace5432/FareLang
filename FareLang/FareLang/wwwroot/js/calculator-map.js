@@ -1,4 +1,6 @@
-import { fetchRoutes, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
+import { fetchRoutes, fetchFares, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
+import { setupCoverage, tripFare } from './coverage.js';
+import { segmentLine } from './coverage-path.js';
 
 const $ = id => document.getElementById(id);
 const source = document.body.dataset.routeSource;
@@ -9,10 +11,12 @@ const points = { origin: null, destination: null };
 const pesos = amount => '₱' + amount.toFixed(2);
 const savedTime = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 let snapshot = savedRoutes(source);
+let fareOnly = null;
 let saved = true;
 let activeRefresh = null;
 let selecting = 'origin';
 let stops = [];
+let mappedTrip = null;
 let map, routeLayer, stopLayer, pinLayer, messageTimer;
 
 function showMessage(text) {
@@ -39,11 +43,44 @@ function setStops(list) {
     pointsChanged();
 }
 
+function useTrip(trip, start, end, name) {
+    const path = trip && snapshot.data.paths?.['MJ_OSM_' + trip.id];
+    // Pilot trips use the original platforms and the server's review status.
+    mappedTrip = path ? null : trip;
+    const list = mappedTrip ? trip.visits.map((visit, index) => {
+        const duplicate = trip.visits.some((v, i) => i !== index &&
+            v.name.toLowerCase() === visit.name.toLowerCase());
+        return { ...visit, index, id: trip.id + ':' + index,
+            label: duplicate ? visit.name + ' (stop ' + (index + 1) + ')' : visit.name };
+    }) : labelStops(snapshot.data);
+    const stopAt = i => path ? list.find(s => s.id === path.stopIds[i]) : list[i];
+    points.origin = trip ? stopAt(start) : null;
+    points.destination = trip ? stopAt(end) : null;
+    $('mappedTrip').hidden = !mappedTrip;
+    $('mappedTripName').textContent = mappedTrip ? name : '';
+    if (trip) $('vehicleModern').checked = true;
+    else inputs.origin.value = inputs.destination.value = '';
+    for (const input of Object.values(inputs)) {
+        input.removeAttribute('aria-invalid');
+        $(input.id + 'Error').textContent = '';
+    }
+    selecting = 'origin';
+    setStops(list);
+    if (trip) $('fareAmount').focus();
+    else inputs.origin.focus();
+}
+
+const updateCoverage = setupCoverage(() => snapshot && { data: snapshot.data, saved }, useTrip);
+$('clearMappedTrip')?.addEventListener('click', () => useTrip(null));
+
 function renderFare() {
     const { origin, destination } = points;
     const vehicle = document.querySelector('[name=vehicle]:checked').value;
     const discounted = $('passengerDiscounted').checked;
-    const { journey, quote, path: estimatePath } = fareForStops(snapshot?.data, origin, destination, vehicle);
+    const { journey, quote, path: estimatePath } = mappedTrip
+        ? (origin && destination && vehicle === 'Modern'
+            ? tripFare(snapshot.data, mappedTrip, origin.index, destination.index) : {})
+        : fareForStops(snapshot?.data, origin, destination, vehicle);
     const distance = journey?.distanceKm;
     const straightLine = quote?.straightLineKm;
     const mapped = quote?.mappedKm;
@@ -77,11 +114,17 @@ function renderFare() {
         else if (!origin) hint = 'Choose an origin.';
         else if (!destination) hint = 'Choose a destination.';
         else if (origin.id === destination.id) hint = 'Choose two different stops.';
+        else if (mappedTrip && vehicle !== 'Modern') hint = 'Choose Modern for this mapped trip.';
+        else if (mappedTrip) hint = 'Choose a later stop in this direction.';
         else hint = 'No fare for this trip. Try another stop.';
     }
     $('tripHint').classList.toggle('no-fare', Boolean(snapshot && origin && destination && !fare));
     $('tripHint').textContent = hint;
-    const path = estimatePath ?? journeyPath(snapshot?.data, journey);
+    let path = mappedTrip ? null : estimatePath ?? journeyPath(snapshot?.data, journey);
+    if (mappedTrip && quote) {
+        const line = segmentLine(mappedTrip, origin.index, destination.index);
+        if (line) path = { line, stops: stops.slice(origin.index, destination.index + 1).map(s => s.id) };
+    }
     if (map) {
         routeLayer.clearLayers();
         const selected = new Set(path?.stops);
@@ -191,7 +234,8 @@ document.querySelectorAll('.toggle-input').forEach(input => input.addEventListen
 
 function renderDistance() {
     const vehicle = $('distanceVehicle').value;
-    const table = snapshot?.data.estimateFares?.[vehicle];
+    const rates = (snapshot ?? fareOnly)?.data;
+    const table = rates?.estimateFares?.[vehicle];
     const input = $('distanceKm');
     $('distanceGuide').href = '/FareMatrix/' + (vehicle === 'Modern' ? 'EJeep' : 'Traditional');
     $('distanceResult').hidden = true;
@@ -209,7 +253,7 @@ function renderDistance() {
     $('distanceBreakdown').textContent = 'Regular ' + pesos(regular) + ' · Discount ' + pesos(regular - total);
     const prefix = source === 'demo' ? 'Demo' : 'Published';
     $('distanceVersion').textContent = saved ? savedWarning()
-        : prefix + ' matrix v' + snapshot.data.version + ' · Effective ' + snapshot.data.effectiveDate;
+        : prefix + ' matrix v' + rates.version + ' · Effective ' + rates.effectiveDate;
     $('distanceResult').hidden = false;
 }
 
@@ -223,7 +267,7 @@ $('distanceDialog').addEventListener('input', renderDistance);
 $('closeDistance').addEventListener('click', () => $('distanceDialog').close());
 
 function savedWarning() {
-    return 'Saved ' + savedTime.format(snapshot.savedAt) + '.\nFares may be outdated.';
+    return 'Saved ' + savedTime.format((snapshot ?? fareOnly).savedAt) + '.\nFares may be outdated.';
 }
 
 function showStatus(message, retry = false) {
@@ -236,6 +280,11 @@ function renderSnapshot(cached) {
     saved = cached;
     $('openDistance').disabled = !snapshot.data.estimateFares;
     if ($('distanceDialog').open) renderDistance();
+    updateCoverage();
+    if (mappedTrip) {
+        renderFare();
+        return;
+    }
     const nextStops = labelStops(snapshot.data);
     // A fare-only change should leave the viewport, pins and open platform picker alone.
     if (nextStops.length === stops.length && nextStops.every((stop, index) => {
@@ -250,18 +299,23 @@ function renderSnapshot(cached) {
 }
 
 function showUnavailable(reason) {
+    $('retryRoutes').disabled = false;
     if (snapshot) renderSnapshot(true);
+    else if (fareOnly) {
+        saved = true;
+        if ($('distanceDialog').open) renderDistance();
+    }
     const offline = !navigator.onLine;
     const message = offline ? 'Offline'
         : reason === 'urn:farelang:no-routes' ? 'No routes available yet'
         : reason === 'urn:farelang:no-fares' ? 'Fares unavailable'
         : 'Routes and fares unavailable';
-    if (snapshot) showStatus(message + ' · ' + savedWarning(), !offline);
+    if (snapshot || fareOnly) showStatus(message + ' · ' + savedWarning(), true);
     else showStatus(offline ? 'Offline. Connect to load routes and fares.' : message + '.', !offline);
 }
 
 async function refresh(currentFareVersion = null, reconnecting = false) {
-    if (!navigator.onLine) return showUnavailable();
+    if (!navigator.onLine && !reconnecting) return showUnavailable();
     if (activeRefresh && !reconnecting) return;
     // A mobile connection can return before the old network reports failure.
     // Give the new connection its own unconditional request immediately.
@@ -269,13 +323,26 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
     const request = new AbortController();
     activeRefresh = request;
     $('retryRoutes').disabled = true;
-    if (!snapshot) showStatus('Loading routes and fares…');
-    else if (saved) showStatus('Updating routes and fares…');
+    if (!snapshot && !fareOnly) showStatus('Loading routes and fares…');
+    else if (saved) showStatus('Updating routes and fares… ' + savedWarning());
     let next;
     try {
         next = await fetchRoutes(source, 20000, currentFareVersion, request);
     } catch (error) {
         if (activeRefresh !== request) return;
+        // A publication can be available before any route data has been imported.
+        if (!snapshot && error.status === 503 && error.cause !== 'urn:farelang:no-fares') {
+            const rates = await fetchFares(source, request).catch(() => null);
+            if (activeRefresh !== request) return;
+            if (rates) {
+                fareOnly = rates;
+                saved = false;
+                $('openDistance').disabled = false;
+                if ($('distanceDialog').open) renderDistance();
+                showStatus('Routes unavailable. Enter a distance instead.', true);
+                return;
+            }
+        }
         showUnavailable(error.cause);
         return;
     } finally {
@@ -285,6 +352,7 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
         }
     }
     if (next && !request.signal.aborted) {
+        fareOnly = null;
         snapshot = next;
         renderSnapshot(false);
         showStatus('');
@@ -292,7 +360,7 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
 }
 
 if (snapshot && navigator.onLine) renderSnapshot(true);
-$('retryRoutes').addEventListener('click', () => refresh());
+$('retryRoutes').addEventListener('click', () => refresh(null, true));
 window.addEventListener('online', () => {
     refresh(null, true);
     loadMap();

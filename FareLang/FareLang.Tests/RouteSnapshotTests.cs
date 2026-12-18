@@ -410,13 +410,15 @@ public sealed class RouteSnapshotTests
         Assert.Contains(snapshot.Journeys, j => j.Vehicle == "Traditional" && j.Confidence == "Not verified");
     }
 
-    [Fact]
-    public async Task MissingPublicationReturnsAnActionableErrorWithoutDemoPrices()
+    [Theory]
+    [InlineData("/api/routes")]
+    [InlineData("/api/fares")]
+    public async Task MissingPublicationReturnsAnActionableErrorWithoutDemoPrices(string endpoint)
     {
         await using var app = CreateHost(null, []);
         await app.StartAsync();
         using var client = app.GetTestClient();
-        using var response = await client.GetAsync("/api/routes");
+        using var response = await client.GetAsync(endpoint);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("urn:farelang:no-fares", body.GetProperty("type").GetString());

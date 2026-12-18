@@ -10,6 +10,7 @@
 
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
 </head>
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
@@ -36,6 +37,11 @@
                         <button type="button" id="retryRoutes" class="btn btn-link" hidden>Retry</button>
                     </div>
 
+                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
+                    <div id="mappedTrip" hidden>
+                        <strong id="mappedTripName"></strong>
+                        <button type="button" id="clearMappedTrip">Clear route</button>
+                    </div>
                     <label class="field-label" for="locationInput">Location</label>
                     <input id="locationInput" class="field form-control" type="text"
                            aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
@@ -53,7 +59,7 @@
                     <div class="fare-card" data-stop-fares>
                         <div class="fare-label" id="fareLabel">FARE PRICE</div>
                         <span class="badge" id="fareBadge">Regular</span>
-                        <div class="fare-amount" id="fareAmount" aria-live="polite">—</div>
+                        <div class="fare-amount" id="fareAmount" aria-live="polite" tabindex="-1">—</div>
                         <small id="fareBreakdown">
                             <span>Regular <span id="regularAmount">-</span></span>
                             <span aria-hidden="true">&middot;</span>
@@ -191,6 +197,7 @@
         });
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
+    <partial name="_Coverage" />
     <dialog id="distanceDialog" aria-labelledby="distanceTitle">
         <button type="button" id="closeDistance" class="btn-close float-end" aria-label="Close"></button>
         <h2 id="distanceTitle">Manual estimate</h2>

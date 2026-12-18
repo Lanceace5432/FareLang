@@ -211,6 +211,10 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         Assert.Contains("Matrix version 2", html);
         Assert.Contains($"datetime=\"{today:yyyy-MM-dd}\"", html);
         Assert.Contains($"href=\"{source}\"", html);
+        Assert.Contains("App-published", html);
+        Assert.DoesNotContain("Official fare rates", html);
+        Assert.DoesNotContain("View LTFRB Fare Matrix PDF", html);
+        if (route == "EJeep") Assert.Contains("Air-conditioned modern and electric jeepneys only", html);
         Assert.DoesNotContain("Future guide", html);
         Assert.DoesNotContain("Draft guide", html);
         Assert.DoesNotContain("Internal note", html);

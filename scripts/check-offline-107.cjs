@@ -39,6 +39,7 @@ async function check(browser, width, height) {
         await page.route(api, route => route.fulfill({status:503, json:{type:'urn:farelang:no-fares'}}), {times:1});
         await retry.click();
         await status('Fares unavailable');
+        await page.route(new URL('/api/fares', baseURL).href, route => route.fulfill({status:503}), {times:1});
         await page.route(api, route => route.fulfill({status:503, body:'temporary failure'}), {times:1});
         await retry.click();
         await status('Routes and fares unavailable');
@@ -57,6 +58,9 @@ async function check(browser, width, height) {
         assert.deepEqual(initial.data, await response.json());
         const pilot = initial.data.source === 'database';
         await reloadOffline();
+        await status('Fares may be outdated');
+        assert(await retry.isVisible() && await retry.isEnabled());
+        await retry.click();
         await status('Fares may be outdated');
         const stamp = await page.evaluate(t =>
             new Intl.DateTimeFormat('en-PH', {dateStyle:'medium', timeStyle:'short'}).format(t), initial.savedAt);
