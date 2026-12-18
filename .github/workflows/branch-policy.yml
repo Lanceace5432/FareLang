@@ -1,4 +1,5 @@
 name: Branch policy
+run-name: "Check PR #${{ github.event.pull_request.number }} into ${{ github.base_ref }}"
 
 on:
   pull_request:

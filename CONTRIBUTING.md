@@ -12,6 +12,18 @@ Start a short-lived branch from `dev`. Open a pull request back to `dev`, even t
 
 `main` is the default branch and holds reviewed releases. Keep all five branches after merging. Leave `revision` unchanged as a reference for earlier work. These branches organize reviews. They do not deploy the app.
 
+## Move an existing checkout to dev
+
+If you previously worked on `revision`, save any local edits first. From a clean checkout, run
+
+```sh
+git fetch origin
+git switch dev
+git pull --ff-only origin dev
+```
+
+If your work is already on a topic branch, keep it there. Choose `dev` as the PR base and check the **Files changed** tab for unexpected differences before review.
+
 ## Start a change
 
 Use `<type>/<issue>-<short-description>` with lowercase words separated by hyphens. Choose `feature`, `fix`, `docs`, `qa` or `chore`. Use `qa/` for test changes because Git reserves the name `test` for the shared branch.
