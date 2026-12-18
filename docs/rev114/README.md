@@ -1,6 +1,18 @@
 # Rider and administrator regression results
 
-**Candidate** [PR #157](https://github.com/Lanceace5432/FareLang/pull/157) with revision at 8eb1452. The rider and SQL pilot runs used fab7a7f. The administrator retest used 12bf0c8, which changed only the editor view. Chrome 159.0.8154.59 on Windows. Desktop and emulated phone dimensions are CSS pixels. The rider tests used the local two-direction SQL Server pilot. Each admin walkthrough used a new LocalDB database, an ephemeral test administrator and synthetic fares. All account details are masked.
+## Post-merge verification
+
+Tested [revision at 84116cf](https://github.com/Lanceace5432/FareLang/commit/84116cf1fd4b34aff37b4fa8ab484ed6539bc20a) after #157 and #170 merged. Chrome 159.0.8154.59 ran on Windows with SQL Server LocalDB. The application tree matched revision. The screenshots below are from the earlier candidate runs and use masked account details.
+
+| Check | Viewports in CSS pixels | Post-merge result |
+| --- | --- | --- |
+| Pilot and both guides | 1440 × 900, 390 × 844, 1366 × 900, 412 × 839 | The SQL API supplied 157 journeys. All 24 manual comparisons and both 50-row guides passed. |
+| Admin and navigation | 1440 × 900, 390 × 844 | Passed on fresh isolated databases. Login, preview, validation, confirmed publication, stale HTTP 409, reload and sign-out worked. |
+| Offline and mapped trips | 1440 × 900, 390 × 844, 1366 × 900, 412 × 839 | Missing and cached data, retry, reconnect, keyboard transfer and all 46 priced handoffs passed. The explorer checked 42,848 prices and 5,459 unpriced pairs. |
+| Optional sample publication | 1440 × 900, 390 × 844 | Passed using the #158 fixture from a separate checkout. The saved discount estimate changed from ₱16 to ₱19.25 on reconnect and the selected trip stayed intact. |
+| External reporting | 1366 × 900, 412 × 839 | The four handoffs sent the expected GET without query, body or referrer. LTFRB returned HTTP 403. Its external form remains unverified. |
+
+The earlier pilot screenshots used fab7a7f and the administrator retest used 12bf0c8. Each admin walkthrough uses a new LocalDB database, a temporary administrator and synthetic fares.
 
 ## #104 · Trip selection and fare checks
 
@@ -58,7 +70,9 @@ Tested on Windows in Chrome 159.0.8154.59 with `revision` at `8eb1452`, the #157
 | #107 | A rider offline during publication keeps the earlier quote. Reconnecting updates it without changing the stops or passenger type. | The saved discount fare stayed at ₱16. Reconnecting fetched v2 and showed ₱19.25 on the same trip with a ₱24 regular fare. The saved response matched the live API, and the warning cleared. [Desktop](sample-reconnected-1440.png) · [Phone](sample-reconnected-390.png) |
 | #122 | Internal links, fragments and form controls work. Protected pages require sign-in and retired paths stay unavailable. | Passed on both widths. Both reporting paths sent the expected external GET without a query, body or referrer. LTFRB returned 403 on desktop and after a 307 on mobile. Its form remains unverified. |
 
-Use a checkout containing #157, #158 and these scripts. Run `node scripts/check-workflows-114.cjs --sample` for the administrator and offline rider test. For the read-only rider tests, start `node scripts/check-sql-123.cjs --serve-sample` and run these in a second terminal.
+The standard run below works independently of #158. For the optional sample test, run `node scripts/check-workflows-114.cjs --sample` when the fixture is present. If #158 is in a separate checkout, pass its directory as the next argument, for example `node scripts/check-workflows-114.cjs --sample ../FareLang-sql`. The application always builds from the current repository. Only the sample loader and SQL fixture come from that checkout.
+
+For read-only rider tests, start `node ../FareLang-sql/scripts/check-sql-123.cjs --serve-sample` from the current repository and run these in a second terminal.
 
 ~~~powershell
 node scripts/check-rider-104.cjs http://localhost:5125
@@ -70,7 +84,7 @@ node scripts/check-ltfrb.cjs http://localhost:5125
 
 ## Reproduce
 
-Use the candidate application, this PR's scripts, Chrome, Node.js with Playwright Core, .NET 10, SQL Server LocalDB and sqlcmd. Restore the solution first. The admin script creates and removes its own test databases. The rider script expects the initial two-direction SQL pilot served locally. It only reads data. Set `RIDER_SCREENSHOTS=1` to capture rider evidence.
+Use Chrome, Node.js with Playwright Core, .NET 10, SQL Server LocalDB and sqlcmd. Restore the solution first. The admin script creates and removes its own test databases. The rider script expects the initial two-direction SQL pilot served locally. It only reads data. Set `RIDER_SCREENSHOTS=1` to capture rider evidence.
 
 ~~~powershell
 dotnet restore FareLang/FareLang.slnx
@@ -89,6 +103,6 @@ The combined solution with #157 at 12bf0c8 and [#170](https://github.com/Lanceac
 
 For #124, this is dreinotfound's walkthrough. [Adelaine's four matching captures](https://github.com/Lanceace5432/FareLang/blob/e6528e2/docs/rev124/adelaine/HANDOFF.md) independently cover login and the hidden-rate case on fab7a7f at 1366 × 768 and 375 × 812. Her other 19 screenshots cover earlier builds.
 
-## Open dependencies
+## Separate import verification
 
-This is candidate evidence. Repeat after #157 integrates with revision. #114 depends on #104, #106 and #107. The full approved-import checks in #90 and #123 still need #120 and the matching browser and redacted SSMS evidence. A separate read-only database check must confirm a non-default imported route. The bundled explorer and pilot cannot establish that.
+The integrated workflow retest is complete. The approved-import checks in #90 and #123 still need #120 and the matching browser and redacted SSMS evidence. A separate read-only database check must confirm a non-default imported route. The bundled explorer and sample data cannot establish that.

@@ -9,8 +9,16 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright-core');
 
 const app = path.resolve('FareLang/FareLang');
-const sample = process.argv.includes('--sample');
-const fixture = sample ? require(path.resolve('scripts/samples/seed-transit.cjs')) : null;
+const [mode, sampleRoot] = process.argv.slice(2);
+assert(process.argv.length === 2 || (mode === '--sample' && process.argv.length <= 4),
+    'Usage: node scripts/check-workflows-114.cjs [--sample [path-to-158-checkout]]');
+const sample = mode === '--sample';
+// The app under test always comes from the current checkout, even if the fixture lives in a separate one.
+const loader = path.resolve(sampleRoot || '.', 'scripts/samples/seed-transit.cjs');
+if (sample && !fs.existsSync(loader)) {
+    throw new Error('Sample data requires the #158 fixture. Pass --sample followed by its checkout directory.');
+}
+const fixture = sample ? require(loader) : null;
 const output = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fl114-'));
 const evidence = path.resolve(process.env.QA_EVIDENCE || (sample ? path.join(output, 'sample') : 'docs/rev114'));
 const dll = path.join(output, 'FareLang.dll');
