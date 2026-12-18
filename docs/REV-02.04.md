@@ -26,13 +26,27 @@ dotnet run --project tools/FareLang.Transfer.Offline
 if ($LASTEXITCODE) { throw 'Offline checks failed' }
 ```
 
-The [offline checks](../tools/FareLang.Transfer/ValidationScenarios.md) use synthetic data. The [fixture lab](../tools/FareLang.Transfer/fixtures/README.md) is optional. Its credentials, database names and rehearsal modes are reserved for synthetic cases.
+The [offline checks](../tools/FareLang.Transfer/ValidationScenarios.md) use synthetic data. Before opening SQL Server, the approved snapshot check requires at least two visits per trip and exactly 26,971 forward pairs across all 65 trips. The regression changes four trip lengths while keeping both the visit and pair totals fixed. It accepts a two-visit trip and rejects a one-visit trip, matching SSMS error 51993.
+
+The [fixture lab](../tools/FareLang.Transfer/fixtures/README.md) is optional. Its credentials, database names and rehearsal modes are reserved for synthetic cases.
+
+## Record the empty destination before enabling writes
+
+Use an independent read-only session on the designated database. Run the [schema report](verify-sql-server-schema.sql). Keep its output private. Require a single history row for `20261217190243_InitialSqlServer` and zero rows in all nine application tables and both views. Record the actual `ProductVersion` alongside the provisioning build. The rehearsal reported `10.0.15` while the stock project references EF Core `10.0.14`. Resolve any difference with the provisioner before proceeding. The post-load report checks the migration ID alone.
+
+Check the identity counters separately. Require exactly two rows, `FareMatrixVersions.Id` and `FareRules.Id`, both with a NULL `last_value`. Stop if metadata is missing or either counter has advanced, even if the tables are empty.
+
+```sql
+SELECT OBJECT_NAME(object_id) AS TableName, name AS ColumnName, last_value
+FROM sys.identity_columns
+WHERE OBJECT_SCHEMA_NAME(object_id) = N'farelang';
+```
 
 ## One-time transfer
 
 1. Confirm one executor and the authoritative snapshot with its custodian. Preserve the original service, private backup and approved manifest. Record the freeze time and account for later writes. If the approved dataset has changed, reconcile it and review the baseline before continuing.
 2. Confirm the team's recovery decision and release authorization. Full archive restoration remains unverified. The revised issue scopes the local transfer separately from disaster recovery. The handoff records no approved exception to the operational hold. Keep any decision, private launch materials and account details outside the repository.
-3. Check the **designated** empty destination against the [schema guide](REV-02.02.md). Use `--schema-only` for initial provisioning. Sample seeding occupies the destination. Verify migration `20261217190243_InitialSqlServer`, the handoff's EF history product version `10.0.15`, empty tables and views, and two unused identities. The stock app references EF Core 10.0.14, so check the actual provisioning build and history. Confirm the local instance and restricted accounts privately.
+3. Confirm the local instance and restricted accounts privately. If provisioning is needed, follow the [schema guide](REV-02.02.md) with `--schema-only`. Sample seeding occupies the destination. [Record the empty destination](#record-the-empty-destination-before-enabling-writes) before granting temporary writes.
 4. For the approved run, supply the following variables to the importer process only. Clear all fixture and rehearsal settings. The importer reads the verified PostgreSQL subset using a read-only repeatable-read transaction. Raw CSV files and Markdown reports cannot serve as the database connection.
 
 | Variable | Value |
