@@ -1,5 +1,6 @@
 using System.Data;
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using FareLang.Data;
 using FareLang.Services;
 using Microsoft.Data.SqlClient;
@@ -9,12 +10,27 @@ using Assert = NUnit.Framework.Assert;
 
 namespace FareLang.Tests;
 
-[Explicit("Requires local SQL Server Express with permission to create temporary databases.")]
+[Explicit("Requires a local SQL Server instance with permission to create and drop test databases.")]
 [Category("SqlServer")]
 [NonParallelizable]
 public sealed class SqlServerMigrationIntegrationTests
 {
-    private string _database = null!;
+    private string _instance = @".\SQLEXPRESS";
+    private string _database = string.Empty;
+
+    [OneTimeSetUp]
+    public void SelectLocalInstance()
+    {
+        var instance = Environment.GetEnvironmentVariable("FARELANG_TEST_SQL_INSTANCE")?.Trim();
+        if (string.IsNullOrEmpty(instance)) return;
+
+        // Only the local instance can change. The fixture owns the database name and authentication.
+        if (!Regex.IsMatch(instance, @"\A(?:\.|localhost|\(localdb\))\\[a-z0-9_-]+\z",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            throw new InvalidOperationException(
+                @"Set FARELANG_TEST_SQL_INSTANCE to a local instance such as .\SQLEXPRESS or (localdb)\MSSQLLocalDB.");
+        _instance = instance;
+    }
 
     [SetUp]
     public async Task CreateEmptyDatabase()
@@ -25,8 +41,12 @@ public sealed class SqlServerMigrationIntegrationTests
     }
 
     [TearDown]
-    public Task RemoveTestDatabase() =>
-        ExecuteOnMasterAsync($"DROP DATABASE [{_database}]");
+    public async Task RemoveTestDatabase()
+    {
+        if (_database.Length == 0) return;
+        await ExecuteOnMasterAsync($"DROP DATABASE [{_database}]");
+        _database = string.Empty;
+    }
 
     [TestCase("--schema-only", 0, 0)]
     [TestCase("--migrate", 1, 2)]
@@ -68,6 +88,14 @@ public sealed class SqlServerMigrationIntegrationTests
         // Keep one connection per context for the repeated reads and writes. No pooled sessions survive teardown.
         await db.Database.OpenConnectionAsync();
         var repository = new FareMatrixRepository(db);
+
+        // The seed is published v1. Publishing v2 must not collide with it or occupy the draft slot.
+        var nextVersion = NewDraft();
+        nextVersion.EffectiveDate = new DateOnly(2026, 12, 1);
+        nextVersion.Rules.Add(new() { JeepneyType = JeepneyType.Modern, BaseFare = 18m, RatePerKm = 2.50m });
+        await repository.SaveDraftAsync(nextVersion);
+        await repository.PublishAsync(nextVersion, "Local test", new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc));
+
         var draft = NewDraft();
         await repository.SaveDraftAsync(draft);
         var second = NewDraft();
@@ -80,12 +108,18 @@ public sealed class SqlServerMigrationIntegrationTests
         AssertSqlError(conflict!.InnerException, 2601, "IX_FareMatrixVersions_Status");
         await using var reader = Context();
         await reader.Database.OpenConnectionAsync();
+        var published = await reader.FareMatrixVersions
+            .Where(version => version.Status == FareMatrixStatus.Published)
+            .OrderBy(version => version.VersionNumber)
+            .Select(version => version.VersionNumber)
+            .ToArrayAsync();
+        Assert.That(published, Is.EqualTo(new[] { 1, 2 }));
         var remaining = await new FareMatrixRepository(reader).GetDraftAsync();
         Assert.That(remaining!.Id, Is.EqualTo(draft.Id));
         Assert.That(remaining.Revision, Is.EqualTo(draft.Revision));
         Assert.That(remaining.Rules.Single().BaseFare, Is.EqualTo(15.37m));
         Assert.That(remaining.Rules.Single().RatePerKm, Is.EqualTo(2.09m));
-        Assert.That(await reader.FareRules.CountAsync(), Is.EqualTo(3));
+        Assert.That(await reader.FareRules.CountAsync(), Is.EqualTo(5));
     }
 
     [Test]
@@ -170,9 +204,14 @@ public sealed class SqlServerMigrationIntegrationTests
         Assert.That(tables[2].Select("type_desc = 'USER_TABLE'"), Has.Length.EqualTo(10));
         Assert.That(tables[2].Select("type_desc = 'VIEW'"), Has.Length.EqualTo(2));
         Assert.That(tables[4].Select("is_disabled = true"), Is.Empty);
-        var statusIndex = tables[4].Select("IndexName = 'IX_FareMatrixVersions_Status'").Single();
+        var statusIndex = tables[4].Select(
+            "TableName = 'FareMatrixVersions' AND IndexName = 'IX_FareMatrixVersions_Status'").Single();
+        Assert.That(statusIndex["ColumnName"], Is.EqualTo("Status"));
         Assert.That(statusIndex["is_unique"], Is.True);
-        Assert.That(statusIndex["filter_definition"], Is.Not.EqualTo(DBNull.Value));
+        // SQL Server adds parentheses around the predicate and literal in sys.indexes.
+        var filter = statusIndex.Field<string>("filter_definition") ?? string.Empty;
+        Assert.That(Regex.Replace(filter, @"[\s()]", string.Empty),
+            Is.EqualTo($"[Status]={(int)FareMatrixStatus.Draft}"), $"Unexpected draft index filter: {filter}");
         Assert.That(tables[5].Rows, Has.Count.EqualTo(5));
         Assert.That(tables[6].Rows, Has.Count.EqualTo(22));
         foreach (var constraints in new[] { tables[5], tables[6] })
@@ -182,13 +221,13 @@ public sealed class SqlServerMigrationIntegrationTests
     private ApplicationDbContext Context() =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(ConnectionString(_database)).Options);
 
-    private static string ConnectionString(string name) => new SqlConnectionStringBuilder
+    private string ConnectionString(string name) => new SqlConnectionStringBuilder
     {
-        DataSource = @".\SQLEXPRESS", InitialCatalog = name, IntegratedSecurity = true,
+        DataSource = _instance, InitialCatalog = name, IntegratedSecurity = true,
         Encrypt = true, TrustServerCertificate = true, Pooling = false, ConnectTimeout = 60
     }.ConnectionString;
 
-    private static async Task ExecuteOnMasterAsync(string sql)
+    private async Task ExecuteOnMasterAsync(string sql)
     {
         await using var connection = new SqlConnection(ConnectionString("master"));
         await connection.OpenAsync();
