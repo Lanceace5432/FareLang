@@ -4,7 +4,7 @@
 
 ## Administrator keyboard check on fab7a7f
 
-Chrome 159.0.8154.59 on Windows, Playwright Core 1.66.0, Development application, fresh isolated SQL Server LocalDB catalog with sample fares. The phone used touch emulation. The candidate contains revision `8eb1452`. It has not merged into revision.
+Chrome 159.0.8154.59 on Windows, Playwright Core 1.66.0, Development application, fresh isolated SQL Server LocalDB catalog with sample fares. The phone used touch emulation. The candidate contains revision `8eb1452`. This report predates integration. See the [current verification and open release checks](../README.md) for the merged application.
 
 | Result | Desktop 1366 × 768 | Phone 375 × 812 |
 | --- | --- | --- |
@@ -31,7 +31,7 @@ Chrome 159.0.8154.59 on Windows, Playwright Core 1.66.0, Development application
 | #122 navigation | Login → account → editor → Cancel → Traditional → account → logout was exercised above. [Shared navigation](https://github.com/Lanceace5432/FareLang/blob/fab7a7f/FareLang/FareLang/Views/Shared/_PublicNavigation.cshtml) has a main-content target on the account, editor, conflict, calculator and guide views. | Static review found no links to retired account-request, review, standalone quote or history pages in the candidate Razor views. The [role inventory](https://github.com/Lanceace5432/FareLang/issues/122#issuecomment-7839776603) covers the remaining candidate paths. |
 | #123 writes, persistence and recovery | [Pilot browser and SSMS evidence](https://github.com/Lanceace5432/FareLang/blob/8f8f09d/docs/rev123/README.md), [#160 SQL checkpoints](https://github.com/Lanceace5432/FareLang/pull/160), [#161 competing sessions](https://github.com/Lanceace5432/FareLang/pull/161) and [#165 publication checks](https://github.com/Lanceace5432/FareLang/pull/165) | The pilot and SQL fixtures are separate from the approved import. #161 used SQLite. |
 
-## Remaining checks
+## Follow-up recorded on the candidate build
 
 **Later evidence.** Andrey’s [workflow report and 12 screenshots](https://github.com/Lanceace5432/FareLang/blob/d6db262/docs/rev114/README.md) cover the SQL pilot and navigation inventory. The corrected-rate feedback fix in `12bf0c8` passed at 1440 × 900 and 390 × 844. The external LTFRB destination returned 403. Our four captures predate the fix.
 
