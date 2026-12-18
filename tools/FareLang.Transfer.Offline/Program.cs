@@ -1,0 +1,6 @@
+// Run from the repository root. All writes and transaction callbacks are simulated.
+ValidationChecks.Run();
+await GuardChecks.Run();
+await FixtureChecks.Run();
+await CopyChecks.Run();
+Console.WriteLine("354 offline checks passed.");
