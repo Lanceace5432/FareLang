@@ -56,3 +56,23 @@ The test creates no publication audit entry and rolls back the unapproved trip. 
 The [SQL Server check](../scripts/TestSqlServerDrafts.cs) uses the application's service registrations and invokes the Save action directly in two independent request scopes. An EF interceptor holds the two writes until both drafts are ready. The check expects one redirect result and one conflict result. A third scope reopens the draft and checks both rules and rider visibility. It also checks empty and future-only reads and excludes an unapproved raw trip. It opens no web listener. Full HTTP sign-in, antiforgery and form binding are covered separately by the MVC tests.
 
 The [isolated NUnit tests](../FareLang/FareLang.Tests/FareDraftCreationTests.cs) cover the largest storable value and the next cent above it, including every input field. They also verify that a null or empty revision cannot authorize overwriting an existing draft. The SQL integration fixture is separate from the default test suite. Repeat these checks on the integrated revision before closing #100. Coordinate stale updates and draft-only deletion with #101, publication and restore with #102, and further NUnit coverage with #112.
+
+## Review follow-up on 18 December 2026
+
+The [two-tab regression](../FareLang/FareLang.Tests/DraftEditorConcurrencyTests.cs) signs in through the test host, opens the saved draft twice and submits the inputs from the rendered editor form. It checks that preview preserves the hidden revision and that saving in the first tab rotates it. Submitting the stale preview from the second tab must return HTTP 409. Reloading the editor must show the winning revision and both winning fares.
+
+```powershell
+dotnet test FareLang/FareLang.slnx --filter "FullyQualifiedName~DraftEditorConcurrencyTests"
+```
+
+| Isolated run | Result |
+| --- | --- |
+| #152 with the regression | 286 .NET and 41 JavaScript tests passed |
+| [#141](https://github.com/Lanceace5432/FareLang/pull/141) at `b1f207a` with `revision` at `ad43eea` and the separate compatibility patch | 280 .NET tests passed |
+| #152 with the patched #141 form | 288 .NET and 41 JavaScript tests passed |
+
+The unpatched combination failed to compile. The #141 implementation returns the saved revision, so its management interface must also return `Task<Guid>`. Its `SaveChanges` action must catch `FareDraftConflictException` from the service. The separate patch also tests a competing draft during direct publication. The HTML 409 page offered **Reload latest rates**, which reopened the winning draft without publishing the stale rates. Recheck the final integrated branch before closing #100.
+
+The SQL Express check above also passed on the patched combination. Two simultaneous creates produced one redirect and one 409. A fresh context saw a single draft with a usable revision and two rules from the same proposal. Rider reads selected v1 in January 2030 and v2 in February and March. The unapproved trip stayed hidden.
+
+For [#99](https://github.com/Lanceace5432/FareLang/issues/99), the [offline transfer cases](https://github.com/Lanceace5432/FareLang/blob/fdae4e24b09f2f5e26e6820f928d0d44dc20c048/tools/FareLang.Transfer.Offline/ValidationChecks.cs#L120-L125) already reject open drafts with a null revision or `Guid.Empty`. All 354 offline checks passed on that branch using synthetic data.
