@@ -2,7 +2,35 @@
 
 Tested against the single editor in [PR #157](https://github.com/Lanceace5432/FareLang/pull/157) on Windows with Chrome, SQL Server LocalDB and the two directions in PilotMap.json. Prices are test values. The approved transit import is still pending under #120.
 
-## Repeat the check
+## Work with sample trips now
+
+From a repository root containing the #157 application, run the following in PowerShell with .NET 10, Node.js 22+, sqlcmd and MSSQLLocalDB installed. If #158 is in a separate worktree, replace the script path with its absolute path and keep the working directory at the #157 root.
+
+~~~powershell
+node scripts/check-sql-123.cjs --serve-sample
+~~~
+
+Open [the landing page](http://127.0.0.1:5125/), choose Calculate fare, and enter the names below in Details. The interactive terminal prints a temporary administrator login for this run. Keep it out of screenshots. Ctrl+C stops the server. A new run starts with the original rates.
+
+| Origin | Destination | Distance | Traditional regular / discounted | Modern regular / discounted |
+| --- | --- | --- | --- | --- |
+| Sample Market | Sample Campus | 4 km | ₱14.00 / ₱11.25 | ₱17.00 / ₱13.50 |
+| Sample Market | Sample Terminal | 7 km | ₱20.00 / ₱16.00 | ₱24.25 / ₱19.25 |
+| Sample Terminal | Sample Market | 8 km | ₱22.00 / ₱17.50 | ₱26.50 / ₱21.25 |
+
+Each run creates a separate `FareLangSample_<random ID>` LocalDB database using the existing migrations and version 1 fares. The [fixture](../../scripts/samples/transit.sql) adds four synthetic trips to the two pilot trips. The calculator receives 157 pilot journeys and 12 sample journeys through the SQL-backed API. The 65-trip explorer uses its own bundled data.
+
+The sample database keeps the pilot view under `farelang.pilot_reviewed_route_stops`. A local wrapper exposes its results plus the sample distances as estimates. The service and distance review tables stay empty. The runner checks the connection before migration and the fixture refuses to run directly or on a populated database. The database stays available for inspection in SSMS after shutdown. Remove only the disposable database printed by that run when finished.
+
+### Test the sample and switch to the real data
+
+After installing Playwright as shown below, stop the sample server and run `node scripts/check-sql-123.cjs --sample`. The test uses a fresh database on port 5125. It checks both jeepney types and passenger rates on desktop and phone, offline recovery, and all ten admin checkpoints. Screenshots and the SQL report go to the temporary directory printed at the end, separate from the pilot evidence.
+
+For integration, stop the sample launcher and start the normal backend with `ConnectionStrings__FareLangSqlServer` pointing at the approved acceptance database. Use the normal site port and a fresh browser profile to exclude cached sample data. No sample tables, views, test logins or scripts need to move with the connection. Follow the approved-import checks below before reporting real coverage for #90 or #123.
+
+The sample run against #157 at `12bf0c8` passed all ten checkpoints. Sample Market → Sample Terminal cost [₱20 on v1 at 1440 × 900](sample-rider-v1.png) and [₱24 on v2 at 390 × 844](sample-rider-v2.png) after publication and restart. Both viewports reloaded offline with the saved price and cleared the warning on reconnect. These are simulated trips. The approved-data checks remain open.
+
+## Repeat the pilot-only check
 
 Use a checkout containing #157 and this script, .NET 10, Node.js 22 or later, Chrome, sqlcmd and a running MSSQLLocalDB instance. Leave port 5123 free. Run these commands in PowerShell from the repository root.
 

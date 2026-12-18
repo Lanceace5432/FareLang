@@ -1,5 +1,4 @@
 // Run from the repository root after integrating #157. Requires Chrome and SQL Server LocalDB.
-const { chromium } = require('playwright-core');
 const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -11,24 +10,28 @@ const app = path.resolve('FareLang/FareLang');
 const output = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fl123-'));
 const dll = path.join(output, 'FareLang.dll');
 const instance = '(localdb)\\MSSQLLocalDB';
-const database = 'FareLang123_' + randomUUID().replaceAll('-', '');
-const baseURL = 'http://127.0.0.1:5123';
+const mode = process.argv[2];
+assert(process.argv.length <= 3 && [undefined, '--sample', '--serve-sample'].includes(mode),
+    'Usage: node scripts/check-sql-123.cjs [--sample | --serve-sample]');
+const sample = Boolean(mode);
+const database = (sample ? 'FareLangSample_' : 'FareLang123_') + randomUUID().replaceAll('-', '');
+const baseURL = sample ? 'http://127.0.0.1:5125' : 'http://127.0.0.1:5123';
 const editor = '/Admin/FareMatrix/';
-const evidence = 'docs/rev123';
+const evidence = sample ? path.join(output, 'sample-evidence') : 'docs/rev123';
 const password = randomUUID();
 const env = {
     ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', DOTNET_ENVIRONMENT: 'Development',
     ConnectionStrings__FareLangSqlServer: 'Server=' + instance + ';Database=' + database + ';Integrated Security=true;TrustServerCertificate=true',
-    Admin__Email: 'tester@example.invalid'
+    Admin__Email: 'tester@example.invalid',
+    FARELANG_SECRETS_DIR: ''
 };
-delete env.FARELANG_SECRETS_DIR;
 function dotnet(args, input) {
     return execFileSync('dotnet', args, { cwd: app, env, input, encoding: 'utf8', windowsHide: true });
 }
 function sql(query, target = database) {
     const file = path.join(output, 'check.sql');
     fs.writeFileSync(file, 'SET NOCOUNT ON;\n' + query);
-    return execFileSync('sqlcmd', ['-S', instance, '-E', '-d', target, '-b', '-I', '-W', '-h', '-1',
+    return execFileSync('sqlcmd', ['-S', instance, '-E', '-d', target, '-b', '-x', '-I', '-W', '-h', '-1',
         '-s', '|', '-f', '65001', '-i', file], { encoding: 'utf8', windowsHide: true }).trim();
 }
 let server, browser;
@@ -48,13 +51,76 @@ async function stop() {
         await closed;
     }
 }
+async function checkSampleRider(version) {
+    const viewport = version === 1 ? {width:1440, height:900} : {width:390, height:844};
+    const rider = await browser.newContext({baseURL, viewport});
+    const page = await rider.newPage();
+    const response = page.waitForResponse(r => r.url() === baseURL + '/api/routes');
+    await page.goto('/Calculator', {waitUntil:'domcontentloaded'});
+    const data = await (await response).json();
+    assert.equal(data.source, 'database');
+    assert.equal(data.version, version);
+    assert.equal(data.journeys.filter(j => j.routeId.startsWith('SAMPLE-')).length, 12);
+    assert.equal(data.journeys.filter(j => j.routeId.startsWith('MJ_OSM_')).length, 157);
+    if (viewport.width < 600) await page.click('#sheetToggle');
+    const money = n => '₱' + n.toFixed(2);
+    const choose = id => page.check('#' + id);
+    async function trip(from, to, direction, km, traditional, modern) {
+        await page.fill('#locationInput', 'Sample ' + from);
+        await page.fill('#destinationInput', 'Sample ' + to);
+        for (const [vehicle, fares] of [['Traditional', traditional], ['Modern', modern]]) {
+            const route = 'SAMPLE-' + vehicle[0] + '-' + direction;
+            const row = data.journeys.find(j => j.routeId === route &&
+                j.originId === 'SAMPLE-' + from.toUpperCase() && j.destinationId === 'SAMPLE-' + to.toUpperCase());
+            assert(row, 'Missing SQL journey for ' + route);
+            assert.equal(row.confidence, 'Estimated');
+            assert.equal(row.isMatrixFare, false);
+            assert.deepEqual([row.distanceKm, row.regularFare, row.discountedFare], [km, ...fares]);
+            await choose('vehicle' + vehicle);
+            await choose('passengerRegular');
+            assert.equal(await page.textContent('#distText'), km + ' km');
+            assert.equal(await page.textContent('#fareLabel'), 'ESTIMATED FARE');
+            assert.equal(await page.textContent('#fareAmount'), money(fares[0]));
+            await choose('passengerDiscounted');
+            assert.equal(await page.textContent('#fareAmount'), money(fares[1]));
+        }
+    }
+    await trip('Market', 'Campus', 'OUT', 4, version === 1 ? [14, 11.25] : [18, 14.50], [17, 13.50]);
+    await trip('Terminal', 'Market', 'BACK', 8, version === 1 ? [22, 17.50] : [26, 20.75], [26.50, 21.25]);
+    await trip('Market', 'Terminal', 'OUT', 7, version === 1 ? [20, 16] : [24, 19.25], [24.25, 19.25]);
+    await choose('vehicleTraditional');
+    await choose('passengerRegular');
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.screenshot({path: path.join(evidence, 'sample-rider-v' + version + '.png'), animations:'disabled'});
+    await rider.setOffline(true);
+    await page.waitForFunction(() => /Offline.*Saved[\s\S]*outdated/.test(document.querySelector('#dataStatus').textContent));
+    assert(await page.isVisible('#retryRoutes'));
+    await choose('passengerDiscounted');
+    assert.equal(await page.textContent('#fareAmount'), money(version === 1 ? 16 : 19.25));
+    await page.reload({waitUntil:'domcontentloaded'});
+    if (viewport.width < 600) await page.click('#sheetToggle');
+    await page.fill('#locationInput', 'Sample Market');
+    await page.fill('#destinationInput', 'Sample Terminal');
+    await choose('vehicleTraditional');
+    await choose('passengerRegular');
+    assert.equal(await page.textContent('#fareAmount'), money(version === 1 ? 20 : 24));
+    assert.match(await page.textContent('#dataStatus'), /outdated/);
+    const refresh = page.waitForResponse(r => r.url() === baseURL + '/api/routes' && r.ok());
+    await rider.setOffline(false);
+    await refresh;
+    await page.waitForFunction(() => document.querySelector('#dataStatus').textContent === '');
+    assert(await page.isHidden('#retryRoutes'));
+    await rider.close();
+    console.log('Sample rider v' + version, viewport, 'both directions, fares, discounts, offline reload and reconnect passed');
+}
 async function run() {
-    assert.equal(await fetch(baseURL).then(() => true, () => false), false, 'Port 5123 in use');
-    fs.mkdirSync(evidence, {recursive: true});
+    assert.equal(await fetch(baseURL).then(() => true, () => false), false, baseURL + ' in use');
     dotnet(['build', 'FareLang.csproj', '-o', output, '-p:UseAppHost=false']);
     env.Admin__PasswordHash = dotnet([dll, '--hash-admin-password'], password + '\n').trim();
     sql('CREATE DATABASE [' + database + ']', 'master');
     console.log('Isolated database', database);
+    assert(dotnet([dll, '--check-database']).trim().endsWith('Database ' + database),
+        'Unexpected database target. Stopped before migrations.');
     dotnet([dll, '--migrate']);
     const pilot = fs.readFileSync(path.join(app, 'Data/PilotMap.json'), 'utf8').replaceAll("'", "''");
     sql("DECLARE @map nvarchar(max)=N'" + pilot + "';\n" + [
@@ -67,6 +133,16 @@ async function run() {
         "INSERT farelang.StopTimes(trip_id,stop_sequence,stop_id) SELECT tripId,seq,id FROM #visits;",
         "CREATE TABLE dbo.Check123 (Step int IDENTITY, ActionName varchar(30), Published int, Drafts int, LiveBase decimal(9,2), DraftBase decimal(9,2), Audits int);"
     ].join('\n'));
+    if (sample) {
+        const seed = fs.readFileSync(path.join(__dirname, 'samples/transit.sql'), 'utf8');
+        sql(seed.replace('__SAMPLE_DATABASE__', database));
+        const counts = sql(`SELECT (SELECT COUNT(*) FROM farelang.Routes),
+            (SELECT COUNT(*) FROM farelang.Trips), (SELECT COUNT(*) FROM farelang.Stops),
+            (SELECT COUNT(*) FROM farelang.StopTimes), (SELECT COUNT(*) FROM farelang.reviewed_route_stops),
+            (SELECT COUNT(*) FROM farelang.TripServiceReviews), (SELECT COUNT(*) FROM farelang.TripDistanceReadings)`);
+        assert.equal(counts, '6|6|28|38|38|0|0');
+        console.log('Sample only. Routes, trips, stops, visits, exposed visits, service and distance reviews:', counts);
+    }
     function check(action, version, draft) {
         const row = sql("INSERT dbo.Check123 SELECT '" + action + "'," +
             "MAX(CASE WHEN Status=1 THEN VersionNumber ELSE 0 END), SUM(CASE WHEN Status=0 THEN 1 ELSE 0 END)," +
@@ -76,9 +152,19 @@ async function run() {
         console.log(action, row);
         assert.deepEqual(row.split('|').map(Number), [version, Number(!!draft), version === 1 ? 14 : 18, draft, version - 1]);
     }
-    check('Seed', 1, 0);
     await start();
+    if (mode === '--serve-sample') {
+        console.log('Local sample at', baseURL, '— choose Sample Market to Sample Terminal. Ctrl+C to stop.');
+        if (process.stdout.isTTY) console.log('Temporary login:', env.Admin__Email, password);
+        process.once('SIGINT', () => server.kill());
+        await once(server, 'exit');
+        return;
+    }
+    check('Seed', 1, 0);
+    fs.mkdirSync(evidence, {recursive: true});
+    const { chromium } = require('playwright-core');
     browser = await chromium.launch({channel: 'chrome'});
+    if (sample) await checkSampleRider(1);
     const context = await browser.newContext({baseURL, viewport: {width:1440,height:900}});
     const page = await context.newPage();
     const shot = name => page.screenshot({path: evidence + '/' + name + '.png', fullPage: true});
@@ -143,6 +229,7 @@ async function run() {
     await stop();
     await start();
     check('Restart', 2, 0);
+    if (sample) await checkSampleRider(2);
     await page.goto('/FareMatrix/Traditional');
     assert.match(await page.innerText('body'), /Matrix version 2/);
     assert.match(await page.innerText('tbody tr:first-child'), /18\.00/);
@@ -171,6 +258,7 @@ async function run() {
     assert(saveBox.y + saveBox.height < tabs.y, 'Mobile tabs cover the Save changes button');
     await page.screenshot({path: evidence + '/restored.png'});
     fs.writeFileSync(evidence + '/results.txt', 'Step|Action|Published|Drafts|LiveBase|DraftBase|Audits\n' + sql('SELECT * FROM dbo.Check123 ORDER BY Step') + '\n');
+    console.log('Checks passed. Evidence:', evidence);
 }
 run().catch(e => {console.error(e.message, e.stdout?.slice(-400) ?? "");process.exitCode=1;}).finally(async () => {
     await browser?.close();
