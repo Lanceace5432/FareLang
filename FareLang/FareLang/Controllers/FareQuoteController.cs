@@ -16,12 +16,6 @@ namespace FareLang.Controllers
             _service = service;
         }
 
-        [HttpGet]
-        public IActionResult Index()
-        {
-            return View(new FareQuotePageModel());
-        }
-
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Calculate(
@@ -29,24 +23,24 @@ namespace FareLang.Controllers
         {
             model.Quote = null;
             if (!ModelState.IsValid)
-                return View("Index", model);
+                return BadRequest(ModelState);
 
             if (model.Type is not JeepneyType type || !Enum.IsDefined(type))
             {
                 ModelState.AddModelError(nameof(model.Type), FareQuotePageModel.TypeError);
-                return View("Index", model);
+                return BadRequest(ModelState);
             }
 
             if (model.PassengerType is not PassengerType passengerType || !Enum.IsDefined(passengerType))
             {
                 ModelState.AddModelError(nameof(model.PassengerType), FareQuotePageModel.PassengerTypeError);
-                return View("Index", model);
+                return BadRequest(ModelState);
             }
 
             if (model.DistanceKm is not decimal distanceKm)
             {
                 ModelState.AddModelError(nameof(model.DistanceKm), FareQuotePageModel.DistanceError);
-                return View("Index", model);
+                return BadRequest(ModelState);
             }
 
             try
@@ -63,7 +57,7 @@ namespace FareLang.Controllers
                 ModelState.AddModelError(nameof(model.DistanceKm), FareQuotePageModel.DistanceError);
             }
 
-            return View("Index", model);
+            return ModelState.IsValid ? Json(model.Quote) : BadRequest(ModelState);
         }
     }
 }

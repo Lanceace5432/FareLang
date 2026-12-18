@@ -32,13 +32,16 @@ function validMapRates(rates) {
     return cents(rates?.baseCents) && cents(rates?.extraCents);
 }
 
-export function validSnapshot(data, source) {
+function validPublication(data, source) {
     if (!['demo', 'database'].includes(source) || data?.source !== source ||
         !Number.isSafeInteger(data.version) || data.version < 1 ||
         !/^\d{4}-\d{2}-\d{2}$/.test(data.effectiveDate) ||
-        !Number.isFinite(Date.parse(data.effectiveDate)) ||
-        new Date(data.effectiveDate).toISOString().slice(0, 10) !== data.effectiveDate ||
-        !Array.isArray(data.stops) || !data.stops.length ||
+        !Number.isFinite(Date.parse(data.effectiveDate))) return false;
+    return new Date(data.effectiveDate).toISOString().slice(0, 10) === data.effectiveDate;
+}
+
+export function validSnapshot(data, source) {
+    if (!validPublication(data, source) || !Array.isArray(data.stops) || !data.stops.length ||
         !Array.isArray(data.journeys) || !data.journeys.length) return false;
 
     // Saved snapshots from before automatic estimates still support route lookup.
@@ -130,6 +133,23 @@ export function savedRoutes(source) {
     return null;
 }
 
+export async function fetchFares(source, controller = new AbortController()) {
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+        const response = await fetch('/api/fares', {
+            signal: controller.signal, credentials: 'omit', cache: 'no-store'
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        controller.signal.throwIfAborted();
+        if (!validPublication(data, source) ||
+            !vehicles.every(vehicle => validEstimateTable(data.estimateFares?.[vehicle]))) return null;
+        return { data, savedAt: Date.now() };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 // Let a cold database connection finish. A cached snapshot is already visible
 // while this runs, and an offline network failure still returns immediately.
 export async function fetchRoutes(source, timeout = 20000, currentFareVersion = null, controller = new AbortController()) {
@@ -140,11 +160,20 @@ export async function fetchRoutes(source, timeout = 20000, currentFareVersion = 
         const response = await fetch(url, {
             signal: controller.signal, credentials: 'omit', cache: 'no-store'
         });
-        if (!response.ok) throw new Error('Routes unavailable');
+        if (!response.ok) {
+            const problem = await response.json().catch(() => null);
+            throw Object.assign(new Error('Routes unavailable', { cause: problem?.type }), { status: response.status });
+        }
         if (response.status === 204 && currentFareVersion !== null) return null;
+        if (response.status === 204)
+            throw new Error('Routes unavailable', { cause: 'urn:farelang:no-routes' });
         const data = await response.json();
         // A superseded mobile request must never replace the newest saved copy.
         controller.signal.throwIfAborted();
+        if (data?.stops?.length === 0 || data?.journeys?.length === 0)
+            throw new Error('Routes unavailable', { cause: 'urn:farelang:no-routes' });
+        if (data?.estimateFares === null)
+            throw new Error('Fares unavailable', { cause: 'urn:farelang:no-fares' });
         if (!validSnapshot(data, source)) throw new Error('Invalid route data');
 
         const snapshot = { data, savedAt: Date.now() };
@@ -188,18 +217,29 @@ export function fareForStops(data, origin, destination, vehicle) {
 
     const table = data.estimateFares?.[vehicle];
     if (!table) return { journey };
-    const km = journey?.distanceKm ?? straightLineKm(origin, destination);
+    // Share only the forward mapped interval, never Modern prices or eligibility.
+    let path = null;
+    let mappedKm;
+    if (vehicle === 'Traditional' && journey?.distanceKm == null) {
+        const reference = matchJourney(data, origin.id, destination.id, 'Modern');
+        path = journeyPath(data, reference);
+        mappedKm = reference?.mapEstimate?.distanceKm;
+        if (!path || !mappedKm) return { journey };
+    }
+    const km = journey?.distanceKm ?? mappedKm ?? straightLineKm(origin, destination);
     if (!positive(km) || km > maxTenths / 10) return { journey };
 
     // The server prices each tenth of a kilometer, starting at 0.1 km.
     const tenths = Math.max(1, Math.round(km * 10));
     return {
         journey,
+        path,
         quote: {
             regularFare: table.regular[tenths - 1],
             discountedFare: table.discounted[tenths - 1],
             confidence: 'Estimated',
-            straightLineKm: journey?.distanceKm == null ? km : null
+            mappedKm,
+            straightLineKm: !mappedKm && journey?.distanceKm == null ? km : null
         }
     };
 }

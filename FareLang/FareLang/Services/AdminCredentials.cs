@@ -10,6 +10,9 @@ public sealed class AdminCredentials(IConfiguration configuration, ILogger<Admin
     private readonly string? adminEmail = configuration["Admin:Email"]?.Trim();
     private readonly string? passwordHash = configuration["Admin:PasswordHash"];
 
+    public bool Enabled => !environment.IsEnvironment("Frontend") &&
+        !string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(passwordHash);
+
     public string? Authenticate(string email, string password)
     {
         if (environment.IsEnvironment("Frontend") || string.IsNullOrWhiteSpace(adminEmail)

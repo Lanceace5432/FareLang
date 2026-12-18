@@ -1,5 +1,10 @@
 namespace FareLang.Services;
 
+public sealed class NoRoutesAvailableException : InvalidOperationException
+{
+    public NoRoutesAvailableException() : base("No routes are available yet.") { }
+}
+
 public interface IRouteSnapshotService
 {
     string Source { get; }
@@ -20,6 +25,7 @@ public sealed class RouteSnapshotService(IRouteData routes, IFareMatrixReader ma
             return null;
 
         var rows = await routes.ReadAsync(cancellationToken);
+        if (rows.Count == 0) throw new NoRoutesAvailableException();
         return RouteSnapshot.Build(Source, matrix, rows);
     }
 }
