@@ -2,7 +2,7 @@
 
 [Issue #124](https://github.com/Lanceace5432/FareLang/issues/124) · 18 December 2026 · [Tested revision 067b068](https://github.com/Lanceace5432/FareLang/commit/067b0683eaabce49de437a2493e8857ad4ae0eb0)
 
-**[Open the 1366 × 768 and 375 × 812 walkthrough](adelaine/README.md)** for ten verified rider captures, seven redacted administrator captures, keyboard behavior, input recovery and SQL counts. The rider path used the Frontend demo. The administrator path used the SQL Server application. Both passed at both widths. On the phone, the comparison table needs horizontal scrolling to see the entire Proposed column.
+**[Open the 1366 × 768 and 375 × 812 walkthrough](adelaine/README.md)** for ten verified rider captures, seven original administrator captures plus two [fare-limit checks](adelaine/README.md#integration-follow-up), keyboard behavior, input recovery and SQL counts. The rider path used the Frontend demo. The administrator path used the SQL Server application. Both passed at both widths. On the phone, the comparison table needs horizontal scrolling to see the entire Proposed column.
 
 ## Team evidence
 
@@ -28,6 +28,6 @@ The feature PRs below targeted `revision`. Each links a branch and its commits. 
 
 ## Git and release checks
 
-- [Main history](https://github.com/Lanceace5432/FareLang/commits/main/) ended at `340c73d` after [#131](https://github.com/Lanceace5432/FareLang/pull/131). [Revision history](https://github.com/Lanceace5432/FareLang/commits/revision/) had 40 additional commits through `067b068`. Review [the branch comparison](https://github.com/Lanceace5432/FareLang/compare/main...revision) again after integration. The final PR from `revision` to `main` awaits integrated testing and team review.
+- [Main history](https://github.com/Lanceace5432/FareLang/commits/main/) ended at `340c73d` after [#131](https://github.com/Lanceace5432/FareLang/pull/131). [Revision history](https://github.com/Lanceace5432/FareLang/commits/revision/) was 40 commits ahead at `067b068`. Review [the branch comparison](https://github.com/Lanceace5432/FareLang/compare/main...revision) again after integration. The final PR from `revision` to `main` awaits integrated testing and team review.
 - GitHub reported a private repository. A signed-out GET to [the repository](https://github.com/Lanceace5432/FareLang) returned HTTP 404. The owner must decide on visibility after privacy review. Verify that the repository, history, PRs and screenshots open in a signed-out browser before submission.
 - A limited scan of the fetched remote history covered 219 commits and 1,136 text blobs. It checked for private key headers, common token formats, credentials in URLs and password assignments. It found no confirmed live credential. History includes author contact metadata, an older SQLite database with sidecars and 80 binary blobs in total. Review the historical files, images, account metadata and PR attachments before any visibility change. This scan does not certify the repository for public release.

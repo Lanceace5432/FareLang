@@ -53,3 +53,12 @@ SELECT (SELECT COUNT(*) FROM farelang.FareMatrixVersions) AS Versions,
 ```
 
 The preview did not publish or save a draft. See the [team evidence index](../README.md) for the separate SQL write, restart and recovery runs. The proposed interface in #157 changes routes, so these screenshots describe the tested revision only.
+
+
+## Integration follow-up
+
+[PR #152](https://github.com/Lanceace5432/FareLang/pull/152) added a maximum fare check after the initial walkthrough. This follow-up used the Development app on revision `8bf2e25` with #160 and #161 in a local integration worktree. Its application and test sources matched [merged revision 776e8ac](https://github.com/Lanceace5432/FareLang/commit/776e8ace7359ca5412116d690f7ca1b6879f9a53). A newly created SQL Server LocalDB test catalog supplied the sample rates.
+
+**Passed at [1366 × 768](fare-limit-1366.png) and [375 × 812](fare-limit-375.png).** In the editor above, enter `10000000000000000` for Traditional base fare and activate Compare rates. The field displayed the maximum of 9,999,999,999,999,999.99 and no preview appeared. Correcting the amount to 16 and pressing Enter on Compare rates cleared the error and displayed six rows. The phone error wrapped within the field. At the captured scroll position the phone navigation partially covered the bottom of the buttons. Keyboard submission worked. Check touch clearance on the final integrated form.
+
+The SQL counts remained one version, two rules, zero audits and zero drafts. The rider UI was unchanged, so the original demo evidence still applies. This check does not cover the proposed #157 interface or the pending approved import.
