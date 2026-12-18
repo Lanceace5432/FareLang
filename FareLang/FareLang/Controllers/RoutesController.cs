@@ -11,6 +11,35 @@ namespace FareLang.Controllers;
 public sealed class RoutesController(
     IRouteData routes, IFareMatrixRepository matrices, ILogger<RoutesController> logger) : ControllerBase
 {
+    // A route import is independent of the effective published fare rules.
+    [HttpGet("/api/fares")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Fares()
+    {
+        try
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+            var matrix = await matrices.GetVersionInEffectAsync(today) ?? throw new FareMatrixUnavailableException();
+            if (matrix.Status != FareMatrixStatus.Published || matrix.EffectiveDate > today)
+                throw new FareMatrixUnavailableException();
+            return Ok(new
+            {
+                routes.Source,
+                Version = matrix.VersionNumber,
+                matrix.EffectiveDate,
+                EstimateFares = RouteSnapshot.BuildEstimateFares(matrix)
+            });
+        }
+        catch (Exception ex) when (ex is DbException or TimeoutException or InvalidDataException
+            or InvalidOperationException or InvalidCastException or OverflowException or FormatException
+            or FareMatrixUnavailableException or InvalidFareRuleException)
+        {
+            logger.LogWarning("Published fare table unavailable ({Reason}).", ex.GetType().Name);
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+                type: "urn:farelang:no-fares", title: "Fares are temporarily unavailable.");
+        }
+    }
+
     [HttpGet]
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<RouteSnapshot>> Get(CancellationToken cancellationToken,

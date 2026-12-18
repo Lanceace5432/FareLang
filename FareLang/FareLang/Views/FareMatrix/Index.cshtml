@@ -3,6 +3,9 @@
 @{
     Layout = null;
     var vehicle = Model.IsModern ? "Modern Jeepney" : "Traditional Jeepney";
+    var demo = Environment.IsEnvironment("Frontend");
+    var audited = Model.MatchesAuditedGuide;
+    var rateLabel = demo ? "Demo" : audited ? "LTFRB" : Model.Version is null ? "FareLang" : "App-published";
     var artwork = Model.IsModern ? "modern.png" : "traditional.png";
     var mobileArtwork = Model.IsModern ? "modern-mobile.png" : "traditional-mobile.png";
     var mobileArtworkWidth = Model.IsModern ? 213 : 207;
@@ -15,19 +18,30 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>@(Model.IsAdminPreview ? "Admin | " : "")@vehicle Fare Matrix | FareLang</title>
+    <title>@vehicle Fare Matrix | FareLang</title>
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/fare-matrix.css" asp-append-version="true" />
 </head>
 <body>
     <div class="matrix-page">
         <partial name="_PublicNavigation" />
-        <main class="matrix-content">
+        <main id="main-content" tabindex="-1" class="matrix-content">
             <section class="matrix-banner" aria-labelledby="matrix-title">
                 <div class="matrix-banner-copy">
-                    <span class="matrix-badge">@(Environment.IsEnvironment("Frontend") ? "Demo" : "FareLang")</span>
+                    <span class="matrix-badge">@rateLabel</span>
                     <h1 id="matrix-title">Fare Matrix</h1>
-                    <p>@(Model.IsModern ? "Air-conditioned modern and electric jeepneys only · 1 to 50 km." : "Regular and discounted fares for journeys from 1 to 50 km.")</p>
+                    @if (Model.IsModern)
+                    {
+                        <p>Air-conditioned modern and electric jeepneys only.</p>
+                    }
+                    else if (audited && !demo)
+                    {
+                        <p><span class="d-md-none">LTFRB jeepney fares</span><span class="d-none d-md-inline">Official fare rates for public utility jeepneys (PUJs) based on LTFRB guidelines.</span></p>
+                    }
+                    else
+                    {
+                        <p>Traditional jeepney fares</p>
+                    }
                 </div>
                 <div class="matrix-art" aria-hidden="true">
                     <picture>
@@ -67,13 +81,10 @@
                         <div>
                             <h2 id="matrix-guide">PUJ GENERAL FARE GUIDE</h2>
                             <small>Matrix version @version.VersionNumber</small>
-                            @if (!Environment.IsEnvironment("Frontend") && Model.MatchesAuditedGuide)
-                            {
-                                <small class="guide-verified"> · 50 rows verified against LTFRB guide</small>
-                            }
+
                         </div>
                     </header>
-                    <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
+                    <div class="matrix-table-scroll table-responsive" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>
                             <caption>FareLang · @vehicle fare matrix</caption>
                             <thead>
@@ -99,31 +110,15 @@
                         <img src="~/images/fare-matrix/info.png" alt="" />
                         <p>Source · @(Model.SourceLink?.Host ?? version.Source)</p>
                     </div>
+                    @if (audited)
+                    {
+                        var guideId = Model.IsModern ? "1xBNN-_KPeCwPeeYd4cAx1UtB2wMbA9NO" : "15IcGdAKFdlSAqaCy8SHh759e6OP8mIZF";
+                        <a class="matrix-pdf" href="https://drive.google.com/file/d/@guideId/view"
+                           target="_blank" rel="noopener noreferrer">View LTFRB Fare Matrix PDF</a>
+                    }
                     @if (Model.SourceLink is { } link)
                     {
                         <a class="matrix-pdf" href="@link.AbsoluteUri" rel="noreferrer">View fare source</a>
-                    }
-                    @if (Model.IsModern && !Model.IsAdminPreview)
-                    {
-                        <button type="button" id="routeGuideButton" hidden>Fares by stop</button>
-                        <dialog id="routeGuide" aria-labelledby="routeGuideTitle"
-                                data-source="@(Environment.IsEnvironment("Frontend") ? "demo" : "database")"
-                                data-version="@version.VersionNumber" data-date="@version.EffectiveDate.ToString("yyyy-MM-dd")">
-                            <header>
-                                <h2 id="routeGuideTitle">Modern fares by stop</h2>
-                                <button type="button" id="closeRouteGuide">Close</button>
-                            </header>
-                            <p class="guide-status" role="status"></p>
-                            <div id="routeChoices" hidden>
-                                <label for="guideOrigin">Boarding stop</label>
-                                <select id="guideOrigin"></select>
-                                <p>Verified distances use reviewed measurements. Estimated distances use approximations.
-                                    Not verified means there is no usable distance. Check the posted fare before boarding.</p>
-                                <ul id="guideRows"></ul>
-                                <small>Map data © <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap contributors</a> via Para · ODbL 1.0</small>
-                            </div>
-                        </dialog>
-                        <script type="module" src="~/js/route-guide.js" asp-append-version="true"></script>
                     }
                 </aside>
             </div>

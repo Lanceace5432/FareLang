@@ -8,7 +8,7 @@ html:has(.matrix-editor-page) {
     margin: 0;
     display: flex;
     flex-direction: column;
-    background: var(--page-gradient);
+    background: var(--page-gradient) fixed;
     color: var(--color-navy);
     font: 400 var(--text-body)/1.45 var(--font-main);
     padding-bottom: var(--tab-space, 0px);
@@ -76,7 +76,7 @@ html:has(.matrix-editor-page) {
     min-width: 0;
     height: 48px;
     padding: 0 12px;
-    background: #fdf9f7;
+    background-color: #fdf9f7;
     color: inherit;
     border: 1px solid #cdc7c7;
     border-radius: 14px;
@@ -153,17 +153,6 @@ html:has(.matrix-editor-page) {
 
 .matrix-editor-cancel { color: var(--color-navy); }
 .matrix-editor-cancel:hover { background: var(--color-cream); }
-.fare-workspace { overflow-wrap: anywhere; }
-.fare-workspace .matrix-editor-actions { flex-wrap: wrap; margin-top: 16px; }
-.fare-workspace :is(.matrix-editor-card, .matrix-editor-fields, details) { margin-top: 16px; }
-.fare-workspace .matrix-editor-form > .matrix-editor-card { margin-top: 0; }
-.fare-workspace .rate-grid { grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); }
-.fare-workspace summary { cursor: pointer; font-weight: 700; }
-.fare-workspace .validation-summary-errors { color: #982323; }
-.comparison-scroll { overflow: auto; margin-top: 12px; }
-.comparison-scroll table { width: 100%; white-space: nowrap; border-collapse: collapse; }
-.comparison-scroll :is(td, th) { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--color-card-border); }
-.comparison-scroll th:first-child { text-align: left; }
 .matrix-editor-primary { color: white; background: var(--color-navy); }
 .matrix-editor-primary:hover { background: var(--color-accent-blue); }
 
@@ -220,3 +209,52 @@ html:has(.matrix-editor-page) {
     .matrix-editor-section h2 { font-size: 1.0625rem; }
     .matrix-update-card .matrix-editor-actions { flex-direction: column; align-items: stretch; }
 }
+
+.matrix-editor-section h2 { font-weight: 700; }
+.matrix-editor-fields .reason { grid-column: 1 / -1; }
+.matrix-editor-fields .form-select { padding-right: 2rem; background-color: #fdf9f7; }
+.matrix-editor-form .validation-summary-valid { display: none; }
+.matrix-editor-form [readonly] { color: var(--color-grey-text); background: #f3f3f5; }
+
+@media (min-width: 370px) and (max-width: 760px) {
+    .matrix-editor-fields:not(.matrix-editor-rules) > div {
+        display: grid;
+        grid-template-columns: 34% minmax(0, 1fr);
+        gap: 8px;
+        align-items: center;
+    }
+    .matrix-editor-fields label { margin-bottom: 0; }
+    .matrix-editor-fields :is(input, select) { font-size: .875rem; }
+    .matrix-editor-fields .form-select { padding-inline: 8px 28px; }
+}
+
+.matrix-editor-page .editor-feedback {
+    background: #e6f5eb;
+    color: #155333;
+    padding: 12px 16px;
+    border-radius: 12px;
+}
+.fare-workspace :is(input, button, a):focus-visible {
+    outline: 3px solid var(--color-accent-blue);
+    outline-offset: 3px;
+    scroll-margin-block: 72px;
+}
+.fare-workspace :is(.matrix-editor-card, .matrix-editor-fields > div) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.confirm-rates {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin: 16px 0;
+}
+.fare-workspace button.matrix-editor-cancel { background-color: white; }
+.fare-workspace button.matrix-editor-cancel:hover { background-color: var(--color-cream); }
+@media (max-width: 600px) {
+    .fare-workspace .matrix-editor-actions > * { flex-basis: 100%; }
+    .fare-workspace .matrix-editor-primary { width: 100%; }
+}
+
+.matrix-editor .confirm-rates input { width: 1em; height: 1em; flex-shrink: 0; }

@@ -54,13 +54,11 @@ function setup(dialog) {
             list.replaceChildren(...rows.map(j => {
                 const entry = guideEntry(j, source);
                 const row = document.createElement('li');
-                const badge = element('span', entry.confidence);
-                badge.dataset.confidence = entry.confidence;
                 const amount = entry.regular == null ? 'Fare unavailable'
                     : (entry.matrix ? '' : 'Est. ') + pesos(entry.regular) + ' regular · ' +
                         pesos(entry.discounted) + ' discounted';
-                row.append(element('strong', labels.get(j.destinationId)), badge,
-                    element('small', (entry.distance == null ? '' : entry.distance + ' km · ') + entry.note),
+                row.append(element('strong', labels.get(j.destinationId)),
+                    element('small', entry.distance == null ? '' : entry.distance + ' km'),
                     element('div', amount));
                 return row;
             }));
