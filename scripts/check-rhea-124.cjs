@@ -72,21 +72,12 @@ async function walk(browser, width, height, mobile) {
         if (mobile) {
             await key('Escape');
             assert(await item('#sheetToggle:focus').count());
-            await key('Enter');
         }
-
-        await item('#openDistance').click();
-        await item('#distanceVehicle').selectOption('Modern');
-        await item('#distancePassenger').selectOption('Student');
-        const km = item('#distanceKm');
-        await km.fill('51');
-        assert(await km.evaluate(input => input.validity.rangeOverflow));
-        assert(await item('#distanceResult').isHidden());
-        await km.fill('10');
-        assert.match(await item('#distanceBreakdown').innerText(), /31\.50.*6\.50/);
-        assert.match(await item('#distanceTotal').innerText(), /25\.00/);
-        await capture('quote');
-        await item('#distanceGuide').click();
+        assert.equal(await item('#openDistance, #distanceDialog, #distanceKm').count(), 0);
+        const matrix = mobile ? '#mobileTabs [aria-label="LTFRB matrix"]' : '.header-actions a[href^="/FareMatrix"]';
+        await item(matrix).click();
+        await item('.matrix-picker summary').click();
+        await item('.matrix-picker a[href="/FareMatrix/EJeep"]').click();
         await page.waitForURL('**/FareMatrix/EJeep');
         const table = item('.matrix-table-scroll');
         assert.equal(await table.locator('tbody tr').count(), 50);

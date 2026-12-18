@@ -38,6 +38,10 @@ async function assess(browser, mobile) {
         assert.ok(widths[0] <= widths[1] + 1, path + ' overflows ' + widths);
         return res;
     }
+    async function checkDistance() {
+        assert.equal(await page.locator('#openDistance, #distanceDialog, #manualQuote, #distanceKm').count(), 0);
+        assert.equal(await page.locator('#distText').evaluate(el => el.closest('.map-card').matches('button, a, [tabindex], [role="button"]')), false);
+    }
     async function reportLink() {
         const link = page.locator('a[href*="ltfrb.gov.ph/complaints"]');
         assert.equal(await link.count(), 1);
@@ -60,25 +64,14 @@ async function assess(browser, mobile) {
             assert.deepEqual(rows[6], ['7', '₱' + regular, '₱' + student]);
             console.log(type, rows.length, 'rows, 7 km', rows[6]);
         }
-        for (const [type, regular, student] of expected) {
+        if (noTrips) {
             await open('/Calculator');
             if (mobile) await page.click('#sheetToggle');
-            if (noTrips) {
-                await page.locator('#dataStatus').filter({ hasText: 'Routes unavailable.' }).waitFor();
-                assert.ok(await page.isDisabled('#locationInput'));
-                assert.ok(await page.isVisible('#retryRoutes'));
-            }
-            await page.click('#openDistance');
-            await page.selectOption('#distanceVehicle', type === 'EJeep' ? 'Modern' : 'Traditional');
-            await page.selectOption('#distancePassenger', 'Student');
-            await page.fill('#distanceKm', '7');
-            assert.ok((await page.innerText('#distanceBreakdown')).includes(regular));
-            assert.equal(await page.innerText('#distanceTotal'), '₱' + student);
-            await page.click('#closeDistance');
+            await page.locator('#dataStatus').filter({ hasText: 'No routes available' }).waitFor();
+            assert.ok(await page.isDisabled('#locationInput'));
+            assert.ok(await page.isVisible('#retryRoutes'));
+            await checkDistance();
             await reportLink();
-            console.log(type, '7 km quote matched');
-        }
-        if (noTrips) {
             const routes = await page.request.get('/api/routes');
             assert.equal(routes.status(), 503);
             assert.equal((await routes.json()).type, 'urn:farelang:no-routes');
@@ -87,8 +80,6 @@ async function assess(browser, mobile) {
             console.log('Fresh client with zero trips and published rate tables passed');
             return;
         }
-        // Finish navigation away from the quote page before listening for this load's response.
-        await page.goto('about:blank');
         const [api] = await Promise.all([page.waitForResponse(root.origin + '/api/routes'), (async () => {
             await open('/Calculator');
             await page.waitForFunction(() => !document.querySelector('#locationInput').disabled ||
@@ -135,6 +126,7 @@ async function assess(browser, mobile) {
         }
         await page.waitForFunction(() => navigator.serviceWorker.controller && !document.querySelector('#locationInput').disabled);
         await reportLink();
+        await checkDistance();
         const text = id => page.locator('#' + id).textContent();
         const select = async (from, to) => {
             await page.fill('#locationInput', from);
@@ -237,7 +229,7 @@ async function assess(browser, mobile) {
         await page.waitForSelector('#locationInput:enabled', { state: 'attached' });
         await page.waitForSelector('#retryRoutes:enabled');
         assert.equal(await text('dataStatus'), 'Offline · Fares may be outdated');
-        assert.ok(await page.isEnabled('#openDistance'));
+        await checkDistance();
         assert.equal(await stamp(), before);
         assert.equal(await page.locator('#locationInput').inputValue(), '');
         if (mobile) await page.click('#sheetToggle');
@@ -254,7 +246,7 @@ async function assess(browser, mobile) {
         assert.equal(await text('routeText'), lawton + ' → PITX (arrival)');
         await outbound();
         console.log('Offline reload, stale fare warning, reconnection and selected route passed');
-        assert.equal(await page.locator('#manualQuote').count(), 0);
+        await checkDistance();
         assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
 }

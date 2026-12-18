@@ -50,7 +50,15 @@ async function check(browser, width, height) {
         await page.route(api, route => route.fulfill({status:503, json:{type:'urn:farelang:no-fares'}}), {times:1});
         await retry.click();
         await status('Fares unavailable');
-        await page.route(new URL('/api/fares', baseURL).href, route => route.fulfill({status:503}), {times:1});
+        const fareRequests = [];
+        page.on('request', request => {
+            if (new URL(request.url()).pathname === '/api/fares') fareRequests.push(request.url());
+        });
+        await page.route(api, route => route.fulfill({status:503, json:{type:'urn:farelang:no-routes'}}), {times:1});
+        await retry.click();
+        await status('No routes available');
+        assert.deepEqual(fareRequests, []);
+        assert(await page.isDisabled('#locationInput'));
         await page.route(api, route => route.fulfill({status:503, body:'temporary failure'}), {times:1});
         await retry.click();
         await status('Routes and fares unavailable');
@@ -58,7 +66,7 @@ async function check(browser, width, height) {
         await reloadOffline();
         await status('Connect to load');
         assert(await retry.isHidden());
-        assert(await page.locator('#openDistance').isDisabled());
+        assert.equal(await page.locator('#openDistance, #distanceDialog, #distanceKm').count(), 0);
         await shot('no-data');
 
         const [response] = await Promise.all([page.waitForResponse(api), context.setOffline(false)]);
@@ -77,11 +85,9 @@ async function check(browser, width, height) {
         await page.fill('#destinationInput', pilot ? 'PITX (arrival)' : 'Quiapo');
         await page.locator('#fareAmount').filter({hasText:/\d+\.\d{2}/}).waitFor();
         await shot('saved');
-        await page.click('#openDistance');
-        await page.fill('#distanceKm', '4');
-        const price = () => page.locator('#distanceTotal').innerText();
+        const price = () => page.locator('#fareAmount').innerText();
         const firstPrice = await price();
-        assert.match(await page.innerText('#distanceVersion'), /may be outdated/);
+        assert.equal(await page.locator('#distText').evaluate(el => el.closest('button, a')), null);
 
         // An online failure must preserve all saved prices. Then supply a changed
         // route label and price only inside this browser, leaving the server untouched.
@@ -90,21 +96,24 @@ async function check(browser, width, height) {
         await status(/^Fares may be outdated$/);
         assert.deepEqual(await read(), initial);
         assert.equal(await price(), firstPrice);
-        await page.click('#closeDistance');
         const changed = structuredClone(initial.data);
         changed.version++;
         changed.stops.find(s => s.name === from).name = 'Updated stop';
-        const rates = changed.estimateFares.Traditional;
-        rates.regular = rates.regular.map(amount => amount + 1);
+        if (pilot) {
+            const rates = changed.estimateFares.Traditional;
+            rates.regular = rates.regular.map(amount => amount + 1);
+        } else {
+            for (const trip of changed.journeys) {
+                if (trip.vehicle === 'Traditional' && trip.regularFare !== null) trip.regularFare += 1;
+            }
+        }
         await page.route(api, route => route.fulfill({json:changed}), {times:1});
         await retry.click();
         await waitForVersion(changed.version);
         assert(await notice.isHidden());
         assert.equal(await page.inputValue('#locationInput'), 'Updated stop');
         assert.deepEqual((await read()).data, changed);
-        await page.click('#openDistance');
-        assert.notEqual(await price(), firstPrice);
-        assert((await price()).endsWith(rates.regular[39].toFixed(2)));
+        assert.equal(await price(), '₱' + (Number(firstPrice.slice(1)) + 1).toFixed(2));
         await context.setOffline(true);
         await savedNotice();
         await context.setOffline(false);
@@ -114,7 +123,6 @@ async function check(browser, width, height) {
         const refreshed = await read();
         assert.deepEqual(refreshed.data, initial.data);
         assert(refreshed.savedAt > initial.savedAt);
-        await page.click('#closeDistance');
 
         // A second reconnect must not wait for an earlier stalled refresh.
         await context.setOffline(true);

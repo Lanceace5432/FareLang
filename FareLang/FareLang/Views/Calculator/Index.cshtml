@@ -123,9 +123,9 @@
 
                 <div class="map-bottom">
                     <button type="button" class="map-card" data-details="locationInput"><small>Origin</small><strong id="originText">—</strong></button>
-                    <button type="button" class="map-card" id="openDistance" aria-haspopup="dialog" title="Estimate fare by distance" disabled>
+                    <div class="map-card">
                         <small id="distLabel">Distance</small><strong id="distText">—</strong>
-                    </button>
+                    </div>
                     <button type="button" class="map-card" data-details="destinationInput"><small>Destination</small><strong id="destText">—</strong></button>
                 </div>
             </section>
@@ -202,37 +202,6 @@
     </script>
     <div id="locationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Boarding stops"></div>
     <div id="destinationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Destination stops"></div>
-    <dialog id="distanceDialog" aria-labelledby="distanceTitle">
-        <button type="button" id="closeDistance" class="btn-close float-end" aria-label="Close"></button>
-        <h2 id="distanceTitle">Manual estimate</h2>
-        <label for="distanceVehicle">Jeepney type</label>
-        <select id="distanceVehicle" class="form-select">
-            <option>Traditional</option>
-            <option>Modern</option>
-        </select>
-        <label for="distancePassenger">Passenger type</label>
-        <select id="distancePassenger" class="form-select">
-            <option>Regular</option>
-            <option>Discounted</option>
-            <option>Student</option>
-            <option>Senior Citizen</option>
-            <option>PWD</option>
-        </select>
-        <label for="distanceKm">Route distance (km)</label>
-        <input id="distanceKm" class="form-control" type="number" inputmode="decimal"
-               min="1" max="50" step="0.1" required autofocus aria-describedby="distanceHelp distanceError" />
-        <small id="distanceHelp">Enter 1 to 50 km in steps of 0.1 km.</small>
-        <div role="status">
-            <p id="distanceError" class="text-danger mb-0"></p>
-            <section id="distanceResult" hidden>
-                Estimated fare
-                <strong id="distanceTotal"></strong>
-                <div id="distanceBreakdown"></div>
-                <small id="distanceVersion"></small>
-            </section>
-        </div>
-        <a id="distanceGuide" href="@Url.Content("~/FareMatrix/Traditional")">View fare matrix</a>
-    </dialog>
     <script defer src="~/lib/protomaps-leaflet/protomaps-leaflet.js" asp-append-version="true"></script>
     <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>
 </body>

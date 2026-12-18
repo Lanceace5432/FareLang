@@ -133,23 +133,6 @@ export function savedRoutes(source) {
     return null;
 }
 
-export async function fetchFares(source, controller = new AbortController()) {
-    const timer = setTimeout(() => controller.abort(), 20000);
-    try {
-        const response = await fetch('/api/fares', {
-            signal: controller.signal, credentials: 'omit', cache: 'no-store'
-        });
-        if (!response.ok) return null;
-        const data = await response.json();
-        controller.signal.throwIfAborted();
-        if (!validPublication(data, source) ||
-            !vehicles.every(vehicle => validEstimateTable(data.estimateFares?.[vehicle]))) return null;
-        return { data, savedAt: Date.now() };
-    } finally {
-        clearTimeout(timer);
-    }
-}
-
 // Let a cold database connection finish. A cached snapshot is already visible
 // while this runs, and an offline network failure still returns immediately.
 export async function fetchRoutes(source, timeout = 20000, currentFareVersion = null, controller = new AbortController()) {
@@ -162,7 +145,7 @@ export async function fetchRoutes(source, timeout = 20000, currentFareVersion = 
         });
         if (!response.ok) {
             const problem = await response.json().catch(() => null);
-            throw Object.assign(new Error('Routes unavailable', { cause: problem?.type }), { status: response.status });
+            throw new Error('Routes unavailable', { cause: problem?.type });
         }
         if (response.status === 204 && currentFareVersion !== null) return null;
         if (response.status === 204)
