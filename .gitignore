@@ -482,6 +482,12 @@ $RECYCLE.BIN/
 *.swp
 
 # Local FareLang data and settings
+FareLang-99-*.zip
+Backup-receipt*.txt
+Approved/
+Handover-SHA256.csv
+*.dump
+*.bak
 FareLang-Modern-*/
 FareLang-Modern-*.zip
 FareLang-Modern-*.xlsx

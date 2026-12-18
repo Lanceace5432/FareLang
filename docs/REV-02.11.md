@@ -1,6 +1,6 @@
 # REV-02.11 · Approved dataset reconciliation
 
-[Issue #120](https://github.com/Lanceace5432/FareLang/issues/120) · Source verified 18 December 2026 · SQL Server reconciliation pending
+[Issue #120](https://github.com/Lanceace5432/FareLang/issues/120) · Source and local SQL Server comparison completed 18 December 2026
 
 ## Decision
 
@@ -34,7 +34,7 @@ Outside scope were 1,717 routes, 1,864 trips, 4,858 stops and 79,414 visits (87,
 
 Both directions matched the [pinned trip fingerprints](../tools/FareLang.Transfer/PilotComparison.cs) recomputed over sequence, stop ID, name and coordinates. Plaza Lawton to PITX had 14 visits ending at 11.997 km. PITX to Plaza Lawton had 12 ending at 11.473 km. Both stored series start at zero and increase strictly. These are unreviewed map estimates. Both views returned 26 null distances and 26 `Not verified` labels each. All 26 reviewed eligibility flags were false.
 
-1. In the private package run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Verify.ps1`. Match the manifest hash above. Use the recorded file hashes and column lists in `mapping.csv`. Retain CSV null semantics and precision. Do not resave the exports.
+1. Use the [offline ZIP verification](REV-02.04.md#verify-the-approved-zip-locally) with the separate custody receipt. The route manifest hash above identifies only the route file. Keep the original CSV null semantics and precision. Do not resave the exports.
 2. After authorized local recovery, compare source and target projections from [TransferMapping.cs](../tools/FareLang.Transfer/TransferMapping.cs) by key in both directions. Compare every mapped field, nulls, identity values, UTC instants and visit sequences. Check for duplicate keys and missing parents, including both fare rules and every reading. Verify next identity headroom separately.
 3. Compare each regenerated view by trip and sequence against the pilot results above. Verify original evidence and expiry logic independently of display values. Test priced fare rules separately from ineligible pilot visits.
 4. Record build, target migration, before/after hashes, per-table differences, restart results and reviewer disposition in #103. Never publish raw records or private evidence.
@@ -44,5 +44,5 @@ Both directions matched the [pinned trip fingerprints](../tools/FareLang.Transfe
 - [x] Source selection, archive equality, evidence and dump comparison.
 - [x] Approved-only PostgreSQL source loaded and checked by a separate restricted reader. All 2,953 rows matched across nine tables, including nulls, sequence fields and numeric text. Each regenerated view matched all 26 reference visits.
 - [x] The [18 December handoff](REV-02.04.md#what-the-handoff-establishes) reports all nine tables and both views matched during rehearsal. Rollback removed all rows. Strict identity verification failed with SQL 51004.
-- [ ] Confirm the frozen snapshot and authorization, then record the single committed transfer through #99. Track the pending full restore and recovery decision separately.
-- [ ] Independent target comparison, both directions, review safety and persistence with #103. Supply the result to #121 for the SQL Server-only restart check.
+- [x] [One authorized, acknowledged transfer](REV-02.04.md#recorded-result) and independent field comparison on the frozen result. The #172 transit report also matched the keys and relationships of all 2,924 transit rows, including 1,642 ordered visits. Both directions retained their original withheld status after restart.
+- [ ] Track CRUD and publication persistence under #103 and #121 on the separate verified copy. Final sign-off remains with #89.

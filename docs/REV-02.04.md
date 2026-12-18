@@ -2,7 +2,23 @@
 
 [Issue #99](https://github.com/Lanceace5432/FareLang/issues/99) · [Source inventory](REV-02-03-supabase-inventory.md) · [Approved datasets](REV-02.11.md) · [SSMS verification](verify-import-99.sql)
 
-**18 December 2026 · Transfer pending.** The team verified a 2,953-row snapshot during a rehearsal and then rolled back every row. The remaining work is one authorized load into the designated fresh local SQL Server database, independent comparison and application checks on a separate copy.
+**18 December 2026 · Transfer complete. Do not replay.** The owner confirmed the final snapshot, later-write review, retirement of the previous rehearsal and grants, and a single authorized load on this PC. The recovery decision covers this subset only. Full Supabase restore remains unverified. The source and its private backup remain in place.
+
+## Recorded result
+
+The Release build at local commit `42aabb8` combined `revision` at `611b515` with #173 at `94e1683` and additional reserved-database and no-replay safeguards. The minimum two-visit regression and 26,971-pair check passed in the 456 offline checks. The approved manifest matched the receipt supplied separately from the protected handoff.
+
+| Check | Result |
+|---|---|
+| SQL Server 2025 LocalDB | Two matching EF schema passes. Migration `20261217190243_InitialSqlServer`, ProductVersion `10.0.14`. The restricted reader confirmed nine empty tables, two empty views and two unused identities. |
+| One transaction, 15:27:54–15:28:20 UTC | Exit 0, `Import committed and acknowledged.` Both identity counters have headroom. Temporary grants revoked, loader disabled, zero active writer sessions. |
+| Fresh restricted reader | Owner accepted `sqlcmd` in place of unavailable SSMS. [Baseline](verify-import-99.sql) returned `PASS 2953 26`. Both views had 26 visits. All estimates remain withheld. |
+| Independent comparison | All 10,763 typed fields across nine tables and both views matched. No missing, extra, duplicate or changed rows. All 65 ordered trip sequences and 26,971 forward pairs matched. [Approved exclusions](REV-02.11.md) total 87,853 rows. |
+| Restart and app isolation | LocalDB cleared the database read-only setting on restart. The loader remained disabled. Setting the frozen data file read-only preserved the freeze across restarts. Rechecked the baseline and all fields. Restored a verified copy-only SQL backup into a separate app database and repeated the comparison. The app login was denied access to the frozen database. |
+
+Cold start and restart on the verified copy returned SQL-backed v1, 25 stops, two paths and 157 journeys. At 7 km the calculator returned regular/student fares of ₱24.25/₱19.25 Modern and ₱20.00/₱16.00 Traditional. See the [redacted issue report](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7845183874).
+
+Start the app through [the local launcher](../scripts/Start-Local.ps1). The procedure below documents the completed load for audit. It is never part of application startup. No cutover or source retirement was authorized.
 
 ## What the handoff establishes
 
@@ -49,10 +65,10 @@ Confirm the exact local instance and database against the private designation. I
 
 Compare the [schema report](verify-sql-server-schema.sql) privately. Require a single history row for `20261217190243_InitialSqlServer`. Record the actual `ProductVersion` alongside the provisioning build. The EF runtime writes its own version into history. The earlier rehearsal reported `10.0.15` while the stock project references `10.0.14`. Preserve the recorded values and investigate any mismatch with the actual build.
 
-## One-time transfer
+## One-time transfer procedure (completed)
 
 1. Confirm one executor and the authoritative snapshot with its custodian. Preserve the original service, private backup and approved manifest. Record the freeze time and account for later writes. If the approved dataset has changed, reconcile it and review the baseline before continuing.
-2. Confirm the team's recovery decision and release authorization. Full archive restoration remains unverified. The revised issue scopes the local transfer separately from disaster recovery. The handoff records no approved exception to the operational hold. Keep any decision, private launch materials and account details outside the repository.
+2. Confirm the recovery decision and release authorization. Full archive restoration remains unverified. The revised issue scopes the local transfer separately from disaster recovery. Keep private launch materials and account details outside the repository.
 3. Confirm the local instance and restricted accounts privately. If provisioning is needed, follow the [schema guide](REV-02.02.md) with `--schema-only`. Sample seeding occupies the destination. [Record the empty destination](#record-the-empty-destination-before-enabling-writes) before granting temporary writes.
 4. Select **one** source below for the single authorized load. Both paths require `FARELANG_TARGET` with a restricted local writer, metadata visibility and an explicit database name. Administrative and database-owner accounts are rejected. Supply settings only to the importer process. Clear all fixture and rehearsal settings.
 
