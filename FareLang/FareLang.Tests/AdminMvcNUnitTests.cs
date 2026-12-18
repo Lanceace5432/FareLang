@@ -26,7 +26,7 @@ public sealed class AdminMvcNUnitTests : AdminTestHost
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var page = await response.Content.ReadAsStringAsync();
-        Assert.That(page, Does.Contain(expectedError));
+        Assert.That(page, Does.Contain($">{expectedError}</span>"));
         if (password.Length > 0)
             Assert.That(page, Does.Not.Contain(password));
         var cookies = response.Headers.TryGetValues("Set-Cookie", out var values) ? values : [];

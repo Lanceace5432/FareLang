@@ -33,7 +33,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains(error, html);
+        Assert.Contains($">{error}</span>", html);
         Assert.DoesNotContain(_password, html);
         Assert.DoesNotContain(response.Headers, header =>
             header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith("FareLang.Admin=")));
