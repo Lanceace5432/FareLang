@@ -11,11 +11,12 @@ const output = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fl123-'));
 const dll = path.join(output, 'FareLang.dll');
 const { instance, localSql, seedTransit } = require('./samples/seed-transit.cjs');
 const mode = process.argv[2];
-assert(process.argv.length <= 3 && [undefined, '--sample', '--serve-sample'].includes(mode),
-    'Usage: node scripts/check-sql-123.cjs [--sample | --serve-sample]');
+assert(process.argv.length <= 3 && [undefined, '--sample', '--serve-sample', '--full-sample', '--serve-full-sample'].includes(mode),
+    'Usage: node scripts/check-sql-123.cjs [--sample | --serve-sample | --full-sample | --serve-full-sample]');
 const sample = Boolean(mode);
-const database = (sample ? 'FareLangSample_' : 'FareLang123_') + randomUUID().replaceAll('-', '');
-const baseURL = sample ? 'http://127.0.0.1:5125' : 'http://127.0.0.1:5123';
+const full = mode === '--full-sample' || mode === '--serve-full-sample';
+const database = (full ? 'FareLangFullSample_' : sample ? 'FareLangSample_' : 'FareLang123_') + randomUUID().replaceAll('-', '');
+const baseURL = 'http://127.0.0.1:' + (full ? 5126 : sample ? 5125 : 5123);
 const editor = '/Admin/FareMatrix/';
 const evidence = process.env.QA_EVIDENCE || (sample ? path.join(output, 'sample-evidence') : 'docs/rev123');
 const password = randomUUID();
@@ -46,6 +47,49 @@ async function stop() {
         await closed;
     }
 }
+async function checkCoverageTrip(page, data, version) {
+    const trips = data.journeys.filter(j => j.routeId === 'MJ_OSM_15094000');
+    assert.equal(trips.length, 38 * 37 / 2);
+    assert.equal(data.journeys.length, 157 + trips.length);
+    assert(trips.every(j => j.confidence === 'Estimated' && !j.fareEligible && !j.isMatrixFare &&
+        j.regularFare === null && j.discountedFare === null));
+    const from = 'Sample Baclaran', to = 'Sample Sucat Exit';
+    const id = name => data.stops.find(s => s.name === name)?.id;
+    const route = trips.find(j => j.originId === id(from) && j.destinationId === id(to));
+    assert.equal(route?.distanceKm, 13.316);
+    assert(!trips.some(j => j.originId === id(to) && j.destinationId === id(from)));
+    // Use only the SQL-backed stop list. The explorer has a separate bundled handoff.
+    async function select() {
+        if (version === 2) await page.click('#sheetToggle');
+        await page.fill('#locationInput', from);
+        await page.fill('#destinationInput', to);
+        await page.check('#vehicleModern');
+        await page.check('#passengerRegular');
+        assert.equal(await page.textContent('#routeText'), from + ' → ' + to);
+        assert.equal(await page.textContent('#distText'), '13.316 km');
+        assert.equal(await page.textContent('#fareLabel'), 'ESTIMATED FARE');
+        assert.equal(await page.textContent('#fareAmount'), '₱39.25');
+        await page.check('#passengerDiscounted');
+        assert.equal(await page.textContent('#fareAmount'), '₱31.50');
+    }
+    await select();
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+    await page.mouse.move(1, 1);
+    await page.focus('#fareAmount');
+    await page.locator('#fareLabel').scrollIntoViewIfNeeded();
+    await page.screenshot({path:path.join(evidence, 'coverage-v' + version + '.png'), animations:'disabled'});
+    await page.context().setOffline(true);
+    const response = await page.reload({waitUntil:'domcontentloaded'});
+    assert(response.fromServiceWorker());
+    await select();
+    assert.match(await page.textContent('#dataStatus'), /outdated/);
+    const live = page.waitForResponse(r => r.url() === baseURL + '/api/routes' && r.ok());
+    await page.context().setOffline(false);
+    assert.equal((await (await live).json()).version, version);
+    await page.locator('#routeNotice').waitFor({state:'hidden'});
+    assert.equal(await page.textContent('#fareAmount'), '₱31.50');
+    console.log('Coverage sample v' + version, '703 forward journeys, 13.316 km, ₱39.25 / ₱31.50, offline reload and reconnect passed');
+}
 async function checkSampleRider(version) {
     const viewport = version === 1 ? {width:1440, height:900} : {width:390, height:844};
     const rider = await browser.newContext({baseURL, viewport});
@@ -56,6 +100,11 @@ async function checkSampleRider(version) {
     const data = await (await response).json();
     assert.equal(data.source, 'database');
     assert.equal(data.version, version);
+    if (full) {
+        await checkCoverageTrip(page, data, version);
+        await rider.close();
+        return;
+    }
     assert.equal(data.journeys.filter(j => j.routeId.startsWith('SAMPLE-')).length, 12);
     assert.equal(data.journeys.filter(j => j.routeId.startsWith('MJ_OSM_')).length, 157);
     if (viewport.width < 600) await page.click('#sheetToggle');
@@ -131,8 +180,9 @@ async function run() {
         assert.deepEqual(row.split('|').map(Number), [version, Number(!!draft), version === 1 ? 14 : 18, draft, version - 1]);
     }
     await start();
-    if (mode === '--serve-sample') {
-        console.log('Local sample at', baseURL, '— choose Sample Market to Sample Terminal. Ctrl+C to stop.');
+    if (mode === '--serve-sample' || mode === '--serve-full-sample') {
+        console.log('Local sample at', baseURL, full ? '— Sample Baclaran to Sample Sucat Exit (Modern).' :
+            '— Sample Market to Sample Terminal.', 'Ctrl+C to stop.');
         if (process.stdout.isTTY) console.log('Temporary login:', env.Admin__Email, password);
         process.once('SIGINT', () => server.kill());
         await once(server, 'exit');

@@ -4,16 +4,33 @@ The single editor from [#157](https://github.com/Lanceace5432/FareLang/pull/157)
 
 ## Integrated SQL retest
 
-Both modes passed all ten [checkpoints](results.txt) on [revision at a12ff18](https://github.com/Lanceace5432/FareLang/commit/a12ff1809c581aa1026e38a4101102c1b4b39841). After restart, version 2 remained effective at ₱18 with one publication record. Restoring version 1 created a ₱14 draft. The two read-only SQL queries returned these counts.
+All three modes passed all ten [checkpoints](results.txt) on [revision at a12ff18](https://github.com/Lanceace5432/FareLang/commit/a12ff1809c581aa1026e38a4101102c1b4b39841). After restart, version 2 remained effective at ₱18 with one publication record. Restoring version 1 created a ₱14 draft. The test databases contained the following records.
 
 | Database | Routes | Trips | Stops | Ordered visits | Visits exposed for 15094000 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Pilot | 2 | 2 | 25 | 26 | 0 |
 | Pilot plus synthetic trips | 6 | 6 | 28 | 38 | 0 |
+| Bundled coverage sample | 65 | 65 | 1,152 | 1,642 | 38 |
 
-The two pilot directions exposed all 14 outbound and 12 return visits in both runs. The sample adds four synthetic directions. The approved transfer and a non-pilot direction exposed by the actual SQL view still need separate verification. See the [transfer status](https://github.com/Lanceace5432/FareLang/issues/103#issuecomment-7840789567).
+All three runs preserved the 14 outbound and 12 return pilot visits. The approved transfer and a non-pilot direction exposed by the actual SQL view still need separate verification. See the [transfer status](https://github.com/Lanceace5432/FareLang/issues/103#issuecomment-7840789567).
 
-## Work with sample trips now
+## Full-size sample for #90 and #123
+
+The [test loader](../../scripts/samples/seed-transit.cjs) reads the six bundled map files from `wwwroot/coverage`. It retains the pilot keys and assigns local stop IDs to the other records. These are sample records derived from the bundled files. The counts do not establish equivalence to the approved source.
+
+The isolated [test view](../../scripts/samples/coverage.sql) exposes only the two pilots and one extra Modern direction, Baclaran → Sucat Exit. The extra 38 visits yield 703 forward stop pairs. All were labeled Estimated with no fare eligibility. The service and distance review tables stayed empty. The application and deployed database views are unchanged.
+
+| Evidence | Result |
+| --- | --- |
+| [SSMS coverage](ssms-coverage-sample.png) | 65 directions loaded, 38 visits for 15094000, 13.316 km and no service approval. |
+| [Desktop before publication](coverage-v1.png) · [Phone after restart](coverage-v2.png) | Selecting the sample stops through the SQL-backed calculator gave ₱39.25 regular and ₱31.50 discounted. Offline reload and reconnect passed at 1440 × 900 and 390 × 844. The test publication changed only Traditional rates. |
+| [SSMS publication history](ssms-checkpoints-sample.png) | Invalid input and stale edits left published rates intact. The audit count stayed at one through restart and restore. |
+
+From the repository root with the prerequisites below, run `node scripts/check-sql-123.cjs --full-sample`. In SSMS, select the printed `FareLangFullSample_` database and run [the read-only evidence query](verify-bundled-sample.sql). Capture only the results grids. The checked-in captures exclude the server, database name, account and query tab.
+
+For a manual walkthrough, run `node scripts/check-sql-123.cjs --serve-full-sample` and open [the landing page](http://127.0.0.1:5126/). Choose Calculate fare, Modern, **Sample Baclaran** and **Sample Sucat Exit**. Use the stop inputs so the trip comes from the SQL response. The mapped-trip explorer has a separate file-based selection path. Stop the server with Ctrl+C.
+
+## Work with the smaller synthetic sample
 
 From the repository root, run the following in PowerShell with .NET 10, Node.js 22+, sqlcmd and MSSQLLocalDB installed. If #158 is in a separate worktree, pass its script path while keeping your current revision checkout as the working directory.
 
