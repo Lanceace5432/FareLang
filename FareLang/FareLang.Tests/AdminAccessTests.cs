@@ -1,105 +1,19 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text.RegularExpressions;
 using FareLang.Data;
 using FareLang.Models;
 using FareLang.Services;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FareLang.Tests;
 
-public sealed class AdminAccessTests : IAsyncLifetime
+public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
 {
-    private readonly string _password = Guid.NewGuid().ToString();
-    private const string Email = "approved@example.test";
-    private const string Editor = "/Admin/FareMatrix";
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private WebApplication _app = null!;
-    private HttpClient _client = null!;
-
-    public async Task InitializeAsync()
-    {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Testing"
-        });
-        builder.WebHost.UseTestServer();
-        // Quotes and draft edits use the same isolated database across HTTP requests.
-        await _connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options;
-        await using var db = new ApplicationDbContext(options);
-        await db.Database.EnsureCreatedAsync();
-        await FareMatrixSeeder.SeedAsync(db);
-        (await db.FareMatrixVersions.SingleAsync()).EffectiveDate = new DateOnly(2020, 1, 1);
-        await db.SaveChangesAsync();
-        builder.Host.ConfigureContainer<IServiceCollection>((_, services) =>
-            services.Replace(ServiceDescriptor.Singleton(options)));
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["FARELANG_SECRETS_DIR"] = null,
-            ["ConnectionStrings:FareLangSqlServer"] = "Server=localhost;Database=unused;Integrated Security=True",
-            ["Admin:Email"] = Email,
-            ["Admin:PasswordHash"] = new PasswordHasher<string>().HashPassword(Email, _password)
-        });
-        _app = Program.CreateApp(builder);
-        // Issue a real session cookie without the Administrator role in this test host only.
-        _app.MapPost("/test/commuter", (HttpContext context) =>
-            context.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, "commuter")], "Cookies"))));
-        await _app.StartAsync();
-        _client = _app.GetTestClient();
-        _client.BaseAddress = new Uri("https://localhost");
-    }
-
-    public async Task DisposeAsync()
-    {
-        _client.Dispose();
-        await _app.DisposeAsync();
-        await _connection.DisposeAsync();
-    }
-
-    private static string Cookie(HttpResponseMessage response, string prefix) =>
-        response.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith(prefix)).Split(';')[0];
-
-    private static async Task<string> Token(HttpResponseMessage page)
-    {
-        var html = await page.Content.ReadAsStringAsync();
-        var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
-        Assert.True(match.Success);
-        return match.Groups[1].Value;
-    }
-
-    private async Task<string> GetFormToken(string path)
-    {
-        _client.DefaultRequestHeaders.Remove("Cookie");
-        using var page = await _client.GetAsync(path);
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        _client.DefaultRequestHeaders.Add("Cookie", Cookie(page, ".AspNetCore.Antiforgery"));
-        return await Token(page);
-    }
-
-    private async Task<HttpResponseMessage> Login(string email, string password)
-    {
-        const string path = "/Admin/Account/Login";
-        return await _client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password,
-            ["__RequestVerificationToken"] = await GetFormToken(path)
-        }));
-    }
+    public Task InitializeAsync() => StartHostAsync();
+    public Task DisposeAsync() => StopHostAsync();
 
     [Theory]
     [InlineData("/Admin/Account/Login", "Email", "Enter your email address.")]
@@ -441,15 +355,6 @@ public sealed class AdminAccessTests : IAsyncLifetime
         AssertExternalReportLink(html);
     }
 
-    private async Task<FareMatrixDraftModel> GetDraft()
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Editor);
-        request.Headers.Accept.ParseAdd("application/json");
-        using var response = await _client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return Assert.IsType<FareMatrixDraftModel>(await response.Content.ReadFromJsonAsync<FareMatrixDraftModel>());
-    }
-
     [Fact]
     public async Task MapRefreshUsesOnlyEffectivePublicationsForJourneysAndEstimates()
     {
@@ -546,25 +451,6 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Equal(17m, restored.ModernBaseFare);
         Assert.Equal(2, restored.Current!.VersionNumber);
         Assert.Contains("Restored from v1", restored.ChangeNote);
-    }
-
-    private async Task<Dictionary<string, string>> PrepareDraftSubmission()
-    {
-        using var login = await Login(Email, _password);
-        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
-        using var account = await _client.GetAsync("/Admin");
-        Assert.Equal(HttpStatusCode.OK, account.StatusCode);
-        return new()
-        {
-            ["__RequestVerificationToken"] = await Token(account),
-            ["TraditionalBaseFare"] = "16",
-            ["TraditionalRatePerKm"] = "2",
-            ["ModernBaseFare"] = "20",
-            ["ModernRatePerKm"] = "3",
-            ["EffectiveDate"] = "2021-01-01",
-            ["Source"] = "Test fare guide",
-            ["ChangeNote"] = "Proposed increase"
-        };
     }
 
     [Fact]
