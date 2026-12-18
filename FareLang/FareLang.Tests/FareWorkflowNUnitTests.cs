@@ -79,7 +79,10 @@ public sealed class FareWorkflowNUnitTests
     {
         var revision = await CreateDraftAsync();
         var competing = Proposal();
-        competing.ModernBaseFare = 50m;
+        competing.TraditionalBaseFare = 18m;
+        competing.TraditionalRatePerKm = 2.75m;
+        competing.ModernBaseFare = 22m;
+        competing.ModernRatePerKm = 3.50m;
         await using var writer = new ApplicationDbContext(_options);
 
         Assert.ThrowsAsync<FareDraftConflictException>(() => Management(writer).SaveAsync(competing, "second"));
@@ -90,7 +93,12 @@ public sealed class FareWorkflowNUnitTests
         Assert.That(draft.Revision, Is.EqualTo(revision));
         Assert.That(draft.CreatedBy, Is.EqualTo("author"));
         Assert.That(draft.Rules, Has.Count.EqualTo(2));
-        Assert.That(draft.Rules.Single(r => r.JeepneyType == JeepneyType.Modern).BaseFare, Is.EqualTo(20m));
+        var traditional = draft.Rules.Single(r => r.JeepneyType == JeepneyType.Traditional);
+        var modern = draft.Rules.Single(r => r.JeepneyType == JeepneyType.Modern);
+        Assert.That(traditional.BaseFare, Is.EqualTo(16m));
+        Assert.That(traditional.RatePerKm, Is.EqualTo(2.50m));
+        Assert.That(modern.BaseFare, Is.EqualTo(20m));
+        Assert.That(modern.RatePerKm, Is.EqualTo(3m));
         Assert.That(await reader.FareRules.CountAsync(), Is.EqualTo(4));
     }
 
