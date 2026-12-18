@@ -19,10 +19,14 @@ internal sealed class RouteSelection
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             throw new TransferException("Set FARELANG_ROUTE_IDS_FILE to the approved route ID file.");
 
+        return FromBytes(File.ReadAllBytes(path));
+    }
+
+    internal static RouteSelection FromBytes(byte[] bytes)
+    {
         RouteSelection selection;
         try
         {
-            var bytes = File.ReadAllBytes(path);
             using var reader = new StreamReader(new MemoryStream(bytes), new UTF8Encoding(true, true),
                 detectEncodingFromByteOrderMarks: false);
             var lines = new List<string>();
