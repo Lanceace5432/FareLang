@@ -132,16 +132,16 @@ public sealed class FareMatrixDraftTests : IAsyncLifetime
     public async Task StaleTabsCannotCreateOverwriteOrDiscardAnotherDraft()
     {
         await _service.SaveAsync(Proposal(), Creator);
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _service.SaveAsync(Proposal(), Creator));
+        await Assert.ThrowsAsync<FareDraftConflictException>(() => _service.SaveAsync(Proposal(), Creator));
         var stale = await _service.GetEditorAsync();
         var current = await _service.GetEditorAsync();
         current.TraditionalBaseFare = 22m;
         await _service.SaveAsync(current, Creator);
 
         Assert.NotNull(stale.Revision);
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _service.PreviewAsync(stale));
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _service.SaveAsync(stale, Creator));
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => _service.DiscardAsync(stale.Revision.Value));
+        await Assert.ThrowsAsync<FareDraftConflictException>(() => _service.PreviewAsync(stale));
+        await Assert.ThrowsAsync<FareDraftConflictException>(() => _service.SaveAsync(stale, Creator));
+        await Assert.ThrowsAsync<FareDraftConflictException>(() => _service.DiscardAsync(stale.Revision.Value));
         _db.ChangeTracker.Clear();
         Assert.Equal(22m, (await _service.GetEditorAsync()).TraditionalBaseFare);
     }
@@ -164,7 +164,8 @@ public sealed class FareMatrixDraftTests : IAsyncLifetime
         winner.Rules.Single(r => r.JeepneyType == JeepneyType.Modern).BaseFare = 23m;
         stale.Rules.Single(r => r.JeepneyType == JeepneyType.Traditional).BaseFare = 18m;
         await first.SaveDraftAsync(winner);
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveDraftAsync(stale));
+        var conflict = await Assert.ThrowsAsync<FareDraftConflictException>(() => second.SaveDraftAsync(stale));
+        Assert.IsType<DbUpdateConcurrencyException>(conflict.InnerException);
 
         _db.ChangeTracker.Clear();
         var saved = await _service.GetEditorAsync();
@@ -279,7 +280,7 @@ public sealed class FareMatrixDraftTests : IAsyncLifetime
         var stale = new FareMatrixService(new FareMatrixRepository(staleDb), clock);
         Assert.Equal(revision, (await stale.GetEditorAsync()).Revision);
         await service.PublishAsync(revision, true, Creator);
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.PublishAsync(revision, true, Creator));
+        await Assert.ThrowsAsync<FareDraftConflictException>(() => stale.PublishAsync(revision, true, Creator));
         var history = await service.HistoryAsync();
         Assert.Equal(2, history.Count);
         Assert.Equal("Scheduled", history[0].State(service.Today, 1));

@@ -38,11 +38,12 @@ namespace FareLang.Services
             {
                 await _db.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
-                { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName:
-                    "IX_FareMatrixVersions_Status" or "IX_FareMatrixVersions_VersionNumber" })
+            catch (DbUpdateException ex) when (
+                ex is DbUpdateConcurrencyException ||
+                IsDuplicateKey(ex, "IX_FareMatrixVersions_Status") ||
+                IsDuplicateKey(ex, "IX_FareMatrixVersions_VersionNumber"))
             {
-                throw new DbUpdateConcurrencyException("Another administrator saved a draft.", ex);
+                throw new FareDraftConflictException(ex);
             }
         }
 
@@ -50,7 +51,14 @@ namespace FareLang.Services
         {
             EnsureDraft(draft);
             _db.FareMatrixVersions.Remove(draft);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                throw new FareDraftConflictException(ex);
+            }
         }
 
         public async Task PublishAsync(FareMatrixVersionEntity draft, string publisher, DateTime now)
@@ -59,6 +67,11 @@ namespace FareLang.Services
             ArgumentException.ThrowIfNullOrWhiteSpace(publisher);
             if (draft.Id == 0 || !draft.Revision.HasValue)
                 throw new InvalidOperationException("Save the draft before publishing.");
+
+            // A tracking query can return pending edits under the last saved revision.
+            // SaveChanges would include those edits in the confirmed publication.
+            if (draft.Revision == Guid.Empty || _db.ChangeTracker.HasChanges())
+                throw new FareDraftConflictException();
 
             // Promote the saved rules in place. EF checks both status and revision and
             // commits the promotion and the publication record in a single transaction.
@@ -73,12 +86,21 @@ namespace FareLang.Services
             {
                 await _db.SaveChangesAsync();
             }
-            catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException
-                { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation, ConstraintName: "PK_FarePublications" })
+            catch (DbUpdateException ex) when (
+                ex is DbUpdateConcurrencyException || IsDuplicateKey(ex, "PK_FarePublications"))
             {
-                throw new DbUpdateConcurrencyException("This version has already been published.", ex);
+                throw new FareDraftConflictException(ex);
             }
         }
+
+        private static bool IsDuplicateKey(DbUpdateException error, string constraint) =>
+            error.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } pg &&
+            pg.ConstraintName == constraint;
+
+        public async Task<FareMatrixVersion?> GetPublishedVersionAsync(int versionNumber) =>
+            ToVersion(await _db.FareMatrixVersions.AsNoTracking().Include(v => v.Rules)
+                .SingleOrDefaultAsync(v => v.Status == FareMatrixStatus.Published &&
+                    v.VersionNumber == versionNumber));
 
         public async Task<IReadOnlyList<PublishedMatrix>> HistoryAsync()
         {

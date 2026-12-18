@@ -5,15 +5,24 @@ namespace FareLang.Services;
 
 public interface IFareGuideService
 {
-    Task<FareMatrixPageModel> LoadAsync(bool modern, bool admin = false);
+    Task<FareMatrixPageModel> LoadAsync(bool modern);
+}
+
+public interface IAdminFareGuideService
+{
+    Task<FareMatrixPageModel> LoadAdminAsync(bool modern);
     Task<FareMatrixEditModel?> GetEditAsync(bool isModern);
 }
 
-public sealed class FareGuideService(IFareMatrixReader repository) : IFareGuideService
+public sealed class FareGuideService(IFareMatrixReader repository) : IFareGuideService, IAdminFareGuideService
 {
+    public Task<FareMatrixPageModel> LoadAsync(bool modern) => LoadAsync(modern, admin: false);
+
+    public Task<FareMatrixPageModel> LoadAdminAsync(bool modern) => LoadAsync(modern, admin: true);
+
     public async Task<FareMatrixEditModel?> GetEditAsync(bool isModern)
     {
-        var published = (await LoadAsync(isModern, admin: true)).Version;
+        var published = (await LoadAdminAsync(isModern)).Version;
         if (published is null) return null;
         var rule = published.Rules[isModern ? JeepneyType.Modern : JeepneyType.Traditional];
         return new FareMatrixEditModel
@@ -26,7 +35,7 @@ public sealed class FareGuideService(IFareMatrixReader repository) : IFareGuideS
         };
     }
 
-    public async Task<FareMatrixPageModel> LoadAsync(bool modern, bool admin = false)
+    private async Task<FareMatrixPageModel> LoadAsync(bool modern, bool admin)
     {
         var type = modern ? JeepneyType.Modern : JeepneyType.Traditional;
         try

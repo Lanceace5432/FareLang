@@ -20,12 +20,11 @@ namespace FareLang.Services
         private const decimal RoundingIncrement = 0.25m;
         public const decimal PassengerDiscountRate = 0.20m;
 
-        private readonly IFareMatrixRepository _repository;
+        private readonly IFareMatrixReader _reader;
 
-        public FareCalculationService(IFareMatrixRepository repository)
+        public FareCalculationService(IFareMatrixReader repository)
         {
-            _repository = repository
-                ?? throw new ArgumentNullException(nameof(repository));
+            _reader = repository ?? throw new ArgumentNullException(nameof(repository));
         }
 
         public decimal CalculateRegularFare(JeepneyType type, int distanceKm)
@@ -64,15 +63,22 @@ namespace FareLang.Services
             JeepneyType type, decimal distanceKm, PassengerType passengerType, DateOnly date)
         {
             var discount = ValidateQuote(type, distanceKm, passengerType);
-            return Price(_repository.GetVersionInEffect(date), type, distanceKm, passengerType, discount);
+            // The legacy quote overloads require a provider with a synchronous read.
+            if (_reader is not IFareMatrixRepository repository)
+                throw new NotSupportedException("Use CalculateFareQuoteAsync with an asynchronous fare matrix reader.");
+            var version = repository.GetVersionInEffect(date);
+            return Price(version, type, distanceKm, passengerType, discount);
         }
 
+        public Task<FareQuote> CalculateFareQuoteAsync(
+            JeepneyType type, decimal distanceKm, PassengerType passengerType) =>
+            CalculateFareQuoteAsync(type, distanceKm, passengerType, DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8)));
+
         public async Task<FareQuote> CalculateFareQuoteAsync(
-            JeepneyType type, decimal distanceKm, PassengerType passengerType)
+            JeepneyType type, decimal distanceKm, PassengerType passengerType, DateOnly date)
         {
             var discount = ValidateQuote(type, distanceKm, passengerType);
-            var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
-            var version = await _repository.GetVersionInEffectAsync(today);
+            var version = await _reader.GetVersionInEffectAsync(date);
             return Price(version, type, distanceKm, passengerType, discount);
         }
 
