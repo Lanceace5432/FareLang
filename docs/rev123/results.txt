@@ -1,0 +1,11 @@
+Step|Action|Published|Drafts|LiveBase|DraftBase|Audits
+1|Seed|1|0|14.00|.00|0
+2|Insert|1|1|14.00|15.00|0
+3|Update|1|1|14.00|16.00|0
+4|Stale discard|1|1|14.00|16.00|0
+5|Discard|1|0|14.00|.00|0
+6|Invalid|1|0|14.00|.00|0
+7|Publish|2|0|18.00|.00|1
+8|Stale save|2|0|18.00|.00|1
+9|Restart|2|0|18.00|.00|1
+10|Restore v1|2|1|18.00|14.00|1
