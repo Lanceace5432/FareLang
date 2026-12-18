@@ -69,6 +69,11 @@ namespace FareLang.Services
             if (draft.Id == 0 || !draft.Revision.HasValue)
                 throw new InvalidOperationException("Save the draft before publishing.");
 
+            // A tracking query can return pending edits under the last saved revision.
+            // SaveChanges would include those edits in the confirmed publication.
+            if (draft.Revision == Guid.Empty || _db.ChangeTracker.HasChanges())
+                throw new FareDraftConflictException();
+
             // Promote the saved rules in place. EF checks both status and revision and
             // commits the promotion and the publication record in a single transaction.
             draft.Status = FareMatrixStatus.Published;
@@ -92,6 +97,11 @@ namespace FareLang.Services
         private static bool IsDuplicateKey(DbUpdateException error, string constraint) =>
             error.InnerException is SqlException { Number: 2601 or 2627 } sql &&
             sql.Message.Contains($"'{constraint}'", StringComparison.OrdinalIgnoreCase);
+
+        public async Task<FareMatrixVersion?> GetPublishedVersionAsync(int versionNumber) =>
+            ToVersion(await _db.FareMatrixVersions.AsNoTracking().Include(v => v.Rules)
+                .SingleOrDefaultAsync(v => v.Status == FareMatrixStatus.Published &&
+                    v.VersionNumber == versionNumber));
 
         public async Task<IReadOnlyList<PublishedMatrix>> HistoryAsync()
         {

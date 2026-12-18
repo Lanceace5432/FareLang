@@ -13,6 +13,7 @@ public interface IFareMatrixDraftRepository : IFareMatrixReader
     Task SaveDraftAsync(FareMatrixVersionEntity draft);
     Task DiscardDraftAsync(FareMatrixVersionEntity draft);
     Task PublishAsync(FareMatrixVersionEntity draft, string publisher, DateTime now);
+    Task<FareMatrixVersion?> GetPublishedVersionAsync(int versionNumber);
     Task<IReadOnlyList<PublishedMatrix>> HistoryAsync();
 }
 
