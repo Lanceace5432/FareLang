@@ -1,4 +1,4 @@
--- SSMS, acceptance copy only. Record output after each UI action and restart.
+-- Acceptance copy only. Use a fresh restricted session after each action and restart.
 SET NOCOUNT ON;
 -- Leave any caller-owned transaction usable, even with XACT_ABORT already on.
 IF @@TRANCOUNT <> 0 OR (@@OPTIONS & 2) = 2
@@ -7,13 +7,19 @@ BEGIN
  RETURN;
 END;
 SET XACT_ABORT ON;
-IF ISNULL(CONVERT(nvarchar(64),CONNECTIONPROPERTY('net_transport')),'')<>N'Shared memory'
+-- LocalDB uses a per-instance named pipe. Retain the shared-memory check for Express.
+DECLARE @transport nvarchar(64) = COALESCE(CONVERT(nvarchar(64), CONNECTIONPROPERTY('net_transport')), N'');
+DECLARE @localdb int = COALESCE(CONVERT(int, SERVERPROPERTY('IsLocalDB')), 0);
+IF DB_NAME() <> N'FareLang99_Acceptance' OR NOT (
+    (@localdb = 1 AND @transport = N'Named pipe') OR
+    (@localdb = 0 AND @@SERVICENAME = N'SQLEXPRESS' AND @transport = N'Shared memory'))
+ THROW 51400,'Check acceptance database, instance and local connection',1;
+IF ORIGINAL_LOGIN() <> SUSER_SNAME()
  OR ISNULL(IS_MEMBER('db_owner'),1)<>0 OR ISNULL(IS_SRVROLEMEMBER('sysadmin'),1)<>0
- THROW 51401,'Require a fresh local read-only session',1;
-IF DB_NAME()<>N'FareLang99_Acceptance' OR @@SERVICENAME<>N'SQLEXPRESS'
- THROW 51400,'Check acceptance database and instance',1;
--- Check direct access to all nine tables and both views. Provision a separate
--- restricted Windows verifier before this report. Keep credentials out of evidence.
+ OR ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION'),0)<>1
+ OR EXISTS (SELECT 1 FROM sys.security_policies WHERE is_enabled=1)
+ THROW 51401,'Require a fresh local read-only session with unfiltered visibility',1;
+-- Check direct access to all nine tables and both views.
 IF EXISTS (
  SELECT 1 FROM (VALUES
   ('farelang.FareMatrixVersions'), ('farelang.FareRules'), ('farelang.FarePublications'),
