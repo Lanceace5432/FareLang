@@ -120,7 +120,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     public async Task DiscardAsync(Guid revision)
     {
         var draft = await repository.GetDraftAsync();
-        if (draft == null || draft.Revision != revision)
+        if (draft == null || revision == Guid.Empty || draft.Revision != revision)
             throw new FareDraftConflictException();
         await repository.DiscardDraftAsync(draft);
     }
