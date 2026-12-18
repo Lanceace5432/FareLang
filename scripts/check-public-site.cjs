@@ -235,8 +235,8 @@ async function assess(browser, mobile) {
         const offline = await page.reload({ waitUntil: 'domcontentloaded' });
         assert.ok(offline.fromServiceWorker());
         await page.waitForSelector('#locationInput:enabled', { state: 'attached' });
-        assert.ok(await page.isHidden('#routeNotice'));
-        assert.ok(await page.isHidden('#retryRoutes'));
+        await page.waitForSelector('#retryRoutes:enabled');
+        assert.equal(await text('dataStatus'), 'Offline · Fares may be outdated');
         assert.ok(await page.isEnabled('#openDistance'));
         assert.equal(await stamp(), before);
         assert.equal(await page.locator('#locationInput').inputValue(), '');
@@ -253,7 +253,7 @@ async function assess(browser, mobile) {
         assert.equal(await text('dataStatus'), '');
         assert.equal(await text('routeText'), lawton + ' → PITX (arrival)');
         await outbound();
-        console.log('Offline reload, quiet fallback, reconnection and selected route passed');
+        console.log('Offline reload, stale fare warning, reconnection and selected route passed');
         assert.equal(await page.locator('#manualQuote').count(), 0);
         assert.deepEqual(errors, []);
     } finally { await ctx.close(); }

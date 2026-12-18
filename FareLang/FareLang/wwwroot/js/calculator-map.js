@@ -294,10 +294,11 @@ function savedWarning() {
     return 'Saved ' + savedTime.format((snapshot ?? fareOnly).savedAt) + '.\nFares may be outdated.';
 }
 
-function showStatus(message, retry = false) {
+function showStatus(message, retry = false, detail = '') {
     $('routeNotice').hidden = !message;
     $('retryRoutes').hidden = !retry;
     $('dataStatus').textContent = message;
+    $('dataStatus').title = detail;
 }
 
 let connections;
@@ -330,7 +331,7 @@ function showUnavailable(reason) {
     $('retryRoutes').disabled = false;
     if (snapshot) {
         renderSnapshot(true);
-        showStatus('');
+        showStatus(navigator.onLine ? 'Fares may be outdated' : 'Offline · Fares may be outdated', true, savedWarning());
         return;
     }
     if (fareOnly) {

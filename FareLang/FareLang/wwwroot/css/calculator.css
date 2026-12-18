@@ -770,8 +770,6 @@ button.map-card strong {
         cursor: pointer;
     }
 
-    .route-notice { order: -2; }
-
     .chev {
         display: inline-block;
         transition: transform .3s;
@@ -931,30 +929,29 @@ button.map-card strong {
 
 .fare-card hr { opacity: 1; margin-bottom: 0; }
 .route-notice:not([hidden]) {
-    flex: none;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 12px;
-    border-radius: 12px;
-    padding: 8px 12px;
-    background: #ffedc5;
-    color: var(--color-navy);
+    justify-content: center;
+    gap: 4px;
+    margin: 6px 0 0;
+    text-align: center;
+    line-height: 1.4;
 }
 
-#dataStatus {
-    white-space: pre-line;
-    font-size: var(--text-small);
-    line-height: 1.4;
-    font-weight: 600;
+.route-notice:not([hidden]) + .complaint {
+    margin-top: 4px;
 }
+
+#dataStatus,
+#retryRoutes { font-size: var(--text-small); }
 
 #retryRoutes {
-    min-height: 44px;
-    padding: 4px;
+    min-height: 32px;
+    padding: 4px 5px;
     font-weight: 700;
     color: var(--color-accent-blue);
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 .locate-btn:disabled { display: none; }
