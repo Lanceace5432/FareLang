@@ -361,6 +361,7 @@ body {
 #map {
     position: absolute;
     inset: 0;
+    background-color: #eef3fa;
 }
 
 #map p {

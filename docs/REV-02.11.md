@@ -4,7 +4,9 @@
 
 ## Decision
 
-The [#99 mapping](REV-02.04.md#transfer-contract) covers all approved datasets. No missing source dataset or new route approval was identified. Use one parent-first transfer to a fresh target. Do not append a second batch or infer completeness from the pilot views. If #103 finds omissions, stop and isolate the cause before proposing a correction.
+**Coverage passed on the frozen [#99 result](https://github.com/Lanceace5432/FareLang/issues/99#issuecomment-7845183874).** The [#172 report](https://github.com/Lanceace5432/FareLang/pull/172) matched all 2,924 transit keys and their relationships, including every ordered visit. The independent comparison matched all 10,763 typed values across the nine tables and two views. There were zero missing, extra, duplicate or changed rows and zero orphaned references. The owner accepted a fresh restricted `sqlcmd` session for #99 because SSMS was unavailable.
+
+Use this result for [#103 reconciliation](REV-02.08.md). Keep the destination frozen and perform edits only on the separate verified copy. On any discrepancy, preserve the evidence and investigate before deciding on a correction. **Do not replay the transfer.**
 
 ## Source evidence
 
@@ -14,6 +16,8 @@ The approved scope comes from the [#98 inventory](https://github.com/Lanceace543
 - Manifest SHA-256 `443139341cc6b085c00ceac73a687471ee94d635a2f723cfa1a7cf9f74c199a3`
 
 At 07:07:50.205646 UTC the read-only snapshot matched all 2,924 archive records by primary key and field value. No selected additions, changed rows, missing rows or records leaving scope were found. The route name, description and ID screen flagged zero possible additional services. That screen cannot establish service classification for every outside route.
+
+A restricted reader checked the approved PostgreSQL copy against all 2,953 reference rows and both 26-row projections. The [earlier rehearsal](REV-02.04.md#what-the-handoff-establishes) rolled back and failed its identity check with SQL 51004. The results below use the subsequent acknowledged #99 transfer.
 
 | Physical table | Selected | Verified disposition |
 |---|---:|---|
@@ -28,21 +32,40 @@ At 07:07:50.205646 UTC the read-only snapshot matched all 2,924 archive records 
 | TripServiceReviews | 0 | No current or historical service approval rows in scope. |
 | **Total** | **2,953** | **Zero duplicate selected primary keys or orphaned references found.** |
 
-Outside scope were 1,717 routes, 1,864 trips, 4,858 stops and 79,414 visits (87,853 rows). Exclude accounts, requests, credentials, unrelated services and PostgreSQL migration history. Never load the unrestricted dump into SQL Server.
+Of the 90,777 transit rows in [the inventory](REV-02-03-supabase-inventory.md), 87,853 fell outside the approved route set. These were 1,717 unrelated routes, 1,864 trips on those routes, 4,858 stops unused by approved trips and 79,414 visits on excluded trips. No distance readings or service reviews were excluded. Accounts, applications, credentials and PostgreSQL migration history are outside the [transfer contract](REV-02.04.md#transfer-contract) and these counts. The two derived views add no physical rows.
 
 ## Pilot checks and #103 handoff
 
 Both directions matched the [pinned trip fingerprints](../tools/FareLang.Transfer/PilotComparison.cs) recomputed over sequence, stop ID, name and coordinates. Plaza Lawton to PITX had 14 visits ending at 11.997 km. PITX to Plaza Lawton had 12 ending at 11.473 km. Both stored series start at zero and increase strictly. These are unreviewed map estimates. Both views returned 26 null distances and 26 `Not verified` labels each. All 26 reviewed eligibility flags were false.
 
-1. Use the [offline ZIP verification](REV-02.04.md#verify-the-approved-zip-locally) with the separate custody receipt. The route manifest hash above identifies only the route file. Keep the original CSV null semantics and precision. Do not resave the exports.
-2. After authorized local recovery, compare source and target projections from [TransferMapping.cs](../tools/FareLang.Transfer/TransferMapping.cs) by key in both directions. Compare every mapped field, nulls, identity values, UTC instants and visit sequences. Check for duplicate keys and missing parents, including both fare rules and every reading. Verify next identity headroom separately.
-3. Compare each regenerated view by trip and sequence against the pilot results above. Verify original evidence and expiry logic independently of display values. Test priced fare rules separately from ineligible pilot visits.
-4. Record build, target migration, before/after hashes, per-table differences, restart results and reviewer disposition in #103. Never publish raw records or private evidence.
+The [#99 restart check](REV-02.04.md#recorded-result) reproduced the comparison. The separate application copy also matched the reference. Its public API projects 25 distinct pilot stops and 157 forward journeys across the two directions. The 26,971 forward pairs cover all 65 trips.
 
-## Remaining evidence
+## Reproduce the checks without a database
 
-- [x] Source selection, archive equality, evidence and dump comparison.
-- [x] Approved-only PostgreSQL source loaded and checked by a separate restricted reader. All 2,953 rows matched across nine tables, including nulls, sequence fields and numeric text. Each regenerated view matched all 26 reference visits.
-- [x] The [18 December handoff](REV-02.04.md#what-the-handoff-establishes) reports all nine tables and both views matched during rehearsal. Rollback removed all rows. Strict identity verification failed with SQL 51004.
-- [x] [One authorized, acknowledged transfer](REV-02.04.md#recorded-result) and independent field comparison on the frozen result. The #172 transit report also matched the keys and relationships of all 2,924 transit rows, including 1,642 ordered visits. Both directions retained their original withheld status after restart.
-- [ ] Track CRUD and publication persistence under #103 and #121 on the separate verified copy. Final sign-off remains with #89.
+From the repository root in Windows PowerShell 5.1, run the synthetic checks.
+
+```powershell
+powershell.exe -NoProfile -File .\scripts\Test-TransitScopeReport.ps1
+if ($LASTEXITCODE) { throw 'Transit report checks failed' }
+dotnet run --project tools/FareLang.Transfer.Offline
+if ($LASTEXITCODE) { throw 'Transfer checks failed' }
+```
+
+The [report tests](../scripts/Test-TransitScopeReport.ps1) passed three digest checks, accepted a 200-unit identifier and rejected 21 invalid inputs. All 456 offline transfer checks passed.
+
+The approved snapshot had no expired approvals. The [synthetic expiry checks](../tools/FareLang.Transfer.Offline/ValidationChecks.cs) reject stale distances, stale eligibility and false confidence. When one reading expires, the view withholds distances for the whole direction. When a service approval expires, the service loses fare eligibility. A [verified matrix fare](../FareLang/FareLang/Services/RouteSnapshot.cs) requires both eligible service and verified distance. Use the [SQL view expiry test](REV-02.02.md#test-the-two-views) only on an empty disposable fixture.
+
+## Reproduce the private read-only comparison
+
+After [verifying the original ZIP](REV-02.04.md#verify-the-approved-zip-locally), use its unchanged `Approved` directory containing `SHA256.csv` and `tables`. Supply the package manifest digest from the independent custody receipt. The route file hash above identifies only the route list. Keep the package, rendered SQL, private digests and raw records outside Git.
+
+```powershell
+$package = Read-Host 'Private Approved directory'
+$pin = Read-Host 'SHA-256 of Approved/SHA256.csv from the separate receipt'
+$folder = Read-Host 'Existing private directory outside Git'
+$file = Join-Path $folder 'TransitScope-120.sql'
+powershell.exe -NoProfile -File .\scripts\New-TransitScopeReport.ps1 -Package $package -ManifestSha256 $pin -OutputFile $file
+if ($LASTEXITCODE) { throw 'Stop. Do not use an earlier report.' }
+```
+
+The [generator](../scripts/New-TransitScopeReport.ps1) verifies the four transit files and renders the [SQL template](../scripts/TransitScope.sql.in) without connecting to a database. With the independent reader, confirm the exact frozen #99 destination and run the generated batch in a fresh session. Require both result sets, the final success message and no errors. Compare the trip, visit and pair totals and both direction endpoints above. The digest covers identifiers, links and order. Use the independent #103 field comparison for coordinates, names, timestamps, confidence, precision and expiry.
