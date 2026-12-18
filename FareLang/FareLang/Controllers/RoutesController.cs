@@ -21,6 +21,16 @@ public sealed class RoutesController(
             var snapshot = await snapshots.GetAsync(currentFareVersion, cancellationToken);
             return snapshot is null ? NoContent() : snapshot;
         }
+        catch (NoRoutesAvailableException)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+                type: "urn:farelang:no-routes", title: "No routes are available yet.");
+        }
+        catch (Exception ex) when (ex is FareMatrixUnavailableException or InvalidFareRuleException)
+        {
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable,
+                type: "urn:farelang:no-fares", title: "Fares are temporarily unavailable.");
+        }
         catch (Exception ex) when (ex is DbException or TimeoutException or InvalidDataException
             or InvalidOperationException or InvalidCastException or OverflowException or FormatException)
         {

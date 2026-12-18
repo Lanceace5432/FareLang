@@ -741,6 +741,8 @@ button.map-card strong {
         cursor: pointer;
     }
 
+    .route-notice { order: -2; }
+
     .chev {
         display: inline-block;
         transition: transform .3s;
@@ -873,10 +875,38 @@ button.map-card strong {
 
 
 .fare-card hr { opacity: 1; margin-bottom: 0; }
-#dataStatus:empty { display: none; }
-#dataStatus:not(:empty) { margin-top: 8px; }
+.route-notice:not([hidden]) {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+    border-radius: 12px;
+    padding: 8px 12px;
+    background: #ffedc5;
+    color: var(--color-navy);
+}
 
-.locate-btn:disabled { opacity: .65; }
+#dataStatus {
+    white-space: pre-line;
+    font-size: var(--text-small);
+    line-height: 1.4;
+    font-weight: 600;
+}
+
+#retryRoutes {
+    min-height: 44px;
+    padding: 4px;
+    font-weight: 700;
+    color: var(--color-accent-blue);
+}
+
+.locate-btn:disabled { display: none; }
+
+@media (max-width: 900px) {
+    .fare-expanded #map :is(p, .route-sketch-label) { display: none; }
+}
 
 .stop-error:empty { display: none; }
 @media (max-width: 900px) { .left-col:not(.open) .stop-error { display: none; } }

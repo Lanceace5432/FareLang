@@ -411,6 +411,19 @@ public sealed class RouteSnapshotTests
     }
 
     [Fact]
+    public async Task MissingPublicationReturnsAnActionableErrorWithoutDemoPrices()
+    {
+        await using var app = CreateHost(null, []);
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        using var response = await client.GetAsync("/api/routes");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("urn:farelang:no-fares", body.GetProperty("type").GetString());
+        Assert.False(body.TryGetProperty("estimateFares", out _));
+    }
+
+    [Fact]
     public async Task MissingViewFailsSafelyAndRealQueryReadsOnlyPublishedFields()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
@@ -464,9 +477,16 @@ public sealed class RouteSnapshotTests
         Assert.Equal(7m, journey.DistanceKm);
         Assert.Null(journey.RegularFare);
         Assert.Null(journey.DiscountedFare);
+
+        command.CommandText = "DELETE FROM farelang.reviewed_route_stops";
+        await command.ExecuteNonQueryAsync();
+        using var empty = await client.GetAsync("/api/routes");
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, empty.StatusCode);
+        var problem = await empty.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("urn:farelang:no-routes", problem.GetProperty("type").GetString());
     }
 
-    private static WebApplication CreateHost(SqliteConnection? connection)
+    private static WebApplication CreateHost(SqliteConnection? connection, FareMatrixVersion[]? versions = null)
     {
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
@@ -475,7 +495,7 @@ public sealed class RouteSnapshotTests
         });
         builder.WebHost.UseTestServer();
         builder.Services.AddControllers();
-        builder.Services.AddSingleton<IFareMatrixReader>(new InMemoryFareMatrixRepository([Matrix]));
+        builder.Services.AddSingleton<IFareMatrixReader>(new InMemoryFareMatrixRepository(versions ?? [Matrix]));
         builder.Services.AddScoped<IRouteSnapshotService, RouteSnapshotService>();
         if (connection != null)
             builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(connection));

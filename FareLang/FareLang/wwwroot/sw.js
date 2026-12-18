@@ -1,6 +1,6 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v30';
+const cacheName = 'farelang-calculator-v31';
 const shell = '/Calculator/Offline';
 const assets = [
     '/lib/leaflet/leaflet.css', '/lib/leaflet/leaflet.js',
@@ -13,15 +13,22 @@ const assets = [
 
 self.addEventListener('install', event => {
     event.waitUntil((async () => {
+        // Validate the anonymous shell before writing it to Cache Storage. A login
+        // response or an older view must never replace the last usable installation.
+        const entries = await Promise.all([shell, ...assets].map(async path => {
+            const response = await fetch(path, { credentials: 'omit', redirect: 'error', cache: 'no-store' });
+            if (!response.ok) throw new Error('Calculator asset unavailable');
+            if (path === shell) {
+                const html = await response.clone().text();
+                if (!html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
+                    throw new Error('Invalid offline calculator');
+            } else if (response.headers.get('content-type')?.includes('text/html')) {
+                throw new Error('Unexpected page instead of calculator asset');
+            }
+            return [path, response];
+        }));
         const cache = await caches.open(cacheName);
-        await cache.addAll([shell, ...assets].map(path =>
-            new Request(path, { credentials: 'omit', redirect: 'error', cache: 'reload' })));
-        // Vercel may serve new scripts while Render is still building the Razor
-        // view. Leave the previous worker active until the shell also supports fares.
-        const offline = await cache.match(shell);
-        if (!offline || !(await offline.text()).includes('id="discountAmount"')) {
-            throw new Error('Waiting for the matching calculator view');
-        }
+        await Promise.all(entries.map(([path, response]) => cache.put(path, response)));
         await self.skipWaiting();
     })());
 });

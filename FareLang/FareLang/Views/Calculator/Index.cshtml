@@ -31,6 +31,11 @@
                         </svg>
                     </button>
 
+                    <div class="route-notice" id="routeNotice">
+                        <small id="dataStatus" role="status" aria-atomic="true">Loading routes and fares…</small>
+                        <button type="button" id="retryRoutes" class="btn btn-link" hidden>Retry</button>
+                    </div>
+
                     <label class="field-label" for="locationInput">Location</label>
                     <input id="locationInput" class="field form-control" type="text"
                            aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
@@ -55,10 +60,9 @@
                             <span>Discount <span id="discountAmount">-</span></span>
                         </small>
                         <div class="trip-status" role="status" aria-atomic="true">
-                            <small id="tripHint">Choose two stops to see a fare.</small>
+                            <small id="tripHint"></small>
                         </div>
                         <hr />
-                        <small id="dataStatus" role="status">Loading routes…</small>
 
                         <div class="passenger-picker">
                             <div id="vehicleLabel" class="field-label">Jeepney Type</div>
@@ -98,7 +102,7 @@
                     <strong id="routeText">—</strong>
                 </button>
 
-                <div id="map"><p>Select stops under Trip details if the map is unavailable.</p></div>
+                <div id="map"><p>Map unavailable.</p></div>
 
                 <dialog id="platformPicker" aria-labelledby="platformPrompt">
                     <strong id="platformPrompt"></strong>
