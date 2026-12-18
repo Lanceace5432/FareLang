@@ -33,11 +33,6 @@
                         </button>
                     </div>
 
-                    <div class="route-notice" id="routeNotice" hidden>
-                        <small id="dataStatus" role="status" aria-atomic="true"></small>
-                        <button type="button" id="retryRoutes" class="btn btn-link" hidden>Retry</button>
-                    </div>
-
                     <label class="field-label" for="locationInput">Location</label>
                     <input id="locationInput" class="field form-control form-select" type="text"
                            role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="locationOptions"
@@ -91,6 +86,10 @@
 
                     </div>
 
+                    <p class="route-notice" id="routeNotice" hidden>
+                        <small class="text-muted" id="dataStatus" role="status" aria-atomic="true"></small>
+                        <button type="button" id="retryRoutes" class="btn btn-link" aria-describedby="dataStatus" hidden>Retry</button>
+                    </p>
                     <p class="complaint">
                         <partial name="_ReportLink" />
                     </p>
