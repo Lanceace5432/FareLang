@@ -16,13 +16,15 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>@(Model.IsAdminPreview ? "Admin | " : "")@vehicle Fare Matrix | FareLang</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/fare-matrix.css" asp-append-version="true" />
 </head>
 <body>
     <div class="matrix-page">
+        <a class="visually-hidden-focusable position-fixed top-0 start-0 bg-white p-2" style="z-index: 3000" href="#rider-main">Skip to main content</a>
         <partial name="_PublicNavigation" />
-        <main class="matrix-content">
+        <main id="rider-main" tabindex="-1" class="matrix-content">
             <section class="matrix-banner" aria-labelledby="matrix-title">
                 <div class="matrix-banner-copy">
                     <span class="matrix-badge">@(Environment.IsEnvironment("Frontend") ? "Demo" : "FareLang")</span>
@@ -73,7 +75,7 @@
                             }
                         </div>
                     </header>
-                    <div class="matrix-table-scroll" tabindex="0" role="region" aria-label="@vehicle fare table">
+                    <div class="matrix-table-scroll table-responsive" tabindex="0" role="region" aria-label="@vehicle fare table">
                         <table>
                             <caption>FareLang · @vehicle fare matrix</caption>
                             <thead>
@@ -116,7 +118,7 @@
                             <p class="guide-status" role="status"></p>
                             <div id="routeChoices" hidden>
                                 <label for="guideOrigin">Boarding stop</label>
-                                <select id="guideOrigin"></select>
+                                <select class="form-select" id="guideOrigin"></select>
                                 <p>Verified distances use reviewed measurements. Estimated distances use approximations.
                                     Not verified means there is no usable distance. Check the posted fare before boarding.</p>
                                 <ul id="guideRows"></ul>

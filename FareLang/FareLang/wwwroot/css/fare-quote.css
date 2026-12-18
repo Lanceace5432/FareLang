@@ -46,7 +46,7 @@ body {
     padding: 8px 12px;
     font: inherit;
     color: inherit;
-    background: #fdf9f7;
+    background-color: #fdf9f7;
     border: 1px solid #cdc7c7;
     border-radius: 14px;
 }
@@ -79,3 +79,6 @@ body {
 @media (max-width: 760px) {
     .quote-page { grid-template-columns: minmax(0, 1fr); }
 }
+
+.quote-entry .form-select { padding-right: 2.5rem; }
+.quote-entry .validation-summary-errors { border-left: 4px solid currentColor; padding: .5rem; }
