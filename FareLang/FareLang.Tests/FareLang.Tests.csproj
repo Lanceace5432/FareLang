@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="..\..\docs\verify-sql-server-schema.sql" LogicalName="verify-sql-server-schema.sql" />
     <ProjectReference Include="..\FareLang\FareLang.csproj" />
   </ItemGroup>
 
