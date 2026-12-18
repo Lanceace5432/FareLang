@@ -143,7 +143,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
 
     public async Task RestoreAsync(int versionNumber, DateOnly effectiveDate, string note, string creator)
     {
-        var version = (await HistoryAsync()).SingleOrDefault(h => h.Version.VersionNumber == versionNumber)?.Version
+        var version = await repository.GetPublishedVersionAsync(versionNumber)
             ?? throw new ValidationException("Select a published version.");
         if (!version.Rules.TryGetValue(JeepneyType.Traditional, out var traditional) ||
             !version.Rules.TryGetValue(JeepneyType.Modern, out var modern))
