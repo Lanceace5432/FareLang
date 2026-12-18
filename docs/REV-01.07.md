@@ -12,7 +12,7 @@ The rider quote and administrator fare matrix provide the examples for
 service keeps `ValidateQuote`, `ValidateDistance` and `ComputeFare` private. It
 applies the discount to the unrounded amount and rounds to the nearest ₱0.25.
 Callers supply ride details and receive a `FareQuote` with the breakdown.
-[Service code](../FareLang/FareLang/Services/FareCalculationService.cs#L70)
+[Service code](../FareLang/FareLang/Services/FareCalculationService.cs#L77)
 
 `InvalidQuote_IsRejectedBeforeMatrixLookup` calls the public method with invalid
 values, checks the parameter named by `ArgumentOutOfRangeException` and verifies
@@ -31,7 +31,7 @@ decimal places. `FareMatrixDraftModel` applies the attribute to all four fare fi
 `BrowserDraftCanBeCorrectedAndRefreshedWithoutAnotherSave` submits `1.234` for
 the modern base fare. MVC displays the inherited message with the field's display
 name, and no draft is saved. The corrected amount of `20` saves successfully.
-[Test code](../FareLang/FareLang.Tests/AdminAccessTests.cs#L570)
+[Test code](https://github.com/Lanceace5432/FareLang/blob/75ed3925562e50b037172f81a270acc5214672b2/FareLang/FareLang.Tests/AdminAccessTests.cs#L457)
 
 ## Abstraction
 
@@ -41,7 +41,7 @@ query, including loading related rows, selecting the latest publication effectiv
 on the requested date and mapping database entities to fare rules.
 [Repository contract](../FareLang/FareLang/Services/IFareMatrixRepository.cs#L3) ·
 [Service constructor](../FareLang/FareLang/Services/FareCalculationService.cs#L25) ·
-[EF query and mapping](../FareLang/FareLang/Services/FareMatrixRepository.cs#L113)
+[EF query and mapping](https://github.com/Lanceace5432/FareLang/blob/75ed3925562e50b037172f81a270acc5214672b2/FareLang/FareLang/Services/FareMatrixRepository.cs#L119)
 
 ## Polymorphism
 
@@ -59,7 +59,7 @@ quote method with each repository on equivalent published version 1 data. EF
 Core uses an isolated SQLite database. Both complete quote records match for a
 7 km modern jeepney trip with a student passenger. The regular fare is ₱24.25,
 the student fare is ₱19.25 and version 1 took effect on September 28, 2026.
-[Integration test](../FareLang/FareLang.Tests/SqliteFareMatrixRepositoryTests.cs#L12)
+[Integration test](../FareLang/FareLang.Tests/SqliteFareMatrixRepositoryTests.cs#L87)
 
 ## Reproduce
 
