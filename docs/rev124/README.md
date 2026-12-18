@@ -1,5 +1,7 @@
 # REV-05 · GitHub and usability evidence
 
+**[Start here for the #157 candidate and handoff to Andrey](adelaine/HANDOFF.md)**. Four new screenshots cover the revised login and single editor. The walkthrough below records the earlier interface.
+
 [Issue #124](https://github.com/Lanceace5432/FareLang/issues/124) · 18 December 2026 · [Tested revision 067b068](https://github.com/Lanceace5432/FareLang/commit/067b0683eaabce49de437a2493e8857ad4ae0eb0)
 
 **[Open the 1366 × 768 and 375 × 812 walkthrough](adelaine/README.md)** for ten verified rider captures, seven original administrator captures plus two [fare-limit checks](adelaine/README.md#integration-follow-up), keyboard behavior, input recovery and SQL counts. The rider path used the Frontend demo. The administrator path used the SQL Server application. Both passed at both widths. On the phone, the comparison table needs horizontal scrolling to see the entire Proposed column.
