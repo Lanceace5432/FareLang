@@ -1,19 +1,22 @@
 # REV-04.06 · Transfer integrity and rollback (#113)
 
-Local run on 18 December 2026 using revision `067b068` and #99 `fdae4e24`.
-The source is synthetic. A DataTable reader exercises the numeric and date conversions.
-No PostgreSQL connection, Supabase access or private records were used.
+## Integrated verification · 19 December 2026
 
-| NUnit coverage | Passed | Failed |
-| --- | ---: | ---: |
-| Source conversion, validation and pilot comparison | 47 | 0 |
-| Simulated transaction callbacks | 5 | 0 |
-| SQL Server LocalDB integration | 5 | 0 |
+[Tested commit fc01055](https://github.com/Lanceace5432/FareLang/commit/fc010551644557599160736e7f9b7053707e8cfe) incorporates [revision 026922a](https://github.com/Lanceace5432/FareLang/commit/026922a80887a78120b06f74068e82e50c0548c6), including the shared writer and its no-replay safeguards. The original [c521757 run](https://github.com/Lanceace5432/FareLang/commit/c521757c150599f5bc38e989443d652e275d35a7) used the earlier writer.
+
+| NUnit fixture | Passed | Failed | Skipped |
+| --- | ---: | ---: | ---: |
+| TransferValidationNUnitTests | 47 | 0 | 0 |
+| TransferTransactionSimulationTests | 5 | 0 | 0 |
+| TransferSqlServerTests | 5 | 0 | 0 |
+| TransferApprovedSnapshotTests | 16 | 0 | 0 |
+| **Total across two filtered runs** | **73** | **0** | **0** |
+
+Windows, .NET SDK 10.0.401, Release net10.0. The first run exercised 68 offline cases. The five explicit SQL tests used the same build on a newly created private SQL Server 2025 LocalDB 17.0.4025.3 instance with Windows authentication, MAXDOP 1, two-second query wait and 256 MB minimum server memory. The fixture removed its own test catalogs. Zero user databases remained before the instance was removed.
+
+All inputs were synthetic. The 16 supplemental cases in [the validation file](../FareLang/FareLang.Tests/TransferValidationNUnitTests.cs) checked an unapproved 65-route file, seven short tables, four metadata changes, unexpected reviews, return endpoint precision, changed pair coverage and reversed input order. The five simulations exercised callbacks, including the revised instruction to stop after an uncertain outcome. They cannot establish SQL rollback.
 
 ## Acceptance review
-
-The tested change is [c521757](https://github.com/Lanceace5432/FareLang/commit/c521757c150599f5bc38e989443d652e275d35a7).
-The three #113 criteria passed for the local fixture.
 
 | Criterion | Evidence |
 | --- | --- |
@@ -48,9 +51,9 @@ the single draft slot available. The transfer fixture imports two published
 versions plus one draft, permits the missing legacy audit, selects version 2 and
 rejects a publication linked to the draft.
 
-## Evidence reusable for #99
+## Separation from the authorized transfer
 
-Under [revised #99](https://github.com/Lanceace5432/FareLang/issues/99), one verified transfer is sufficient. The five LocalDB tests cover invalid input, interruptions and replay on fixtures. They cannot certify the approved snapshot, private backup or retained SQL Server copy. The owner still needs to document the approved transfer, reconcile counts, fares, stop order and exclusions in SSMS and link route, fare and administrator persistence checks after restart from #103 and #121.
+[Issue #99](https://github.com/Lanceace5432/FareLang/issues/99) is closed. The [acknowledged 2,953-row transfer](REV-02.04.md) is independent of these tests. This run used only the fixture writer and synthetic tables. It did not open the frozen database, access operational credentials or replay the approved transfer.
 
 ### Earlier fixture guide
 
@@ -69,28 +72,21 @@ The other two ran the post-identity failure and the combined interruption, commi
 | E.4.4 | The fixture commit returned successfully after checking 535 rows, 26 visits per view and identity headroom. | Independently verify the excluded control, schema, history and counters on the designated target. The in-memory fixture already excludes control 064. |
 | E.4.5 | A second commit failed at the nonempty check. All nine committed counts were unchanged. | Compare complete committed reports on the same target and run ID. Counts alone cannot prove byte-for-byte equality. |
 
-Reuse these assertions without repeating the NUnit run. The tests directly called
-`TargetImport.ExecuteAsync` with in-memory tables. They produced no importer CLI
-exit codes, restricted-account evidence or independent report hashes. Keep
-[the earlier timeout comparison](../docs/REV-02.04.md) separate. It verified
-unchanged state after SQL error -2 before the intended checkpoint.
-
 ## Reproduce from the repository root
 
-Run the explicit fixture separately. It uses Windows integrated authentication,
-unique temporary files and only drops databases it successfully created. The
-private LocalDB instance must have both #99 database names available.
+Run only on a test machine with the private instance name available. The SQL fixture creates its own temporary databases and removes only those it successfully created. The following server settings apply only to the newly created test instance.
 
 ```powershell
-dotnet test FareLang/FareLang.Tests -c Release --filter 'FullyQualifiedName~TransferValidationNUnitTests|FullyQualifiedName~TransferTransactionSimulationTests'
+$project = 'FareLang/FareLang.Tests/FareLang.Tests.csproj'
+dotnet test $project -c Release -p:NuGetAudit=false --filter 'FullyQualifiedName~TransferValidationNUnitTests|FullyQualifiedName~TransferTransactionSimulationTests|FullyQualifiedName~TransferApprovedSnapshotTests'
+if ($LASTEXITCODE) { throw 'Offline run failed' }
+$instances = @(sqllocaldb info)
+if ($LASTEXITCODE -or $instances -contains 'FareLang113_Test') { throw 'Require a new private instance' }
 sqllocaldb create FareLang113_Test -s
-# On the newly created, disposable instance only, reproduce the low-memory run settings.
-sqlcmd -S '(localdb)\FareLang113_Test' -E -C -b -Q "EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'query wait', 2; RECONFIGURE; EXEC sp_configure 'min server memory (MB)', 256; RECONFIGURE;"
-dotnet test FareLang/FareLang.Tests -c Release --no-build --filter 'FullyQualifiedName~TransferSqlServerTests'
+if ($LASTEXITCODE) { throw 'Could not create test instance' }
+sqlcmd -X -S '(localdb)\FareLang113_Test' -d master -E -C -b -Q "IF EXISTS (SELECT 1 FROM sys.databases WHERE database_id>4) THROW 51000, 'Unexpected user database', 1; EXEC sp_configure 'show advanced options', 1; RECONFIGURE; EXEC sp_configure 'query wait', 2; RECONFIGURE; EXEC sp_configure 'min server memory (MB)', 256; RECONFIGURE; EXEC sp_configure 'max degree of parallelism', 1; RECONFIGURE;"
+if ($LASTEXITCODE) { throw 'Test instance setup failed' }
+dotnet test $project -c Release --no-build --filter 'FullyQualifiedName~TransferSqlServerTests'
 ```
 
-The initial default-instance run timed out waiting for SQL memory grants.
-The passing run used a dedicated SQL Server 2025 LocalDB instance with a
-two-second query wait and 256 MB minimum server memory. The tests do not
-change server settings. The callback simulations cover lost acknowledgements
-and inspection failures only. They provide no database rollback evidence.
+The earlier [integration rehearsal](https://github.com/Lanceace5432/FareLang/issues/113#issuecomment-7843432095) encountered a bulk-copy timeout before the duplicate-key assertion. The 19 December run passed all five SQL cases on the first attempt.
