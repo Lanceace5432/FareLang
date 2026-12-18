@@ -3,8 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace FareLang.Data;
 
-// Share the existing model, but use a separate context identity so EF never
-// selects the historical FareLangDbContext migrations for SQL Server.
+// SQL Server adds reviewed route data and storage precision to the shared fare model.
 public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
     : FareLangDbContext(options)
 {
@@ -14,8 +13,6 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
     {
         ConfigureFares(modelBuilder, $"[Status] = {(int)FareMatrixStatus.Draft}");
 
-        // The configured administrator has no account table in the local model.
-        modelBuilder.Ignore<AdminAccount>();
         var versions = modelBuilder.Entity<FareMatrixVersionEntity>();
         versions.Property(v => v.CreatedAtUtc).HasPrecision(6);
         versions.Property(v => v.UpdatedAtUtc).HasPrecision(6);

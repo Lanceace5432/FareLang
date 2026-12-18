@@ -23,12 +23,10 @@ namespace FareLang.Data
             => Set<FareRuleEntity>();
 
         public DbSet<FarePublication> FarePublications => Set<FarePublication>();
-        public DbSet<AdminAccount> AdminAccounts => Set<AdminAccount>();
 
         protected override void OnModelCreating(
             ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<AdminAccount>().HasIndex(a => a.NormalizedEmail).IsUnique();
             ConfigureFares(modelBuilder, $"\"Status\" = {(int)FareMatrixStatus.Draft}");
         }
 
