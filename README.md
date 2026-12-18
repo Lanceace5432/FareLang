@@ -156,12 +156,14 @@ Follow the [MVC request walkthrough](docs/REV-01.01.md) from a passenger quote t
 
 ## Run the tests
 
-From the repository root, run the .NET suite and, with Node.js 22.18 or later, the JavaScript checks. The tests use isolated fixtures and do not require a running web server or a personal database.
+From the repository root, run the .NET suite and, with Node.js 22.18 or later, the JavaScript checks. The default tests use isolated fixtures and do not require a running web server or a personal database.
 
 ```powershell
 dotnet test FareLang/FareLang.slnx
 node --test FareLang/FareLang.Tests/*.test.mjs scripts/*.test.mjs
 ```
+
+Run the four [explicit SQL Server migration tests](docs/REV-04.02.md#local-sql-server-checks) separately. The linked command uses `.\SQLEXPRESS` by default and supports LocalDB or another local named instance.
 
 For the REV-01 checks, run the filter below after the full suite. In Visual Studio, open `FareLang/FareLang.slnx`, select **Test > Test Explorer** and run all tests. The adapter discovers NUnit alongside xUnit.
 
