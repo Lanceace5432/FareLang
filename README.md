@@ -6,7 +6,7 @@
 
 **[Run the demo](#local-setup)** · [SQL Server](#set-up-the-backend) · [Admin](#administrator-sign-in) · [Tests](#run-the-tests) · [Docs](#documentation)
 
-> **`revision`** is for local development. For the hosted app, [open FareLang](https://farelang.vercel.app/) or see [deployment on `main`](https://github.com/Lanceace5432/FareLang/blob/main/README.md).
+> **`local`** is for local development. For the hosted app, [open FareLang](https://farelang.vercel.app/) or see [deployment on `main`](https://github.com/Lanceace5432/FareLang/blob/main/README.md).
 
 ## Local setup
 
@@ -14,10 +14,10 @@ The `frontend` profile includes a map, sample trips and fare guides. No database
 
 ### Build from a clean checkout
 
-You need Git, the **.NET 10 SDK**, repository access and a connection to NuGet for the first build. In PowerShell, start with the last command if you already have `revision` checked out.
+You need Git, the **.NET 10 SDK**, repository access and a connection to NuGet for the first build. In PowerShell, start with the last command if you already have `local` checked out.
 
 ```powershell
-git clone --branch revision https://github.com/Lanceace5432/FareLang.git
+git clone --branch local https://github.com/Lanceace5432/FareLang.git
 Set-Location FareLang
 dotnet build FareLang/FareLang.slnx
 ```
