@@ -59,6 +59,8 @@ function renderFare() {
         ? (straightLine < 0.1 ? '<0.1 km' : straightLine.toFixed(1) + ' km')
         : mapped ? mapped + ' km' : distance ? distance + ' km' : '—';
     const matrixFare = source === 'database' && quote?.isMatrixFare === true;
+    $('fareLabel').textContent = !fare ? 'FARE PRICE' : !matrixFare ? 'ESTIMATED FARE'
+        : saved ? 'SAVED MATRIX FARE' : 'MATRIX FARE';
     $('fareBadge').textContent = discounted ? 'Discounted' : 'Regular';
     $('fareAmount').textContent = fare ? pesos(fare) : '—';
     $('regularAmount').textContent = fare ? pesos(quote.regularFare) : '-';
@@ -66,7 +68,8 @@ function renderFare() {
 
     let hint = '';
     if (fare) {
-        hint = matrixFare ? (saved ? 'Saved matrix fare.' : 'Matrix fare.')
+        hint = straightLine && !journey ? 'No matching trip in this direction. Straight-line estimate only.'
+            : matrixFare ? (saved ? 'Saved matrix fare.' : 'Matrix fare.')
             : 'This is an estimate. Fares may be higher.';
     } else if (snapshot) {
         if (!origin && !destination) hint = 'Choose two stops to see a fare.';
@@ -156,6 +159,9 @@ function pointsChanged() {
 
 function select(kind, stop) {
     $('mapMessage').hidden = true;
+    const field = inputs[kind];
+    field.removeAttribute('aria-invalid');
+    $(field.id + 'Error').textContent = '';
     points[kind] = stop;
     selecting = kind === 'origin' && stop ? 'destination' : kind;
     pointsChanged();
@@ -169,7 +175,10 @@ for (const [kind, input] of Object.entries(inputs)) {
         select(kind, stops.find(stop => stop.label.toLowerCase() === value) ?? null);
     });
     input.addEventListener('change', () => {
-        if (input.value && !points[kind]) showMessage('Choose a stop from the list.');
+        if (input.value && !points[kind]) {
+            input.setAttribute('aria-invalid', 'true');
+            $(input.id + 'Error').textContent = 'Choose a stop from the list.';
+        }
     });
 }
 
@@ -178,8 +187,42 @@ document.querySelectorAll('.toggle-input').forEach(input => input.addEventListen
     else renderFare();
 }));
 
+function renderDistance() {
+    const vehicle = $('distanceVehicle').value;
+    const table = snapshot?.data.estimateFares?.[vehicle];
+    const input = $('distanceKm');
+    $('distanceGuide').href = '/FareMatrix/' + (vehicle === 'Modern' ? 'EJeep' : 'Traditional');
+    $('distanceResult').hidden = true;
+    const invalid = !input.validity.valid && (!input.validity.valueMissing || input.validity.badInput);
+    input.setAttribute('aria-invalid', String(invalid));
+    $('distanceError').textContent = !table ? 'Rates unavailable. Reconnect and reload.'
+        : invalid ? 'Use a distance from 1 to 50 km with at most one decimal place.' : '';
+    if (!table || !input.validity.valid) return;
+
+    // The server publishes both prices for each tenth of a kilometre.
+    const index = Math.round(input.valueAsNumber * 10) - 1;
+    const regular = table.regular[index];
+    const total = $('distancePassenger').value === 'Regular' ? regular : table.discounted[index];
+    $('distanceTotal').textContent = pesos(total);
+    $('distanceBreakdown').textContent = 'Regular ' + pesos(regular) + ' · Discount ' + pesos(regular - total);
+    const prefix = source === 'demo' ? 'Demo' : saved ? 'Saved' : 'Published';
+    $('distanceVersion').textContent = prefix + ' matrix v' + snapshot.data.version + ' · Effective ' + snapshot.data.effectiveDate;
+    $('distanceResult').hidden = false;
+}
+
+$('openDistance').addEventListener('click', () => {
+    $('distanceVehicle').value = document.querySelector('[name=vehicle]:checked').value;
+    $('distancePassenger').value = $('passengerDiscounted').checked ? 'Discounted' : 'Regular';
+    renderDistance();
+    $('distanceDialog').showModal();
+});
+$('distanceDialog').addEventListener('input', renderDistance);
+$('closeDistance').addEventListener('click', () => $('distanceDialog').close());
+
 function renderSnapshot(cached) {
     saved = cached;
+    $('openDistance').disabled = !snapshot.data.estimateFares;
+    if ($('distanceDialog').open) renderDistance();
     $('dataStatus').textContent = '';
     const nextStops = labelStops(snapshot.data);
     // A fare-only change should leave the viewport, pins and open platform picker alone.

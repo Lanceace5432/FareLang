@@ -2,9 +2,12 @@ using FareLang.Data;
 
 namespace FareLang.Services;
 
-public interface IFareMatrixDraftRepository
+/// <summary>
+/// Administrator draft and publication operations. Writes report stale revisions through
+/// <see cref="FareDraftConflictException"/>.
+/// </summary>
+public interface IFareMatrixDraftRepository : IFareMatrixReader
 {
-    Task<FareMatrixVersion?> GetVersionInEffectAsync(DateOnly date);
     Task<DateOnly?> GetLatestPublishedDateAsync();
     Task<FareMatrixVersionEntity?> GetDraftAsync();
     Task SaveDraftAsync(FareMatrixVersionEntity draft);

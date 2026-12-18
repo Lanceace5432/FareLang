@@ -9,18 +9,22 @@ namespace FareLang.Services
         Modern
     }
 
-    public class FareCalculationService
+    public interface IFareQuoteService
+    {
+        Task<FareQuote> CalculateFareQuoteAsync(JeepneyType type, decimal distanceKm, PassengerType passengerType);
+    }
+
+    public class FareCalculationService : IFareQuoteService
     {
         public const decimal BaseDistanceKm = 4m;
         private const decimal RoundingIncrement = 0.25m;
         public const decimal PassengerDiscountRate = 0.20m;
 
-        private readonly IFareMatrixRepository _repository;
+        private readonly IFareMatrixReader _reader;
 
-        public FareCalculationService(IFareMatrixRepository repository)
+        public FareCalculationService(IFareMatrixReader repository)
         {
-            _repository = repository
-                ?? throw new ArgumentNullException(nameof(repository));
+            _reader = repository ?? throw new ArgumentNullException(nameof(repository));
         }
 
         public decimal CalculateRegularFare(JeepneyType type, int distanceKm)
@@ -58,12 +62,34 @@ namespace FareLang.Services
         public FareQuote CalculateFareQuote(
             JeepneyType type, decimal distanceKm, PassengerType passengerType, DateOnly date)
         {
+            var discount = ValidateQuote(type, distanceKm, passengerType);
+            // The legacy quote overloads require a provider with a synchronous read.
+            if (_reader is not IFareMatrixRepository repository)
+                throw new NotSupportedException("Use CalculateFareQuoteAsync with an asynchronous fare matrix reader.");
+            var version = repository.GetVersionInEffect(date);
+            return Price(version, type, distanceKm, passengerType, discount);
+        }
+
+        public Task<FareQuote> CalculateFareQuoteAsync(
+            JeepneyType type, decimal distanceKm, PassengerType passengerType) =>
+            CalculateFareQuoteAsync(type, distanceKm, passengerType, DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8)));
+
+        public async Task<FareQuote> CalculateFareQuoteAsync(
+            JeepneyType type, decimal distanceKm, PassengerType passengerType, DateOnly date)
+        {
+            var discount = ValidateQuote(type, distanceKm, passengerType);
+            var version = await _reader.GetVersionInEffectAsync(date);
+            return Price(version, type, distanceKm, passengerType, discount);
+        }
+
+        private static decimal ValidateQuote(JeepneyType type, decimal distanceKm, PassengerType passengerType)
+        {
             if (!Enum.IsDefined(type))
                 throw new ArgumentOutOfRangeException(nameof(type), "Invalid jeepney type.");
 
             ValidateDistance(distanceKm);
 
-            decimal discountRate = passengerType switch
+            return passengerType switch
             {
                 PassengerType.Regular => 0m,
                 PassengerType.Student or PassengerType.SeniorCitizen or PassengerType.Pwd
@@ -71,9 +97,12 @@ namespace FareLang.Services
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(passengerType), "Invalid passenger type.")
             };
+        }
 
-            FareMatrixVersion version = _repository.GetVersionInEffect(date)
-                ?? throw new FareMatrixUnavailableException();
+        private static FareQuote Price(FareMatrixVersion? version, JeepneyType type, decimal distanceKm,
+            PassengerType passengerType, decimal discountRate)
+        {
+            if (version is null) throw new FareMatrixUnavailableException();
 
             if (!version.Rules.TryGetValue(type, out FareRule? rule) || rule == null)
                 throw new InvalidFareRuleException();

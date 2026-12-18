@@ -1,0 +1,25 @@
+@model FareMatrixDraftModel
+@{
+    Layout = "_EditorLayout";
+    ViewData["Title"] = "Review saved draft";
+}
+<main id="main-content" tabindex="-1" class="matrix-editor fare-workspace">
+    <h1>Review saved draft</h1>
+    <section class="matrix-editor-card matrix-editor-section">
+        <h2>Effective @Model.EffectiveDate?.ToString("d MMM yyyy") · Manila</h2>
+        <p>Traditional · ₱@Model.TraditionalBaseFare base and ₱@Model.TraditionalRatePerKm per extra km</p>
+        <p>Modern · ₱@Model.ModernBaseFare base and ₱@Model.ModernRatePerKm per extra km</p>
+        <p>Source · @Model.Source</p>
+        <p>Reason · @Model.ChangeNote</p>
+    </section>
+    <partial name="_Comparison" model="Model" />
+    <form asp-action="Publish" method="post" class="matrix-editor-card">
+        <input type="hidden" name="revision" value="@Model.Revision" />
+        <label><input type="checkbox" name="confirmed" value="true" required />
+            I checked both rates, the source and effective date. I understand publication is permanent.</label>
+        <div class="matrix-editor-actions">
+            <a asp-action="Manage" class="matrix-editor-cancel">Back to draft</a>
+            <button class="matrix-editor-primary">Publish saved rates</button>
+        </div>
+    </form>
+</main>

@@ -1,8 +1,9 @@
 // QA for the unpriced Lawton–PITX pilot and automatic estimates. Public data only.
 const { chromium, devices } = require('playwright');
 const assert = require('node:assert/strict');
-const root = new URL(process.argv[2] || 'https://farelang.vercel.app');
-assert.ok(root.origin === 'https://farelang.vercel.app' || root.hostname === 'localhost');
+const origin = process.argv.slice(2).find(arg => arg !== '--routes-only');
+const root = new URL(origin || 'https://localhost:7044');
+assert.ok(root.hostname === 'localhost' && ['http:', 'https:'].includes(root.protocol));
 const expected = process.argv.includes('--routes-only') ? [] :
     [['Traditional', '20.00', '16.00'], ['EJeep', '24.25', '19.25']];
 

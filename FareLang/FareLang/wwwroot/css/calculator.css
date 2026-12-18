@@ -317,6 +317,30 @@ body {
     color: var(--color-grey-text);
 }
 
+#openDistance {
+    border: 0;
+    background: none;
+    color: var(--color-navy);
+    font-weight: 700;
+    text-decoration: underline;
+    padding: 6px;
+}
+
+#distanceDialog {
+    margin: auto;
+    width: min(390px, 92vw);
+    border: 0;
+    border-radius: 18px;
+    padding: 24px;
+    color: var(--color-navy);
+}
+
+#distanceDialog::backdrop { background: #00023680; }
+#distanceTitle { font-size: 1.3rem; font-weight: 700; }
+#distanceDialog label, #distanceGuide { display: block; margin: 14px 0 4px; font-weight: 600; }
+#distanceResult { margin-top: 16px; padding: 16px; border-radius: 12px; color: white; background: #0b2b80; }
+#distanceTotal { display: block; font-size: 1.8rem; }
+
 .complaint a {
     color: #b53600;
     font-weight: 700;
@@ -853,3 +877,6 @@ button.map-card strong {
 #dataStatus:not(:empty) { margin-top: 8px; }
 
 .locate-btn:disabled { opacity: .65; }
+
+.stop-error:empty { display: none; }
+@media (max-width: 900px) { .left-col:not(.open) .stop-error { display: none; } }

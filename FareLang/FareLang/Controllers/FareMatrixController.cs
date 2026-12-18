@@ -8,18 +8,18 @@ namespace FareLang.Controllers;
 [AllowAnonymous]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("FareMatrix")]
-public class FareMatrixController(IFareMatrixRepository repository) : Controller
+public class FareMatrixController(IFareGuideService guides) : Controller
 {
     [HttpGet("")]
     [HttpGet("Traditional")]
-    public IActionResult Index() => Guide(false);
+    public Task<IActionResult> Index() => Guide(false);
 
     [HttpGet("EJeep")]
-    public IActionResult EJeep() => Guide(true);
+    public Task<IActionResult> EJeep() => Guide(true);
 
-    private IActionResult Guide(bool modern)
+    private async Task<IActionResult> Guide(bool modern)
     {
-        var model = FareMatrixPageModel.Load(repository, modern);
+        var model = await guides.LoadAsync(modern);
         if (model.Version is null)
             Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         return View("Index", model);

@@ -1,107 +1,23 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Claims;
 using System.Text.RegularExpressions;
 using FareLang.Data;
 using FareLang.Models;
 using FareLang.Services;
-using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace FareLang.Tests;
 
-public sealed class AdminAccessTests : IAsyncLifetime
+public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
 {
-    private readonly string _password = Guid.NewGuid().ToString();
-    private const string Email = "approved@example.test";
-    private const string Editor = "/Admin/FareMatrix";
-    private readonly SqliteConnection _connection = new("Data Source=:memory:");
-    private WebApplication _app = null!;
-    private HttpClient _client = null!;
-
-    public async Task InitializeAsync()
-    {
-        var builder = WebApplication.CreateBuilder(new WebApplicationOptions
-        {
-            ApplicationName = typeof(Program).Assembly.GetName().Name,
-            EnvironmentName = "Testing"
-        });
-        builder.WebHost.UseTestServer();
-        // Quotes and draft edits use the same isolated database across HTTP requests.
-        await _connection.OpenAsync();
-        var options = new DbContextOptionsBuilder<FareLangDbContext>().UseSqlite(_connection).Options;
-        await using var db = new FareLangDbContext(options);
-        await db.Database.EnsureCreatedAsync();
-        await FareMatrixSeeder.SeedAsync(db);
-        (await db.FareMatrixVersions.SingleAsync()).EffectiveDate = new DateOnly(2020, 1, 1);
-        await db.SaveChangesAsync();
-        builder.Host.ConfigureContainer<IServiceCollection>((_, services) =>
-            services.Replace(ServiceDescriptor.Singleton(options)));
-        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:FareLangDb"] = "Host=localhost;Database=unused",
-            ["Admin:Email"] = Email,
-            ["Admin:PasswordHash"] = new PasswordHasher<string>().HashPassword(Email, _password)
-        });
-        _app = Program.CreateApp(builder);
-        // Issue a real session cookie without the Administrator role in this test host only.
-        _app.MapPost("/test/commuter", (HttpContext context) =>
-            context.SignInAsync(new ClaimsPrincipal(new ClaimsIdentity(
-                [new Claim(ClaimTypes.NameIdentifier, "commuter")], "Cookies"))));
-        await _app.StartAsync();
-        _client = _app.GetTestClient();
-        _client.BaseAddress = new Uri("https://localhost");
-    }
-
-    public async Task DisposeAsync()
-    {
-        _client.Dispose();
-        await _app.DisposeAsync();
-        await _connection.DisposeAsync();
-    }
-
-    private static string Cookie(HttpResponseMessage response, string prefix) =>
-        response.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith(prefix)).Split(';')[0];
-
-    private static async Task<string> Token(HttpResponseMessage page)
-    {
-        var html = await page.Content.ReadAsStringAsync();
-        var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
-        Assert.True(match.Success);
-        return match.Groups[1].Value;
-    }
-
-    private async Task<string> GetFormToken(string path)
-    {
-        _client.DefaultRequestHeaders.Remove("Cookie");
-        using var page = await _client.GetAsync(path);
-        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        _client.DefaultRequestHeaders.Add("Cookie", Cookie(page, ".AspNetCore.Antiforgery"));
-        return await Token(page);
-    }
-
-    private async Task<HttpResponseMessage> Login(string email, string password, string path = "/Admin/Account/Login")
-    {
-        return await _client.PostAsync(path, new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["Email"] = email,
-            ["Password"] = password,
-            ["__RequestVerificationToken"] = await GetFormToken(path)
-        }));
-    }
+    public Task InitializeAsync() => StartHostAsync();
+    public Task DisposeAsync() => StopHostAsync();
 
     [Theory]
     [InlineData("/Admin/Account/Login", "Email", "Enter your email address.")]
-    [InlineData("/Account/Login", "Password", "Enter your password.")]
+    [InlineData("/Admin/Account/Login", "Password", "Enter your password.")]
     public async Task QueryCannotSupplyMissingLoginField(string path, string missingField, string error)
     {
         var form = new Dictionary<string, string>
@@ -117,7 +33,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
-        Assert.Contains(error, html);
+        Assert.Contains($">{error}</span>", html);
         Assert.DoesNotContain(_password, html);
         Assert.DoesNotContain(response.Headers, header =>
             header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith("FareLang.Admin=")));
@@ -177,13 +93,13 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [InlineData("EJeep")]
     [InlineData("Edit")]
     [InlineData("Updated")]
-    public async Task LegacyEditorPagesRequireSignInAndRedirectToManage(string route)
+    public async Task VehicleEditorPagesRequireSignInAndDevelopment(string route)
     {
         var path = $"{Editor}/{route}";
         Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(path)).StatusCode);
         using var login = await Login(Email, _password);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
-        Assert.Equal(Editor + "/Manage", (await _client.GetAsync(path)).Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(path)).StatusCode);
         var account = await _client.GetStringAsync("/Admin");
         Assert.DoesNotContain($"href=\"{Editor}\"", account);
         Assert.DoesNotContain($"href=\"{Editor}/Traditional\"", account);
@@ -200,13 +116,18 @@ public sealed class AdminAccessTests : IAsyncLifetime
         var account = await _client.GetStringAsync("/Admin");
         Assert.DoesNotContain($"href=\"{Editor}\"", account);
         Assert.DoesNotContain("draft", account, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains($"href=\"{Editor}/Manage\"", account);
-        Assert.DoesNotContain($"href=\"{Editor}/Traditional\"", account);
+        Assert.Contains($"href=\"{Editor}/Traditional\"", account);
         Assert.Equal($"{Editor}/Manage", (await _client.GetAsync(Editor)).Headers.Location?.OriginalString);
-        var html = await _client.GetStringAsync(Editor + "/Manage");
-        Assert.Contains("<bdi>approved</bdi>", html);
-        Assert.Contains("Save changes", html);
-        Assert.DoesNotContain("preview", html, StringComparison.OrdinalIgnoreCase);
+        foreach (var route in new[] { "Traditional", "EJeep" })
+        {
+            var html = await _client.GetStringAsync($"/Admin/FareMatrix/{route}");
+            Assert.Contains("<bdi>approved</bdi>", html);
+            Assert.Contains("href=\"/Admin/FareMatrix/Traditional\"", html);
+            Assert.Contains("href=\"/Admin/FareMatrix/EJeep\"", html);
+            Assert.Contains("Edit matrices", html);
+            Assert.DoesNotContain("preview", html, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(Email, html);
+        }
     }
 
     [Fact]
@@ -297,10 +218,17 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains(FormattableString.Invariant(
             $"<th scope=\"row\">7</th><td>₱{regular:0.00}</td><td>₱{discounted:0.00}</td>"), html);
 
-        var service = scope.ServiceProvider.GetRequiredService<FareCalculationService>();
-        var quote = service.CalculateFareQuote(type, 7m, PassengerType.Student);
-        Assert.Equal((decimal)regular, quote.RegularFare);
-        Assert.Equal((decimal)discounted, quote.FinalFare);
+        using var quote = await _client.PostAsync("/FareQuote/Calculate", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = await GetFormToken("/FareQuote"),
+                ["Type"] = type.ToString(), ["PassengerType"] = "Student", ["DistanceKm"] = "7"
+            }));
+        quote.EnsureSuccessStatusCode();
+        var breakdown = await quote.Content.ReadAsStringAsync();
+        Assert.Contains("Matrix version 2", breakdown);
+        Assert.Contains($"₱{regular:0.00}</td>", breakdown);
+        Assert.Contains($"<strong>₱{discounted:0.00}</strong>", breakdown);
     }
 
     [Theory]
@@ -327,17 +255,43 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Theory]
-    [InlineData("TraditionalBaseFare", "0")]
-    [InlineData("ModernRatePerKm", "-1")]
-    public async Task InvalidChangesLeaveNoPartialVersion(string field, string value)
+    [InlineData("Traditional", "Traditional Jeepney", "14", "2")]
+    [InlineData("EJeep", "Modern Jeepney", "17", "2.4")]
+    public async Task AdministratorCanReviewSelectedMatrixChanges(string category, string vehicle, string minimum, string extra)
     {
-        var form = await PrepareDraftSubmission();
-        form[field] = value;
-        var result = await _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
-        Assert.Contains("validation-summary-errors", await result.Content.ReadAsStringAsync());
-        var live = await GetDraft();
-        Assert.Null(live.Revision);
-        Assert.Equal(1, live.Current!.VersionNumber);
+        _app.Environment.EnvironmentName = "Development";
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+
+        var matrix = await _client.GetStringAsync($"/Admin/FareMatrix/{category}");
+        var editUrl = $"/Admin/FareMatrix/Edit?category={category}";
+        Assert.Contains($"href=\"{editUrl}\"", matrix);
+        Assert.Contains("<bdi>approved</bdi>", matrix);
+
+        using var edit = await _client.GetAsync(editUrl);
+        var form = await edit.Content.ReadAsStringAsync();
+        Assert.Matches($"<option(?=[^>]*value=\"{category}\")[^>]*selected[^>]*>{vehicle}</option>", form);
+        Assert.Matches(@"<a\b(?=[^>]*aria-current=""page"")(?=[^>]*aria-label=""LTFRB matrix"")[^>]*>", form);
+        Assert.Contains("<bdi>approved</bdi>", form);
+
+        using var response = await _client.PostAsync("/Admin/FareMatrix/Edit", new FormUrlEncodedContent(
+            new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = await Token(edit),
+                ["Category"] = category,
+                ["EffectiveDate"] = "2026-09-28",
+                ["MinimumFare"] = minimum,
+                ["BaseDistance"] = "4",
+                ["ExtraPerKilometer"] = extra,
+                ["Reference"] = "Sample issuance"
+            }));
+        response.EnsureSuccessStatusCode();
+        var confirmation = await response.Content.ReadAsStringAsync();
+        Assert.Contains("Fare preview", confirmation);
+        Assert.Contains(vehicle, confirmation);
+        Assert.Contains("Sample issuance", confirmation);
+        Assert.Contains("Live fares and saved drafts are unchanged.", confirmation);
+        Assert.Matches($"href=\"/Admin/FareMatrix/{category}\">View Fare Matrix</a>", confirmation);
     }
 
     [Fact]
@@ -348,7 +302,6 @@ public sealed class AdminAccessTests : IAsyncLifetime
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("id=\"locationInput\"", html);
         Assert.Contains("id=\"destinationInput\"", html);
-        Assert.DoesNotContain("exploreTrips", html);
         Assert.Contains("id=\"fareAmount\"", html);
         Assert.Contains("id=\"passengerDiscounted\"", html);
     }
@@ -358,6 +311,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [InlineData("/FareMatrix/EJeep")]
     [InlineData("/Admin/Account/Login")]
     [InlineData("/Calculator")]
+    [InlineData("/FareQuote")]
     [InlineData("/Home/Privacy")]
     public async Task PublicPagesIncludeMobileHomeNavigation(string path)
     {
@@ -366,36 +320,39 @@ public sealed class AdminAccessTests : IAsyncLifetime
         Assert.Contains("aria-label=\"Home\" href=\"/\"", html);
     }
 
-    [Fact]
-    public async Task LandingPageKeepsTheFullRideStory()
+    [Theory]
+    [InlineData("/FareQuote", false)]
+    [InlineData("/FareQuote", true)]
+    [InlineData("/Calculator", false)]
+    [InlineData("/Calculator", true)]
+    public async Task AnonymousFareSubmissionRequiresAntiforgeryAndUsesPublishedRates(string formPage, bool hasDraft)
     {
-        var home = await _client.GetStringAsync("/");
-        foreach (var id in new[] { "commute", "fare", "fare-check", "how-it-works", "references" })
-            Assert.Contains($"id=\"{id}\"", home);
-    }
-
-    [Fact]
-    public async Task ManualQuotePageIsRetired()
-    {
-        foreach (var path in new[] { "/Calculator", "/Calculator/Offline" })
+        if (hasDraft)
         {
-            var html = await _client.GetStringAsync(path);
-            Assert.DoesNotContain("Refresh routes", html);
-            Assert.DoesNotContain("Estimate by distance", html);
-            Assert.DoesNotContain("/FareQuote", html);
+            var draft = await PrepareDraftSubmission();
+            using var saved = await _client.PostAsync(Editor + "/Save", new FormUrlEncodedContent(draft));
+            Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
         }
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync("/FareQuote")).StatusCode);
-        Assert.Contains((await _client.PostAsync("/FareQuote/Calculate", null)).StatusCode,
-            new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
-    }
 
-    private async Task<FareMatrixDraftModel> GetDraft()
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, Editor);
-        request.Headers.Accept.ParseAdd("application/json");
-        using var response = await _client.SendAsync(request);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        return Assert.IsType<FareMatrixDraftModel>(await response.Content.ReadFromJsonAsync<FareMatrixDraftModel>());
+        var token = await GetFormToken(formPage);
+        var form = new Dictionary<string, string>
+        {
+            ["Type"] = "Modern",
+            ["PassengerType"] = "Student",
+            ["DistanceKm"] = "7"
+        };
+        const string path = "/FareQuote/Calculate";
+        using var missingToken = await _client.PostAsync(path, new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.BadRequest, missingToken.StatusCode);
+
+        form["__RequestVerificationToken"] = token;
+        using var result = await _client.PostAsync(path, new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.OK, result.StatusCode);
+        var html = await result.Content.ReadAsStringAsync();
+        Assert.Contains("Fare breakdown", html);
+        Assert.Contains("Matrix version 1", html);
+        Assert.Contains("₱" + 19.25m.ToString("0.00"), html);
+        AssertExternalReportLink(html);
     }
 
     [Fact]
@@ -460,6 +417,24 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task SaveChangesPublishesOnceAndRejectsAnOutdatedEditor()
+    {
+        var form = await PrepareDraftSubmission();
+        form["expectedDate"] = "2020-01-01";
+        Task<HttpResponseMessage> Save() =>
+            _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
+        using var saved = await Save();
+        Assert.Equal(Editor + "/Manage", saved.Headers.Location?.OriginalString);
+        var published = await GetDraft();
+        Assert.Null(published.Revision);
+        Assert.Equal(2, published.Current?.VersionNumber);
+        form["EffectiveDate"] = "2022-01-01";
+        using var stale = await Save();
+        Assert.Equal(Editor + "/Manage", stale.Headers.Location?.OriginalString);
+        Assert.Equal(2, (await GetDraft()).Current?.VersionNumber);
+    }
+
+    [Fact]
     public async Task AdminPublishesOnlySavedRevisionAndRestoresWithoutChangingPublicRates()
     {
         var form = await PrepareDraftSubmission();
@@ -467,7 +442,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
             _client.PostAsync($"{Editor}/{action}", new FormUrlEncodedContent(form));
         Assert.Contains("Save changes", await _client.GetStringAsync(Editor + "/Manage"));
         Assert.Equal(HttpStatusCode.Redirect, (await Post("Save")).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor + "/Review")).StatusCode);
+        Assert.Contains("Review saved draft", await _client.GetStringAsync(Editor + "/Review"));
         var revision = (await GetDraft()).Revision!.Value;
         form["revision"] = revision.ToString();
         Assert.Equal(HttpStatusCode.BadRequest, (await Post("Publish")).StatusCode);
@@ -476,11 +451,11 @@ public sealed class AdminAccessTests : IAsyncLifetime
         form["PublishedBy"] = "forged";
         Assert.Equal(HttpStatusCode.Redirect, (await Post("Publish")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Post("Publish")).StatusCode);
-        Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor + "/History")).StatusCode);
-        using var scope = _app.Services.CreateScope();
-        var history = await scope.ServiceProvider.GetRequiredService<FareMatrixService>().HistoryAsync();
-        Assert.Equal(Email, history.First().Publisher);
-        Assert.Equal(2, history.Count);
+        var history = await _client.GetStringAsync(Editor + "/History");
+        Assert.Contains("Version 2 · Effective", history);
+        Assert.Contains("Version 1 · Superseded", history);
+        Assert.Contains(Email, history);
+        Assert.DoesNotContain("forged", history);
         var live = await GetDraft();
         Assert.Null(live.Revision);
         Assert.Equal(20m, live.Current!.Rules[JeepneyType.Modern].BaseFare);
@@ -497,49 +472,53 @@ public sealed class AdminAccessTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task SaveChangesPublishesInOneStep()
+    public async Task BrowserDraftCanBeCorrectedAndRefreshedWithoutAnotherSave()
     {
         var form = await PrepareDraftSubmission();
-        var html = await _client.GetStringAsync(Editor + "/Manage");
-        Assert.Contains("Save changes", html);
-        Assert.DoesNotContain("draft", html, StringComparison.OrdinalIgnoreCase);
-        using var result = await _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
-        Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
-        var live = await GetDraft();
-        Assert.Null(live.Revision);
-        Assert.Equal(20m, live.Current!.Rules[JeepneyType.Modern].BaseFare);
-    }
-
-    private async Task<Dictionary<string, string>> PrepareDraftSubmission()
-    {
-        using var login = await Login(Email, _password);
-        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
-        using var account = await _client.GetAsync("/Admin");
-        Assert.Equal(HttpStatusCode.OK, account.StatusCode);
-        return new()
+        form["ModernBaseFare"] = "1.234";
+        form["Source"] = "Guide & schedule";
+        using var request = new HttpRequestMessage(HttpMethod.Post, Editor + "/Save")
         {
-            ["__RequestVerificationToken"] = await Token(account),
-            ["TraditionalBaseFare"] = "16",
-            ["TraditionalRatePerKm"] = "2",
-            ["ModernBaseFare"] = "20",
-            ["ModernRatePerKm"] = "3",
-            ["EffectiveDate"] = "2021-01-01",
-            ["Source"] = "Test fare guide",
-            ["ChangeNote"] = "Proposed increase"
+            Content = new FormUrlEncodedContent(form)
         };
+        request.Headers.Accept.ParseAdd("text/html");
+        using var invalid = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.OK, invalid.StatusCode);
+        var html = await invalid.Content.ReadAsStringAsync();
+        Assert.Contains("Modern base fare must be positive with at most two decimal places.", html);
+        Assert.Contains("value=\"Guide &amp; schedule\"", html);
+        Assert.Contains("value=\"1.234\"", html);
+        Assert.Null((await GetDraft()).Revision);
+
+        form["ModernBaseFare"] = "20";
+        form["__RequestVerificationToken"] = await Token(invalid);
+        using var saved = await _client.PostAsync(Editor + "/Save", new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        Assert.Equal(Editor + "/Manage", saved.Headers.Location?.OriginalString);
+        var revision = (await GetDraft()).Revision;
+        Assert.NotNull(revision);
+        for (int visit = 0; visit < 2; visit++)
+        {
+            var page = await _client.GetStringAsync(saved.Headers.Location);
+            Assert.Contains("Edit shared draft", page);
+            Assert.Equal(revision, (await GetDraft()).Revision);
+        }
     }
 
     [Fact]
-    public async Task DraftRoutesRequireAdminAndEveryPostRequiresAntiforgery()
+    public async Task EditorRoutesRequireAdminAndEveryPostRequiresAntiforgery()
     {
-        string[] actions = ["SaveChanges", "Preview", "Save", "Discard", "Publish", "Restore"];
-        Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor)).StatusCode);
+        string[] pages = ["", "/Manage", "/History", "/Review", "/Traditional", "/EJeep", "/Edit", "/Updated"];
+        string[] actions = ["Preview", "Save", "Discard", "Publish", "Restore", "Edit"];
+        foreach (var page in pages)
+            Assert.Equal(HttpStatusCode.Redirect, (await _client.GetAsync(Editor + page)).StatusCode);
         foreach (var action in actions)
             Assert.Equal(HttpStatusCode.Redirect, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
 
         using var session = await _client.PostAsync("/test/commuter", null);
         _client.DefaultRequestHeaders.Add("Cookie", Cookie(session, "FareLang.Admin="));
-        Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(Editor)).StatusCode);
+        foreach (var page in pages)
+            Assert.Equal(HttpStatusCode.Forbidden, (await _client.GetAsync(Editor + page)).StatusCode);
         foreach (var action in actions)
             Assert.Equal(HttpStatusCode.Forbidden, (await _client.PostAsync($"{Editor}/{action}", null)).StatusCode);
 
@@ -640,6 +619,7 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Theory]
     [InlineData("/Calculator")]
     [InlineData("/Calculator/Offline")]
+    [InlineData("/FareQuote")]
     public async Task ReportingRequiresNoFareSubmission(string path)
     {
         AssertExternalReportLink(await _client.GetStringAsync(path));
@@ -733,13 +713,13 @@ public sealed class AdminAccessTests : IAsyncLifetime
     [Fact]
     public async Task LoginRequiresAntiforgeryToken()
     {
-        using var response = await _client.PostAsync("/Account/Login", null);
+        using var response = await _client.PostAsync("/Admin/Account/Login", null);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
     }
 
     [Fact]
-    public async Task InvalidCredentialsUseOneErrorAndBothLoginRoutesShareTheLimit()
+    public async Task InvalidCredentialsUseOneErrorAndTriggerRateLimit()
     {
         for (var i = 0; i < 5; i++)
         {
@@ -751,20 +731,49 @@ public sealed class AdminAccessTests : IAsyncLifetime
             Assert.DoesNotContain(_password, html);
             Assert.DoesNotContain("wrong-password", html);
         }
-        using var limited = await Login(Email, _password, "/Account/Login");
+        using var limited = await Login(Email, _password);
         Assert.Equal(HttpStatusCode.TooManyRequests, limited.StatusCode);
         Assert.Contains("Too many sign-in attempts", await limited.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task OnlyTheConfiguredAdministratorCanSignIn()
+    {
+        var page = await _client.GetStringAsync("/Admin/Account/Login");
+        Assert.DoesNotContain("Account/Request", page);
+        Assert.DoesNotContain("Request account", page);
+
+        using var rejected = await Login("another@example.test", _password);
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        Assert.Contains("The email or password is incorrect.", await rejected.Content.ReadAsStringAsync());
+        Assert.DoesNotContain(rejected.Headers, header =>
+            header.Key == "Set-Cookie" && header.Value.Any(value => value.StartsWith("FareLang.Admin=")));
+
+        using var login = await Login(Email.ToUpperInvariant(), _password);
+        Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        var account = await _client.GetStringAsync("/Admin");
+        Assert.Contains(Email, account);
+        Assert.Contains("Manage published fares", account);
+        Assert.DoesNotContain("Pending requests", account);
+        Assert.DoesNotContain("Account/Requests", account);
+    }
+
     [Theory]
+    [InlineData("/Account/Login")]
     [InlineData("/Account/Request")]
     [InlineData("/Admin/Account/Request")]
-    public async Task SignInHasNoRegistrationRoutes(string path)
+    [InlineData("/Account/RequestFailed")]
+    [InlineData("/Admin/Account/RequestFailed")]
+    [InlineData("/Account/RequestSubmitted")]
+    [InlineData("/Admin/Account/RequestSubmitted")]
+    [InlineData("/Admin/Account/Requests/1a7fc4d9-bc95-4e7a-85d7-e63655030ac0")]
+    public async Task LegacyAccountEndpointsAreRemoved(string path)
     {
-        var login = await _client.GetStringAsync("/Admin/Account/Login");
-        Assert.Contains("Enter your details to access your account", login);
-        Assert.DoesNotContain("Request account", login);
-        Assert.Equal(HttpStatusCode.NotFound, (await _client.GetAsync(path)).StatusCode);
-        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await _client.PostAsync(path, null)).StatusCode);
+        using var get = await _client.GetAsync(path);
+        using var post = await _client.PostAsync(path, null);
+
+        Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, post.StatusCode);
     }
 }

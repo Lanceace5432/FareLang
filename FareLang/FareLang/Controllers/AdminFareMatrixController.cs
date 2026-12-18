@@ -2,7 +2,6 @@ using FareLang.Models;
 using FareLang.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
 
@@ -11,7 +10,8 @@ namespace FareLang.Controllers;
 [Authorize(Policy = "AdminOnly")]
 [Route("Admin/FareMatrix")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class AdminFareMatrixController(FareMatrixService service) : Controller
+public sealed class AdminFareMatrixController(IFareMatrixManagementService service, IWebHostEnvironment environment,
+    IAdminFareGuideService guides) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index()
@@ -28,59 +28,64 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
     [HttpGet("Manage")]
     public async Task<IActionResult> Manage()
     {
-        var model = await service.GetEditorAsync();
-        if (!model.Revision.HasValue)
-        {
-            model.EffectiveDate = model.LatestPublishedDate is { } last && last >= service.Today
-                ? last.AddDays(1) : service.Today;
-            model.Source = model.Current?.Source;
-        }
-        return View(model);
+        var model = await service.GetManagementAsync();
+        return model.Revision.HasValue ? View("Draft", model) : View(model);
     }
-
-    [HttpGet("Edit")]
-    [HttpGet("Updated")]
-    [HttpGet("Traditional")]
-    [HttpGet("EJeep")]
-    [HttpGet("History")]
-    [HttpGet("Review")]
-    public IActionResult LegacyEditor() => RedirectToAction(nameof(Manage));
 
     [HttpPost("SaveChanges")]
     public async Task<IActionResult> SaveChanges([FromForm] FareMatrixDraftModel model,
-        [FromServices] FareLang.Data.FareLangDbContext db)
+        [FromForm] DateOnly? expectedDate, [FromServices] FareLang.Data.ApplicationDbContext db)
     {
         var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(actor)) return Forbid();
-        if (ModelState.IsValid)
+        try
         {
-            try
-            {
-                // Keep both writes atomic so a failed publication leaves no partial edit.
-                await using var transaction = await db.Database.BeginTransactionAsync();
-                var revision = await service.SaveAsync(model, actor);
-                await service.PublishAsync(revision, true, actor);
-                await transaction.CommitAsync();
-                TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:MMM d, yyyy}.";
-                return RedirectToAction(nameof(Manage));
-            }
-            catch (Exception ex) when (ex is ValidationException or InvalidFareRuleException)
-            {
-                ModelState.AddModelError("", ex.Message);
-            }
-            catch (DbUpdateConcurrencyException) { return StaleDraft(); }
-            catch (DbUpdateException)
-            {
-                ModelState.AddModelError("", "Could not save rates. Reload and try again.");
-            }
+            // A failed publication must not leave a partial draft.
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            await service.LoadContextAsync(model);
+            if (model.Revision.HasValue || expectedDate != model.LatestPublishedDate) throw new FareDraftConflictException();
+            if (!ModelState.IsValid) return View(nameof(Manage), model);
+            var revision = await service.SaveAsync(model, actor);
+            await service.PublishAsync(revision, true, actor);
+            await transaction.CommitAsync();
+            TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:MMM d, yyyy}.";
+            return RedirectToAction(nameof(Manage));
         }
-        return View(nameof(Manage), model);
+        catch (FareDraftConflictException)
+        {
+            TempData["Conflict"] = "Rates changed in another session. Review the latest values and try again.";
+            return RedirectToAction(nameof(Manage));
+        }
+        catch (Exception ex) when (ex is ValidationException or InvalidFareRuleException)
+        {
+            ModelState.AddModelError("", ex.Message);
+            return View(nameof(Manage), model);
+        }
     }
 
-    // Older API clients still submit individual draft operations.
+    [HttpGet("History")]
+    public async Task<IActionResult> History()
+    {
+        return View(await service.GetHistoryPageAsync());
+    }
+
+    [HttpGet("Review")]
+    public async Task<IActionResult> Review()
+    {
+        var model = await service.GetEditorAsync();
+        if (model.Revision == null) return RedirectToAction(nameof(Manage));
+        try
+        {
+            await service.PreviewAsync(model);
+            return View(model);
+        }
+        catch (FareDraftConflictException) { return StaleDraft(); }
+        catch (ValidationException ex) { return BadRequest(ex.Message); }
+    }
+
     [HttpPost("Publish")]
     public Task<IActionResult> Publish([FromForm] Guid revision, [FromForm] bool confirmed) =>
-        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(Manage));
+        ApplyAsync(actor => service.PublishAsync(revision, confirmed, actor), nameof(History));
 
     [HttpPost("Restore")]
     public Task<IActionResult> Restore([FromForm] int versionNumber, [FromForm] DateOnly effectiveDate,
@@ -97,7 +102,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
             await change(actor);
             return RedirectToAction(next);
         }
-        catch (DbUpdateConcurrencyException) { return StaleDraft(); }
+        catch (FareDraftConflictException) { return StaleDraft(); }
         catch (ValidationException ex) { return BadRequest(ex.Message); }
     }
 
@@ -117,7 +122,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
         {
             if (!browser) return ValidationProblem(ModelState);
             await service.LoadContextAsync(model);
-            return View(nameof(Manage), model);
+            return View("Draft", model);
         }
 
         try
@@ -132,7 +137,7 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
             }
 
             await service.PreviewAsync(model);
-            return browser ? View(nameof(Manage), model) : Json(model);
+            return browser ? View("Draft", model) : Json(model);
         }
         catch (ValidationException ex)
         {
@@ -142,11 +147,11 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
         {
             ModelState.AddModelError("", ex.Message);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (FareDraftConflictException)
         {
             return StaleDraft();
         }
-        return browser ? View(nameof(Manage), model) : ValidationProblem(ModelState);
+        return browser ? View("Draft", model) : ValidationProblem(ModelState);
     }
 
     [HttpPost("Discard")]
@@ -159,19 +164,54 @@ public sealed class AdminFareMatrixController(FareMatrixService service) : Contr
             await service.DiscardAsync(revision);
             return RedirectToAction(nameof(Manage));
         }
-        catch (DbUpdateConcurrencyException)
+        catch (FareDraftConflictException)
         {
             return StaleDraft();
         }
     }
 
-    private IActionResult StaleDraft()
-    {
-        const string message = "Rates changed. Reload before saving again.";
-        if (Request.GetTypedHeaders().Accept?.Any(t => t.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase)) != true)
-            return Problem(statusCode: StatusCodes.Status409Conflict, detail: "The draft changed. Reload before saving again.");
+    private IActionResult StaleDraft() =>
+        Problem(statusCode: StatusCodes.Status409Conflict,
+            detail: "The draft changed since you opened it. Reload before making another change.");
 
-        TempData["Conflict"] = message;
-        return RedirectToAction(nameof(Manage));
+    // These development-only screens do not write to the shared draft.
+    [HttpGet("Traditional")]
+    public Task<IActionResult> Traditional() => Guide(isModern: false);
+
+    [HttpGet("EJeep")]
+    public Task<IActionResult> EJeep() => Guide(isModern: true);
+
+    [HttpGet("Edit")]
+    public async Task<IActionResult> Edit(string? category)
+    {
+        if (!environment.IsDevelopment()) return NotFound();
+
+        var model = await guides.GetEditAsync(category == "EJeep");
+        return model is null
+            ? StatusCode(StatusCodes.Status503ServiceUnavailable, "Published fares are unavailable.")
+            : View(model);
+    }
+
+    [HttpPost("Edit")]
+    [ValidateAntiForgeryToken]
+    public IActionResult Edit(FareMatrixEditModel model)
+    {
+        if (!environment.IsDevelopment()) return NotFound();
+        if (!ModelState.IsValid) return View(model);
+
+        return View(nameof(Updated), model);
+    }
+
+    [HttpGet("Updated")]
+    public IActionResult Updated() => environment.IsDevelopment() ? View() : NotFound();
+
+    private async Task<IActionResult> Guide(bool isModern)
+    {
+        if (!environment.IsDevelopment())
+        {
+            return NotFound();
+        }
+
+        return View("~/Views/FareMatrix/Index.cshtml", await guides.LoadAdminAsync(isModern));
     }
 }

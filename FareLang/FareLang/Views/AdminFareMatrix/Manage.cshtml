@@ -16,6 +16,7 @@
     }
     <form asp-action="SaveChanges" method="post" class="matrix-editor-form">
         <input type="hidden" asp-for="Revision" />
+        <input type="hidden" name="expectedDate" value="@Model.LatestPublishedDate?.ToString("yyyy-MM-dd")" />
         <div asp-validation-summary="All" class="mb-0" role="alert"></div>
         <section class="matrix-editor-card" aria-labelledby="matrix-information">
             <header class="matrix-editor-section">

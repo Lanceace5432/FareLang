@@ -20,6 +20,10 @@
 
             <div class="left-col">
                 <aside class="panel">
+                    @if (ViewData["Offline"] is not true)
+                    {
+                        @Html.AntiForgeryToken()
+                    }
                     <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
                         Details
                         <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
@@ -29,13 +33,15 @@
 
                     <label class="field-label" for="locationInput">Location</label>
                     <input id="locationInput" class="field form-control" type="text"
-                           list="stopList" autocomplete="off" disabled
+                           aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
                            placeholder="Pick a stop or click the map" />
+                    <small class="stop-error text-danger" role="alert" id="locationInputError"></small>
 
                     <label class="field-label" for="destinationInput">Destination</label>
                     <input id="destinationInput" class="field form-control" type="text"
-                           list="stopList" autocomplete="off" disabled
+                           aria-describedby="destinationInputError" list="stopList" autocomplete="off" disabled
                            placeholder="Pick a stop or click the map" />
+                    <small class="stop-error text-danger" role="alert" id="destinationInputError"></small>
 
                     <datalist id="stopList"></datalist>
 
@@ -80,6 +86,7 @@
                     </div>
 
                     <p class="complaint">
+                        <button id="openDistance" type="button" aria-haspopup="dialog" disabled>Enter distance</button>
                         <partial name="_ReportLink" />
                     </p>
                 </aside>
@@ -180,6 +187,37 @@
         });
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
+    <dialog id="distanceDialog" aria-labelledby="distanceTitle">
+        <button type="button" id="closeDistance" class="btn-close float-end" aria-label="Close"></button>
+        <h2 id="distanceTitle">Manual estimate</h2>
+        <label for="distanceVehicle">Jeepney type</label>
+        <select id="distanceVehicle" class="form-select">
+            <option>Traditional</option>
+            <option>Modern</option>
+        </select>
+        <label for="distancePassenger">Passenger type</label>
+        <select id="distancePassenger" class="form-select">
+            <option>Regular</option>
+            <option>Discounted</option>
+            <option>Student</option>
+            <option>Senior Citizen</option>
+            <option>PWD</option>
+        </select>
+        <label for="distanceKm">Route distance (km)</label>
+        <input id="distanceKm" class="form-control" type="number" inputmode="decimal"
+               min="1" max="50" step="0.1" required autofocus aria-describedby="distanceHelp distanceError" />
+        <small id="distanceHelp">Enter 1 to 50 km in steps of 0.1 km.</small>
+        <div role="status">
+            <p id="distanceError" class="text-danger mb-0"></p>
+            <section id="distanceResult" hidden>
+                Estimated fare
+                <strong id="distanceTotal"></strong>
+                <div id="distanceBreakdown"></div>
+                <small id="distanceVersion"></small>
+            </section>
+        </div>
+        <a id="distanceGuide" href="@Url.Content("~/FareMatrix/Traditional")">View fare matrix</a>
+    </dialog>
     <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>
 </body>
 </html>

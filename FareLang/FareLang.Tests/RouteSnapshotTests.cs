@@ -475,9 +475,10 @@ public sealed class RouteSnapshotTests
         });
         builder.WebHost.UseTestServer();
         builder.Services.AddControllers();
-        builder.Services.AddSingleton<IFareMatrixRepository>(new InMemoryFareMatrixRepository([Matrix]));
+        builder.Services.AddSingleton<IFareMatrixReader>(new InMemoryFareMatrixRepository([Matrix]));
+        builder.Services.AddScoped<IRouteSnapshotService, RouteSnapshotService>();
         if (connection != null)
-            builder.Services.AddDbContext<FareLangDbContext>(o => o.UseSqlite(connection));
+            builder.Services.AddDbContext<ApplicationDbContext>(o => o.UseSqlite(connection));
         builder.Services.AddRouteData(demo: connection == null);
         var app = builder.Build();
         app.MapControllers();

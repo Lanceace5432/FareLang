@@ -6,7 +6,7 @@
     var artwork = Model.IsModern ? "modern.png" : "traditional.png";
     var mobileArtwork = Model.IsModern ? "modern-mobile.png" : "traditional-mobile.png";
     var mobileArtworkWidth = Model.IsModern ? 213 : 207;
-    var matrixPath = "~/FareMatrix";
+    var matrixPath = Model.IsAdminPreview ? "~/Admin/FareMatrix" : "~/FareMatrix";
     var fares = Model.Fares;
     string FormatFare(decimal fare) => "₱" + fare.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 }
@@ -44,7 +44,12 @@
                         <a href="@Url.Content($"{matrixPath}/EJeep")" aria-current="@(Model.IsModern ? "page" : null)">Modern Jeepney</a>
                     </nav>
                 </details>
-                @if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
+                @if (Model.IsAdminPreview)
+                {
+                    <a class="matrix-edit" asp-controller="AdminFareMatrix" asp-action="Edit"
+                       asp-route-category="@(Model.IsModern ? "EJeep" : "Traditional")">Edit matrices</a>
+                }
+                else if (User.IsInRole(FareLang.Services.AdminCredentials.Role))
                 {
                     <a class="matrix-edit" asp-controller="AdminFareMatrix" asp-action="Manage">Edit fare matrix</a>
                 }
