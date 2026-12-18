@@ -22,7 +22,7 @@
 
     <form class="login-form text-start" action="@Url.Content("~/Admin/Account/Login")" method="post">
         @Html.AntiForgeryToken()
-        @Html.ValidationSummary(true, "", new { @class = "login-errors", role = "alert" })
+        @Html.ValidationSummary(true, "", new { @class = "login-errors", role = "alert", tabindex = "-1" })
         <div class="login-field w-100">
             <label for="Email">Email address</label>
             <input asp-for="Email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
@@ -37,4 +37,11 @@
         </div>
         <button class="login-submit" type="submit" disabled="@(!Credentials.Enabled)">Login</button>
     </form>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <script>
+            document.querySelectorAll('.input-validation-error').forEach(field => field.setAttribute('aria-invalid', 'true'));
+            (document.querySelector('.login-form .input-validation-error') ?? document.querySelector('.validation-summary-errors'))?.focus();
+        </script>
+    }
 </main>

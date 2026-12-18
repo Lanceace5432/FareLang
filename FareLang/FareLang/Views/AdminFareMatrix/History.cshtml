@@ -7,6 +7,10 @@
 }
 <main id="main-content" tabindex="-1" class="matrix-editor fare-workspace">
     <h1>Publication history</h1>
+    @if (TempData["Feedback"] is string feedback)
+    {
+        <p role="status" class="editor-feedback">@feedback</p>
+    }
     <div class="matrix-editor-actions">
         <a asp-action="Manage" class="matrix-editor-cancel">Manage fares</a>
         <a asp-controller="FareMatrix" asp-action="Index" class="matrix-editor-cancel">View fare matrix</a>

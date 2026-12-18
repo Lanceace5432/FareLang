@@ -10,10 +10,6 @@
     {
         <p class="alert alert-success mb-3" role="status">@feedback</p>
     }
-    @if (TempData["Conflict"] is string conflict)
-    {
-        <p class="alert alert-warning mb-3" role="alert">@conflict</p>
-    }
     <form asp-action="SaveChanges" method="post" class="matrix-editor-form">
         <input type="hidden" asp-for="Revision" />
         <input type="hidden" name="expectedDate" value="@Model.LatestPublishedDate?.ToString("yyyy-MM-dd")" />
@@ -80,7 +76,10 @@
             </div>
         </section>
         <footer class="matrix-editor-card matrix-editor-footer">
-            <p>Changes apply on the effective date.</p>
+            <label class="confirm-rates">
+                <input type="checkbox" class="form-check-input" name="confirmed" value="true" required />
+                I confirm both rates and the effective date.
+            </label>
             <div class="matrix-editor-actions">
                 <a class="matrix-editor-cancel" asp-controller="FareMatrix" asp-action="Index">Cancel</a>
                 <button class="matrix-editor-primary" type="submit">Save changes</button>

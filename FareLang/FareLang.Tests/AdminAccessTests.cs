@@ -116,7 +116,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         var account = await _client.GetStringAsync("/Admin");
         Assert.DoesNotContain($"href=\"{Editor}\"", account);
         Assert.DoesNotContain("draft", account, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains($"href=\"{Editor}/Traditional\"", account);
+        Assert.DoesNotContain($"href=\"{Editor}/Traditional\"", account);
         Assert.Equal($"{Editor}/Manage", (await _client.GetAsync(Editor)).Headers.Location?.OriginalString);
         foreach (var route in new[] { "Traditional", "EJeep" })
         {
@@ -421,6 +421,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     {
         var form = await PrepareDraftSubmission();
         form["expectedDate"] = "2020-01-01";
+        form["confirmed"] = "true";
         Task<HttpResponseMessage> Save() =>
             _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
         using var saved = await Save();
@@ -430,7 +431,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         Assert.Equal(2, published.Current?.VersionNumber);
         form["EffectiveDate"] = "2022-01-01";
         using var stale = await Save();
-        Assert.Equal(Editor + "/Manage", stale.Headers.Location?.OriginalString);
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
         Assert.Equal(2, (await GetDraft()).Current?.VersionNumber);
     }
 
@@ -775,5 +776,26 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
         Assert.Equal(HttpStatusCode.MethodNotAllowed, post.StatusCode);
+    }
+
+    [Fact]
+    public async Task DirectPublicationRequiresConfirmationAndRejectsStaleForms()
+    {
+        var form = await PrepareDraftSubmission();
+        form["expectedDate"] = "2020-01-01";
+        _client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
+        Task<HttpResponseMessage> Save() => _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
+        var invalid = await Save();
+        Assert.Contains("Confirm publication", await invalid.Content.ReadAsStringAsync());
+        Assert.Null((await GetDraft()).Revision);
+        form["confirmed"] = "true";
+        using var saved = await Save();
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        Assert.Equal(Editor + "/Manage", saved.Headers.Location?.OriginalString);
+        Assert.Null((await GetDraft()).Revision);
+        Assert.Contains("Version 2", await _client.GetStringAsync(Editor + "/History"));
+        using var stale = await Save();
+        Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
+        Assert.Contains("Reload latest rates", await stale.Content.ReadAsStringAsync());
     }
 }

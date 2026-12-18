@@ -34,28 +34,27 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
 
     [HttpPost("SaveChanges")]
     public async Task<IActionResult> SaveChanges([FromForm] FareMatrixDraftModel model,
-        [FromForm] DateOnly? expectedDate, [FromServices] FareLang.Data.ApplicationDbContext db)
+        [FromForm] bool confirmed, [FromForm] DateOnly? expectedDate,
+        [FromServices] FareLang.Data.ApplicationDbContext db)
     {
         var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (string.IsNullOrWhiteSpace(actor)) return Forbid();
+        if (!confirmed) ModelState.AddModelError("", "Confirm publication before saving changes.");
         try
         {
-            // A failed publication must not leave a partial draft.
             await using var transaction = await db.Database.BeginTransactionAsync();
             await service.LoadContextAsync(model);
-            if (model.Revision.HasValue || expectedDate != model.LatestPublishedDate) throw new FareDraftConflictException();
+            if (model.LatestPublishedDate != expectedDate || model.Revision.HasValue)
+                return StaleDraft();
             if (!ModelState.IsValid) return View(nameof(Manage), model);
+
             var revision = await service.SaveAsync(model, actor);
-            await service.PublishAsync(revision, true, actor);
+            await service.PublishAsync(revision, confirmed, actor);
             await transaction.CommitAsync();
-            TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:MMM d, yyyy}.";
+            TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:d MMM yyyy}.";
             return RedirectToAction(nameof(Manage));
         }
-        catch (FareDraftConflictException)
-        {
-            TempData["Conflict"] = "Rates changed in another session. Review the latest values and try again.";
-            return RedirectToAction(nameof(Manage));
-        }
+        catch (FareDraftConflictException) { return StaleDraft(); }
         catch (Exception ex) when (ex is ValidationException or InvalidFareRuleException)
         {
             ModelState.AddModelError("", ex.Message);
@@ -100,6 +99,8 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         try
         {
             await change(actor);
+            TempData["Feedback"] = next == nameof(History)
+                ? "Fare matrix published." : "Version restored as a draft. Review it before publishing.";
             return RedirectToAction(next);
         }
         catch (FareDraftConflictException) { return StaleDraft(); }
@@ -133,6 +134,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
                 if (string.IsNullOrWhiteSpace(creator))
                     return Forbid();
                 await service.SaveAsync(model, creator);
+                TempData["Feedback"] = "Draft saved. Review it before publishing.";
                 return RedirectToAction(nameof(Manage));
             }
 
@@ -162,6 +164,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         try
         {
             await service.DiscardAsync(revision);
+            TempData["Feedback"] = "Draft discarded. Published rates are unchanged.";
             return RedirectToAction(nameof(Manage));
         }
         catch (FareDraftConflictException)
@@ -170,9 +173,17 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         }
     }
 
-    private IActionResult StaleDraft() =>
-        Problem(statusCode: StatusCodes.Status409Conflict,
+    private IActionResult StaleDraft()
+    {
+        if (Request.GetTypedHeaders().Accept?.Any(t =>
+            t.MediaType.Equals("text/html", StringComparison.OrdinalIgnoreCase) && t.Quality != 0) == true)
+        {
+            Response.StatusCode = StatusCodes.Status409Conflict;
+            return View("Conflict");
+        }
+        return Problem(statusCode: StatusCodes.Status409Conflict,
             detail: "The draft changed since you opened it. Reload before making another change.");
+    }
 
     // These development-only screens do not write to the shared draft.
     [HttpGet("Traditional")]
