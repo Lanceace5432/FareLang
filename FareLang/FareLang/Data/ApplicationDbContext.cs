@@ -9,6 +9,22 @@ public sealed class ApplicationDbContext(DbContextOptions<ApplicationDbContext> 
 {
     public DbSet<RouteStop> ReviewedRouteStops => Set<RouteStop>();
 
+    // Effective dates strictly increase on publication. Hold the published range
+    // through commit so another writer cannot advance it after this comparison.
+    public async Task LockPublicationAsync(DateOnly? expectedDate)
+    {
+        if (!Database.IsSqlServer()) return; // SQLite test transactions already serialize writers.
+        if (Database.CurrentTransaction is null)
+            throw new InvalidOperationException("Publication requires a transaction.");
+
+        var latest = await Database.SqlQuery<DateOnly?>($"""
+            SELECT MAX([EffectiveDate]) AS [Value]
+            FROM [farelang].[FareMatrixVersions] WITH (UPDLOCK, HOLDLOCK)
+            WHERE [Status] = {(int)FareMatrixStatus.Published}
+            """).SingleAsync();
+        if (latest != expectedDate) throw new FareDraftConflictException();
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ConfigureFares(modelBuilder, $"[Status] = {(int)FareMatrixStatus.Draft}");

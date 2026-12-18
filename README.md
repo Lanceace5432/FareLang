@@ -2,12 +2,14 @@
 
 FareLang is an ASP.NET Core MVC app for estimating Metro Manila jeepney fares. Choose two stops or enter a distance, select a Traditional or Modern jeepney, and compare regular and discounted fares.
 
+In the calculator, select **Enter distance** to estimate a trip from 1 to 50 km in 0.1 km steps using the same published prices as the stop calculator.
+
 FareLang runs on **localhost**. Try the sample trips without a database, or connect a local database to edit fares and test sign-in. The team uses GitHub for source control and code review.
 
 | Goal | Where to start | Local URL |
 |---|---|---|
 | Try the calculator without a database | [Run the frontend](#run-the-frontend) | [Calculator](http://localhost:5020/Calculator) |
-| Work with stored fares and drafts | [Set up the backend](#set-up-the-backend) | [Manual quote](https://localhost:7044/FareQuote) |
+| Work with stored fares and drafts | [Set up the backend](#set-up-the-backend) | [Calculator](https://localhost:7044/Calculator) |
 | Test the map against a database | [Check route data](#check-route-data) | [Route data](https://localhost:7044/api/routes) |
 | Manage fares | [Administrator sign-in](#administrator-sign-in) | [Admin](https://localhost:7044/Admin) |
 
@@ -35,6 +37,8 @@ Open [the calculator](http://localhost:5020/Calculator). Choose **Cubao → Quia
 The default `frontend` profile uses synthetic trips and in-memory fares. It disables administrator sign-in. Stop it with **Ctrl+C** before starting the backend because both [launch profiles](FareLang/FareLang/Properties/launchSettings.json) use port 5020.
 
 ## Set up the backend
+
+See the [entity relationship diagram](docs/farelang-erd.svg) for table relationships and the [SQL Server data dictionary](docs/REV-02.09.md) for column types, constraints and the two read-only views.
 
 The backend uses **SQL Server**. [Program.cs](FareLang/FareLang/Program.cs) calls `AddFareLangDatabase`. [Data/SqlServerSetup.cs](FareLang/FareLang/Data/SqlServerSetup.cs) registers `ApplicationDbContext` with `UseSqlServer`. Services that request `FareLangDbContext` share the same instance within each request.
 
@@ -103,9 +107,9 @@ After preparing the sample database, check the local certificate with `dotnet de
 dotnet run --project FareLang/FareLang --no-build --launch-profile https
 ```
 
-1. Open [Fare Quote](https://localhost:7044/FareQuote). Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
+1. Open [Calculator](https://localhost:7044/Calculator) and select **Enter distance** with route data loaded. Choose **Modern**, **Student** and **7 km**. Version 1 gives **₱24.25 regular** and **₱19.25 discounted**.
 2. Compare the result with the 7 km row in the [Modern](https://localhost:7044/FareMatrix/EJeep) guide. The [Traditional guide](https://localhost:7044/FareMatrix/Traditional) shows ₱20.00 regular and ₱16.00 discounted at 7 km.
-3. For stop selection, [check route data](#check-route-data). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) while manual quotes still work.
+3. For stop selection, [check route data](#check-route-data). The fare seed contains no trips. An empty or missing route source returns HTTP 503 at [`/api/routes`](https://localhost:7044/api/routes) until transit data is imported.
 
 ## Check route data
 
@@ -123,7 +127,7 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https
 ```
 
 1. Visit [Admin](https://localhost:7044/Admin) while signed out. The app redirects to [Administrator Login](https://localhost:7044/Admin/Account/Login).
-2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Saving a draft leaves public prices unchanged. Use the demo database for edits.
+2. Sign in and open [Manage published fares](https://localhost:7044/Admin/FareMatrix/Manage). Confirm both rates and the effective date. **Save changes** publishes them together. Use the demo database for edits.
 3. Sign out and revisit the editor. It should redirect to login again.
 
 Successful sign-in redirects to `/Admin`. Sign-out revokes the session on the server. If two editor tabs save different changes, the older revision returns HTTP 409. Reload the editor and compare the stored rates before resubmitting.
@@ -145,7 +149,7 @@ A **matrix fare** needs a verified distance, confirmed vehicle eligibility and a
 
 ## Architecture
 
-- **MVC request.** The [Razor form](FareLang/FareLang/Views/FareQuote/Index.cshtml) posts vehicle, passenger and distance to [`FareQuoteController.Calculate`](FareLang/FareLang/Controllers/FareQuoteController.cs). MVC binds a `FareQuotePageModel`. The controller returns validation errors or passes the quote back to the view.
+- **MVC request.** The calculator displays inline estimates. The anti-forgery protected FareQuote/Calculate POST returns JSON for clients.
 - **Dependency injection.** [`Program.CreateApp`](FareLang/FareLang/Program.cs) supplies [`FareCalculationService`](FareLang/FareLang/Services/FareCalculationService.cs) with an [`IFareMatrixReader`](FareLang/FareLang/Services/IFareMatrixRepository.cs). The [in-memory implementation](FareLang/FareLang/Services/InMemoryFareMatrixRepository.cs) serves sample data. The [EF Core implementation](FareLang/FareLang/Services/FareMatrixRepository.cs) loads the published version effective on the Manila date. The quote service uses its rates for both amounts.
 - **Draft changes.** [`AdminFareMatrixController.Save`](FareLang/FareLang/Controllers/AdminFareMatrixController.cs) requires administrator authorization and an anti-forgery token. [`FareAmountAttribute`](FareLang/FareLang/Models/FareMatrixDraftModel.cs) overrides `ValidationAttribute.IsValid` to check amounts. [`FareMatrixService.SaveAsync`](FareLang/FareLang/Services/FareMatrixService.cs) writes through [`IFareMatrixDraftRepository`](FareLang/FareLang/Services/IFareMatrixDraftRepository.cs). The controller redirects after saving, so refreshing the page does not submit the draft twice.
 - **Routes.** [`RouteSnapshotService.GetAsync`](FareLang/FareLang/Services/RouteSnapshotService.cs) combines reviewed stops and effective rates. [`RoutesController`](FareLang/FareLang/Controllers/RoutesController.cs) returns the snapshot, HTTP 204 for a matching fare version or HTTP 503 when the data is unavailable.

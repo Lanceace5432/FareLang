@@ -7,6 +7,10 @@
     var displayName = User.FindFirst("name")?.Value ?? User.Identity?.Name;
     var label = string.IsNullOrWhiteSpace(displayName) ? "Administrator" : displayName.Split('@')[0].Trim();
 }
+@if (!isHome)
+{
+    <a class="visually-hidden-focusable position-fixed top-0 start-0 bg-white p-2" style="z-index: 1100" href="#main-content">Skip to main content</a>
+}
 <header class="site-header">
     <partial name="_Brand" />
 

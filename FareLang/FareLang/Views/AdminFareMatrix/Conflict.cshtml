@@ -1,0 +1,14 @@
+@{
+    Layout = "_EditorLayout";
+    ViewData["Title"] = "Fare changes not saved";
+}
+<main id="main-content" tabindex="-1" class="matrix-editor fare-workspace">
+    <h1>Fare changes not saved</h1>
+    <section class="matrix-editor-card matrix-editor-section" role="alert">
+        <h2>Rates changed in another session</h2>
+        <p>Reload the latest rates and review them before applying your changes again.</p>
+        <div class="matrix-editor-actions">
+            <a class="matrix-editor-primary" asp-action="Manage">Reload latest rates</a>
+        </div>
+    </section>
+</main>

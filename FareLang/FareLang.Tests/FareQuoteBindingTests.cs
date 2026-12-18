@@ -178,8 +178,9 @@ namespace FareLang.Tests
             var controller = new FareQuoteController(new FareCalculationService(
                 new InMemoryFareMatrixRepository()));
             controller.ModelState.Merge(state);
-            var view = Assert.IsType<ViewResult>(await controller.Calculate(model));
-            return Assert.IsType<FareQuotePageModel>(view.Model).Quote;
+            var result = await controller.Calculate(model);
+            if (result is BadRequestObjectResult) return null;
+            return Assert.IsType<FareQuote>(Assert.IsType<JsonResult>(result).Value);
         }
 
         private static async Task<(FareQuotePageModel, ModelStateDictionary)> BindFormAsync(
