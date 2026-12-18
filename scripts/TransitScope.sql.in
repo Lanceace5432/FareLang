@@ -1,0 +1,117 @@
+-- Issue 120. Generated locally. Use an authorized read-only SSMS session
+-- on the confirmed frozen #99 destination. Never publish the rendered file.
+IF @@TRANCOUNT <> 0 OR (@@OPTIONS & 2) = 2
+BEGIN
+    RAISERROR('Stop. Use a fresh dedicated session without an open transaction.', 16, 1);
+    RETURN;
+END;
+SET NOCOUNT ON;
+SET LOCK_TIMEOUT 10000;
+SET XACT_ABORT ON;
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+BEGIN TRY
+BEGIN TRANSACTION;
+IF DB_ID() <= 4 OR ORIGINAL_LOGIN() <> SUSER_SNAME()
+    OR ISNULL(IS_SRVROLEMEMBER('sysadmin'),1) <> 0 OR ISNULL(IS_MEMBER('db_owner'),1) <> 0
+    OR ISNULL(HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','VIEW DEFINITION'),0) <> 1
+    OR (SELECT COUNT(*) FROM sys.objects WHERE schema_id = SCHEMA_ID('farelang') AND type IN ('U','V')) <> 12
+    OR EXISTS (SELECT 1 FROM sys.security_policies WHERE is_enabled = 1)
+    OR EXISTS (SELECT 1 FROM sys.objects o
+               WHERE o.schema_id=SCHEMA_ID('farelang') AND o.type IN ('U','V')
+                 AND ISNULL(HAS_PERMS_BY_NAME(N'farelang.'+QUOTENAME(o.name),'OBJECT','SELECT'),0)<>1)
+    OR EXISTS (
+        SELECT 1 FROM sys.objects o
+        CROSS APPLY sys.fn_my_permissions(N'farelang.' + QUOTENAME(o.name),'OBJECT') p
+        WHERE o.schema_id = SCHEMA_ID('farelang') AND o.type IN ('U','V')
+          AND p.permission_name IN ('INSERT','UPDATE','DELETE','ALTER','CONTROL','TAKE OWNERSHIP'))
+    THROW 51620, 'Stop. Verify the independent reader, visibility and destination.', 1;
+
+DECLARE @expected binary(32) = 0x__EXPECTED__, @actual binary(32);
+-- Each field is prefixed with its UTF-16 code-unit length. Preserve repeats,
+-- case and sequence numbers. Sort fixed-size row hashes, not locale-sensitive IDs.
+;WITH transit AS (
+    SELECT CONCAT(N'R',DATALENGTH(route_id)/2,N':',route_id) AS encoded FROM farelang.Routes
+    UNION ALL
+    SELECT CONCAT(N'T',DATALENGTH(trip_id)/2,N':',trip_id,DATALENGTH(route_id)/2,N':',route_id)
+    FROM farelang.Trips
+    UNION ALL
+    SELECT CONCAT(N'S',DATALENGTH(stop_id)/2,N':',stop_id) FROM farelang.Stops
+    UNION ALL
+    SELECT CONCAT(N'V',DATALENGTH(trip_id)/2,N':',trip_id,LEN(seq),N':',seq,DATALENGTH(stop_id)/2,N':',stop_id)
+    FROM farelang.StopTimes CROSS APPLY (VALUES(CONVERT(nvarchar(12),stop_sequence))) s(seq)
+), hashes AS (
+    SELECT HASHBYTES('SHA2_256',encoded) AS digest FROM transit
+)
+SELECT @actual = HASHBYTES('SHA2_256',
+    STRING_AGG(CONVERT(varchar(max),digest,2),'') WITHIN GROUP (ORDER BY digest))
+FROM hashes;
+IF @actual IS NULL OR @actual <> @expected
+    THROW 51621, 'Transit membership, trip relationships or ordered visits differ. Hold writes.', 1;
+
+IF EXISTS (SELECT 1 FROM farelang.Trips t WHERE NOT EXISTS
+           (SELECT 1 FROM farelang.Routes r WHERE r.route_id=t.route_id))
+ OR EXISTS (SELECT 1 FROM farelang.StopTimes v WHERE NOT EXISTS
+           (SELECT 1 FROM farelang.Trips t WHERE t.trip_id=v.trip_id) OR NOT EXISTS
+           (SELECT 1 FROM farelang.Stops s WHERE s.stop_id=v.stop_id))
+    THROW 51624, 'Orphaned trip or visit.', 1;
+
+-- The two public direction pins come from the #97 SQL Server migration.
+-- Join by visit as well as fingerprint. A total of 26 alone can hide a gap.
+IF (SELECT COUNT_BIG(*) FROM farelang.TripDistanceReadings) <> 26
+ OR EXISTS (SELECT 1 FROM farelang.TripServiceReviews)
+ OR EXISTS (
+     SELECT 1 FROM (VALUES
+        (N'MJ_OSM_9279677', N'MJ_TR_9279677', '0a0d9b978f44c38240711a0ca4c9099e451cd98e8bd8135480ae7ff5cc1f6de3',14,11.997),
+        (N'MJ_OSM_9279638', N'MJ_TR_9279638', '9f909c401d614a9de4a510da63607db38569d707c1670d80f4049c9d009a13f8',12,11.473)
+     ) p(route_id,trip_id,fingerprint,visits,endpoint_km)
+     CROSS APPLY (
+         SELECT COUNT(DISTINCT d.stop_sequence) AS n, MIN(d.stop_sequence) AS first_visit,
+                MAX(d.stop_sequence) AS last_visit
+         FROM farelang.TripDistanceReadings d
+         WHERE d.route_id=p.route_id AND d.trip_id=p.trip_id AND d.trip_fingerprint=p.fingerprint
+     ) m
+     WHERE m.n<>p.visits OR m.first_visit<>1 OR m.last_visit<>p.visits
+        OR NOT EXISTS (SELECT 1 FROM farelang.TripDistanceReadings d
+                       WHERE d.route_id=p.route_id AND d.trip_id=p.trip_id AND d.trip_fingerprint=p.fingerprint
+                         AND d.stop_sequence=p.visits AND d.cumulative_km=p.endpoint_km))
+ OR EXISTS (
+     SELECT 1 FROM farelang.TripDistanceReadings d
+     WHERE d.confidence <> N'Estimated' OR d.reviewed_by IS NOT NULL
+        OR d.reviewed_at IS NOT NULL OR d.valid_until IS NOT NULL OR d.independent_source IS NOT NULL
+        OR NOT EXISTS (
+            SELECT 1 FROM farelang.StopTimes v JOIN farelang.Trips t ON t.trip_id=v.trip_id
+            WHERE t.route_id=d.route_id AND v.trip_id=d.trip_id
+              AND v.stop_sequence=d.stop_sequence AND v.stop_id=d.stop_id)
+        OR NOT EXISTS (SELECT 1 FROM farelang.route_stops b
+                       WHERE b.route_id=d.route_id AND b.trip_id=d.trip_id
+                         AND b.stop_sequence=d.stop_sequence AND b.stop_id=d.stop_id)
+        OR NOT EXISTS (SELECT 1 FROM farelang.reviewed_route_stops r
+                       WHERE r.route_id=d.route_id AND r.trip_id=d.trip_id
+                         AND r.stop_sequence=d.stop_sequence AND r.stop_id=d.stop_id))
+    THROW 51622, 'Unexpected approval, expiry, evidence or missing visit.', 1;
+
+IF (SELECT COUNT_BIG(*) FROM farelang.route_stops) <> 26
+ OR (SELECT COUNT_BIG(*) FROM farelang.reviewed_route_stops) <> 26
+ OR EXISTS (SELECT 1 FROM farelang.route_stops
+            WHERE ISNULL(confidence,N'') <> N'Not verified' OR cumulative_km IS NOT NULL)
+ OR EXISTS (SELECT 1 FROM farelang.reviewed_route_stops
+            WHERE ISNULL(confidence,N'') <> N'Not verified' OR cumulative_km IS NOT NULL OR ISNULL(fare_eligible,1) <> 0)
+    THROW 51623, 'A pilot result is missing or an unapproved visit is exposed.', 1;
+
+SELECT COUNT_BIG(*) AS trips, SUM(n) AS visits, SUM(n*(n-1)/2) AS forward_pairs
+FROM (SELECT trip_id,COUNT_BIG(*) AS n FROM farelang.StopTimes GROUP BY trip_id) t;
+SELECT CASE WHEN route_id=N'MJ_OSM_9279677' AND trip_id=N'MJ_TR_9279677' THEN N'Lawton to PITX'
+            WHEN route_id=N'MJ_OSM_9279638' AND trip_id=N'MJ_TR_9279638' THEN N'PITX to Lawton'
+            ELSE N'Unexpected' END AS direction,
+       COUNT_BIG(*) AS visits, MIN(stop_sequence) AS first_visit, MAX(stop_sequence) AS last_visit,
+       MAX(CASE WHEN stop_sequence=CASE WHEN trip_id=N'MJ_TR_9279677' THEN 14 ELSE 12 END
+                THEN cumulative_km END) AS estimated_end_km
+FROM farelang.TripDistanceReadings
+GROUP BY route_id,trip_id ORDER BY visits DESC;
+ROLLBACK TRANSACTION;
+PRINT 'Transit keys and withheld pilot status matched. Check both result sets and the independent field comparison.';
+END TRY
+BEGIN CATCH
+    IF XACT_STATE() <> 0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
