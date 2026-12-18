@@ -9,6 +9,79 @@ namespace FareLang.Tests
 {
     public class SqliteFareMatrixRepositoryTests
     {
+        [Theory]
+        [Trait("Category", "Integration")]
+        [InlineData("empty", null)]
+        [InlineData("draft only", null)]
+        [InlineData("future only", null)]
+        [InlineData("effective with draft and future", 5)]
+        public async Task EffectiveReaderMatchesInMemory(string scenario, int? expectedVersion)
+        {
+            var today = new DateOnly(2026, 11, 5);
+            var effective = new FareMatrixVersion(5, today, FareMatrixStatus.Published, "Test", "Current",
+                new Dictionary<JeepneyType, FareRule> { [JeepneyType.Modern] = new(17m, 2.40m) });
+            var draft = effective with { VersionNumber = 6, Status = FareMatrixStatus.Draft };
+            var future = effective with { VersionNumber = 7, EffectiveDate = today.AddDays(1) };
+            var sameDate = effective with { VersionNumber = 4 };
+            var olderDate = effective with { VersionNumber = 8, EffectiveDate = today.AddDays(-1) };
+            FareMatrixVersion[] versions = scenario switch
+            {
+                "empty" => [],
+                "draft only" => [draft],
+                "future only" => [future],
+                "effective with draft and future" => [sameDate, draft, future, olderDate, effective],
+                _ => throw new ArgumentException("Unknown scenario.", nameof(scenario))
+            };
+
+            await using var connection = new SqliteConnection("Data Source=:memory:");
+            await connection.OpenAsync();
+            var options = new DbContextOptionsBuilder<FareLangDbContext>().UseSqlite(connection).Options;
+            await using (var setup = new FareLangDbContext(options))
+            {
+                await setup.Database.EnsureCreatedAsync();
+                setup.FareMatrixVersions.AddRange(versions.Select(version => new FareMatrixVersionEntity
+                {
+                    VersionNumber = version.VersionNumber,
+                    EffectiveDate = version.EffectiveDate,
+                    Status = version.Status,
+                    Source = version.Source,
+                    ChangeNote = version.ChangeNote,
+                    Rules = version.Rules.Select(rule => new FareRuleEntity
+                    {
+                        JeepneyType = rule.Key,
+                        BaseFare = rule.Value.BaseFare,
+                        RatePerKm = rule.Value.RatePerKm
+                    }).ToList()
+                }));
+                await setup.SaveChangesAsync();
+            }
+
+            await using var db = new FareLangDbContext(options);
+            IFareMatrixReader[] readers = [new InMemoryFareMatrixRepository(versions), new FareMatrixRepository(db)];
+            foreach (var reader in readers)
+            {
+                var result = await reader.GetVersionInEffectAsync(today);
+                Assert.Equal(expectedVersion, result?.VersionNumber);
+
+                var calculator = new FareCalculationService(reader);
+                if (expectedVersion is null)
+                {
+                    await Assert.ThrowsAsync<FareMatrixUnavailableException>(() =>
+                        calculator.CalculateFareQuoteAsync(JeepneyType.Modern, 6m, PassengerType.Student, today));
+                }
+                else
+                {
+                    var quote = await calculator.CalculateFareQuoteAsync(
+                        JeepneyType.Modern, 6m, PassengerType.Student, today);
+                    Assert.Equal(today, quote.FareMatrixEffectiveDate);
+                    Assert.Equal(expectedVersion, quote.FareMatrixVersion);
+                    Assert.Equal(21.75m, quote.RegularFare);
+                    Assert.Equal(17.50m, quote.FinalFare);
+                }
+            }
+            Assert.Empty(db.ChangeTracker.Entries());
+        }
+
         [Fact]
         public async Task SqliteRepository_ReturnsCorrectFare()
         {
