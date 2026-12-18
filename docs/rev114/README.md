@@ -47,6 +47,27 @@ The separate [#123 SQL workflow](https://github.com/Lanceace5432/FareLang/blob/c
 | Admin · Account and published fares | Manage published fares → editor. Cancel → public guide. Administrator link → account. Log out → login. | Passed. The HTML editor root redirects to Manage. Save changes posts the confirmed rates and reports success or errors. |
 | Admin · Development preview | Traditional / Modern → preview editor → preview result. No publication. | Passed. Preview showed the development message and did not change the ₱14 minimum. No separate workflow pages were restored. |
 
+## Sample SQL retest for #104, #106, #107 and #122
+
+Tested on Windows in Chrome 159.0.8154.59 with `revision` at `8eb1452`, the #157 application at `12bf0c8` and the #158 fixture. The fixture adds 12 synthetic journeys to the 157 pilot journeys. Each administrator run used its own database.
+
+| Issue | Expected outcome | Observed |
+| --- | --- | --- |
+| #104 | Live manual quotes match both guides. The return trip uses the return distance. | All 24 comparisons passed at 1440 × 900. Both 50-row guides passed at 1366 × 900 and 412 × 839. Sample Market → Sample Terminal cost ₱20 for 7 km and the return cost ₱22 for 8 km. The check waits for a live price on repeat visits. |
+| #106 | Invalid input stays unpublished. One confirmed save wins and the older editor can recover. | Passed at 1440 × 900 and 390 × 844. Login, cancel, preview, validation, Save changes, stale HTTP 409, reload and sign-out passed. The separate pilot and sample runs each passed all ten #123 SQL checkpoints. |
+| #107 | A rider offline during publication keeps the earlier quote. Reconnecting updates it without changing the stops or passenger type. | The saved discount fare stayed at ₱16. Reconnecting fetched v2 and showed ₱19.25 on the same trip with a ₱24 regular fare. The saved response matched the live API, and the warning cleared. [Desktop](sample-reconnected-1440.png) · [Phone](sample-reconnected-390.png) |
+| #122 | Internal links, fragments and form controls work. Protected pages require sign-in and retired paths stay unavailable. | Passed on both widths. Both reporting paths sent the expected external GET without a query, body or referrer. LTFRB returned 403 on desktop and after a 307 on mobile. Its form remains unverified. |
+
+Use a checkout containing #157, #158 and these scripts. Run `node scripts/check-workflows-114.cjs --sample` for the administrator and offline rider test. For the read-only rider tests, start `node scripts/check-sql-123.cjs --serve-sample` and run these in a second terminal.
+
+~~~powershell
+node scripts/check-rider-104.cjs http://localhost:5125
+node scripts/check-public-site.cjs http://localhost:5125 --sample
+node scripts/check-mapped-fares.cjs http://localhost:5125
+node scripts/check-offline-107.cjs http://localhost:5125
+node scripts/check-ltfrb.cjs http://localhost:5125
+~~~
+
 ## Reproduce
 
 Use the candidate application, this PR's scripts, Chrome, Node.js with Playwright Core, .NET 10, SQL Server LocalDB and sqlcmd. Restore the solution first. The admin script creates and removes its own test databases. The rider script expects the initial two-direction SQL pilot served locally. It only reads data. Set `RIDER_SCREENSHOTS=1` to capture rider evidence.
@@ -60,7 +81,7 @@ node scripts/check-mapped-fares.cjs http://localhost:5157
 node scripts/check-offline-107.cjs http://localhost:5157
 ~~~
 
-The optional LTFRB check in #157 uses the Playwright package and opens the external page. It never submits a complaint. [Calculator, offline and SQL reproduction steps](https://github.com/Lanceace5432/FareLang/blob/fab7a7f/docs/rev90/merge-checks.md) include the separate zero-trip setup.
+The optional LTFRB check in #157 uses Playwright Core and opens the external page. It never submits a complaint. [Calculator, offline and SQL reproduction steps](https://github.com/Lanceace5432/FareLang/blob/fab7a7f/docs/rev90/merge-checks.md) include the separate zero-trip setup.
 
 ## Cross-checks
 

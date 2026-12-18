@@ -35,6 +35,8 @@ async function check(browser) {
             await page.selectOption('#distancePassenger', { label: passenger });
             for (const km of [4, 7, 50]) {
                 await page.fill('#distanceKm', String(km));
+                // A repeat visit can show a saved quote while the live request is pending.
+                await page.locator('#distanceVersion').filter({hasText: /^Published matrix v/}).waitFor();
                 assert.equal(await text('#distanceVersion'), 'Published matrix v' + data.version + ' · Effective ' + data.effectiveDate);
                 assert.match(await text('#distanceResult'), /Estimated fare/i);
                 const [regular, discounted] = rows[km];
@@ -134,7 +136,8 @@ async function check(browser) {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.route('**/api/routes', route => route.fulfill({ json: data }));
     await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('#locationInput:enabled');
+    await page.waitForFunction(() => !document.querySelector('#locationInput').disabled &&
+        !document.querySelector('#dataStatus').textContent);
     await choose('vehicleModern');
     await select(lawton, arrival);
     assert.equal(await text('#fareLabel'), 'MATRIX FARE');

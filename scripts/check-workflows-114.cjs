@@ -9,29 +9,32 @@ const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright-core');
 
 const app = path.resolve('FareLang/FareLang');
-const evidence = path.resolve(process.env.QA_EVIDENCE || 'docs/rev114');
+const sample = process.argv.includes('--sample');
+const fixture = sample ? require(path.resolve('scripts/samples/seed-transit.cjs')) : null;
 const output = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'fl114-'));
+const evidence = path.resolve(process.env.QA_EVIDENCE || (sample ? path.join(output, 'sample') : 'docs/rev114'));
 const dll = path.join(output, 'FareLang.dll');
 const instance = '(localdb)\\MSSQLLocalDB';
 const baseURL = 'http://127.0.0.1:5114';
 const login = '/Admin/Account/Login', editor = '/Admin/FareMatrix/Manage';
 const email = 'qa@example.invalid', password = randomUUID();
 const env = { ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', DOTNET_ENVIRONMENT: 'Development',
-    Admin__Email: email };
-delete env.FARELANG_SECRETS_DIR;
+    Admin__Email: email, FARELANG_SECRETS_DIR: '' };
 const dotnet = (args, input) => execFileSync('dotnet', args, {env, cwd: app, input, encoding:'utf8', windowsHide:true});
 const sql = query => execFileSync('sqlcmd', ['-S', instance, '-E', '-b', '-d', 'master', '-Q', query],
     {windowsHide: true, encoding: 'utf8'});
 
 async function walk(browser, width, height) {
-    const name = 'FareLang114_' + randomUUID().replaceAll('-', '');
+    const name = (sample ? 'FareLangSample_' : 'FareLang114_') + randomUUID().replaceAll('-', '');
     env.ConnectionStrings__FareLangSqlServer = 'Server=' + instance + ';Database=' + name +
         ';Integrated Security=True;TrustServerCertificate=True';
     assert(!await fetch(baseURL).then(() => true, () => false), 'Port 5114 in use');
     sql('CREATE DATABASE [' + name + ']');
-    let server, context;
+    let server, context, rider;
     try {
+        assert(dotnet([dll, '--check-database']).trim().endsWith('Database ' + name));
         dotnet([dll, '--migrate']);
+        if (sample) fixture.seedTransit({app, database:name, output});
         server = spawn('dotnet', [dll, '--urls', baseURL], {env, cwd: app, windowsHide:true, stdio:'ignore'});
         for (let i=0; i<90; ++i) {
             assert.equal(server.exitCode, null);
@@ -180,10 +183,44 @@ async function walk(browser, width, height) {
             assert.ok(rect.y + rect.height < tabs.y, 'Save overlaps bottom navigation');
         }
         await shot('confirm');
+        // #104 / #107: keep an anonymous rider offline while the administrator publishes.
+        let trip;
+        if (sample) {
+            rider = await browser.newContext({baseURL, viewport:{width,height}, reducedMotion:'reduce',
+                isMobile:width < 900, hasTouch:width < 900});
+            trip = await rider.newPage();
+            await trip.goto('/Calculator', {waitUntil:'domcontentloaded'});
+            if (width < 900) await trip.click('#sheetToggle');
+            await trip.fill('#locationInput','Sample Market');
+            await trip.fill('#destinationInput','Sample Terminal');
+            assert.equal(await trip.textContent('#fareAmount'), '₱20.00');
+            await trip.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+            await rider.setOffline(true);
+            await trip.locator('#dataStatus').filter({hasText:/Saved.*outdated/is}).waitFor();
+        }
         await save.click();
         await page.locator('.alert-success').waitFor();
         await page.evaluate(() => window.scrollTo({top:0,behavior:'instant'}));
         await shot('published');
+        if (sample) {
+            assert.equal(await trip.textContent('#fareAmount'), '₱20.00');
+            await trip.check('#passengerDiscounted');
+            assert.equal(await trip.textContent('#fareAmount'), '₱16.00');
+            const refresh = trip.waitForResponse(r => r.url() === baseURL + '/api/routes' && r.ok());
+            await rider.setOffline(false);
+            const live = await (await refresh).json();
+            assert.equal(live.version, 2);
+            await trip.locator('#routeNotice').waitFor({state:'hidden'});
+            assert.equal(await trip.textContent('#routeText'), 'Sample Market → Sample Terminal');
+            assert.equal(await trip.textContent('#fareLabel'), 'ESTIMATED FARE');
+            assert.equal(await trip.textContent('#fareAmount'), '₱19.25');
+            assert.equal(await trip.textContent('#regularAmount'), '₱24.00');
+            const saved = await trip.evaluate(() => JSON.parse(localStorage.getItem('farelang.routes.v1.database')));
+            assert.deepEqual(saved.data, live);
+            await trip.locator('#fareLabel').scrollIntoViewIfNeeded();
+            await shot('sample-reconnected', trip);
+            console.log(width, 'live SQL publication refreshed the cached trip and discount without reselection');
+        }
         const [conflict] = await Promise.all([stale.waitForResponse(r => r.url().endsWith('/SaveChanges')),
             stale.click('.matrix-editor-primary')]);
         assert.equal(conflict.status(), 409);
@@ -206,6 +243,7 @@ async function walk(browser, width, height) {
         assert.deepEqual(errors, []);
         console.log(width, 'hidden rate, invalid, publish, stale save, reload and sign-out passed');
     } finally {
+        await rider?.close();
         await context?.close();
         if (server && server.exitCode === null) {
             const done = once(server,'exit');
@@ -224,5 +262,6 @@ async function walk(browser, width, height) {
         console.log('Chrome',browser.version());
         await walk(browser,1440,900);
         await walk(browser,390,844);
+        console.log('Evidence:', evidence);
     } finally { await browser.close(); }
 })().catch(err => {console.error(err.message,err.stack?.split('\n').slice(1,3));process.exitCode=1;});
