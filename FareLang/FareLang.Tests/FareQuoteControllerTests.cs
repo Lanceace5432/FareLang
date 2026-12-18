@@ -25,15 +25,11 @@ namespace FareLang.Tests
 
             var result = await controller.Calculate(model);
 
-            var view = Assert.IsType<ViewResult>(result);
-            var returnedModel =
-                Assert.IsType<FareQuotePageModel>(view.Model);
-
-            Assert.NotNull(returnedModel.Quote);
-            Assert.Equal(PassengerType.Regular, returnedModel.Quote.PassengerType);
-            Assert.Equal(21.75m, returnedModel.Quote.RegularFare);
-            Assert.Equal(21.75m, returnedModel.Quote.FinalFare);
-            Assert.Equal(1, returnedModel.Quote.FareMatrixVersion);
+            var quote = Assert.IsType<FareQuote>(Assert.IsType<JsonResult>(result).Value);
+            Assert.Equal(PassengerType.Regular, quote.PassengerType);
+            Assert.Equal(21.75m, quote.RegularFare);
+            Assert.Equal(21.75m, quote.FinalFare);
+            Assert.Equal(1, quote.FareMatrixVersion);
         }
 
         [Fact]
@@ -54,7 +50,7 @@ namespace FareLang.Tests
 
             var result = await controller.Calculate(model);
 
-            Assert.IsType<ViewResult>(result);
+            Assert.IsType<BadRequestObjectResult>(result);
             Assert.False(controller.ModelState.IsValid);
             Assert.Null(model.Quote);
             var error = Assert.Single(controller.ModelState[string.Empty]!.Errors);
@@ -108,9 +104,8 @@ namespace FareLang.Tests
                 Quote = new FareQuote(21.75m, 1, new DateOnly(2026, 9, 28))
             };
 
-            var view = Assert.IsType<ViewResult>(await controller.Calculate(model));
+            Assert.IsType<BadRequestObjectResult>(await controller.Calculate(model));
 
-            Assert.Equal("Index", view.ViewName);
             Assert.Null(model.Quote);
             Assert.Single(controller.ModelState[field]!.Errors);
         }

@@ -1,35 +1,47 @@
 @model FareLang.Models.AdminLoginViewModel
 @inject IWebHostEnvironment Environment
+@inject FareLang.Services.AdminCredentials Credentials
 @{
     Layout = "_AdminAccountLayout";
     ViewData["Title"] = "Administrator Login";
 }
-        <main class="login-card" aria-labelledby="login-title">
-            <h1 id="login-title">Administrator Login</h1>
-            @if (Environment.IsEnvironment("Frontend"))
-            {
-                <p class="login-subtitle">Frontend preview · Sign-in is disabled. Use the backend profile for administrator access.</p>
-            }
-            else
-            {
-                <p class="login-subtitle">Enter your details to access your account</p>
-            }
+<main id="main-content" tabindex="-1" class="login-card text-center" aria-labelledby="login-title">
+    <h1 id="login-title">Administrator Login</h1>
+    @if (Environment.IsEnvironment("Frontend"))
+    {
+        <p class="login-subtitle">Frontend preview · Sign-in is disabled. Use the backend profile for administrator access.</p>
+    }
+    else if (!Credentials.Enabled)
+    {
+        <p class="login-subtitle" role="status">Administrator sign-in is unavailable. The site owner must configure access first.</p>
+    }
+    else
+    {
+        <p class="login-subtitle">Enter your details to access your account</p>
+    }
 
-            <form class="login-form" action="@Url.Content("~/Admin/Account/Login")" method="post">
-                @Html.AntiForgeryToken()
-                @Html.ValidationSummary(true, "", new { @class = "login-errors", role = "alert" })
-                <div class="login-field">
-                    <label asp-for="Email">Email address</label>
-                    <input asp-for="Email" aria-describedby="Email-error" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
-                           placeholder="Enter email address" required />
-                    <span asp-validation-for="Email" id="Email-error" class="login-field-error"></span>
-                </div>
-                <div class="login-field">
-                    <label asp-for="Password">Password</label>
-                    <input asp-for="Password" aria-describedby="Password-error" type="password" autocomplete="current-password"
-                           placeholder="Enter your password" required />
-                    <span asp-validation-for="Password" id="Password-error" class="login-field-error"></span>
-                </div>
-                <button class="login-submit" type="submit" disabled="@Environment.IsEnvironment("Frontend")">Login</button>
-            </form>
-        </main>
+    <form class="login-form text-start" action="@Url.Content("~/Admin/Account/Login")" method="post">
+        @Html.AntiForgeryToken()
+        @Html.ValidationSummary(true, "", new { @class = "login-errors", role = "alert", tabindex = "-1" })
+        <div class="login-field w-100">
+            <label for="Email">Email address</label>
+            <input asp-for="Email" type="email" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false"
+                   placeholder="Enter email address" required />
+            @Html.ValidationMessage("Email", new { @class = "login-field-error" })
+        </div>
+        <div class="login-field w-100">
+            <label for="Password">Password</label>
+            <input asp-for="Password" type="password" autocomplete="current-password"
+                   placeholder="Enter your password" required />
+            @Html.ValidationMessage("Password", new { @class = "login-field-error" })
+        </div>
+        <button class="login-submit" type="submit" disabled="@(!Credentials.Enabled)">Login</button>
+    </form>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <script>
+            document.querySelectorAll('.input-validation-error').forEach(field => field.setAttribute('aria-invalid', 'true'));
+            (document.querySelector('.login-form .input-validation-error') ?? document.querySelector('.validation-summary-errors'))?.focus();
+        </script>
+    }
+</main>

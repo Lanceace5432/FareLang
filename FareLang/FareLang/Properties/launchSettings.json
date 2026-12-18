@@ -1,6 +1,13 @@
 ﻿{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
+    "sqlserver": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5020",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
     "frontend": {
       "commandName": "Project",
       "dotnetRunMessages": true,

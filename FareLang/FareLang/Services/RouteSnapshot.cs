@@ -140,7 +140,7 @@ public sealed record RouteSnapshot(
         };
     }
 
-    private static Dictionary<string, EstimateFareTable> BuildEstimateFares(FareMatrixVersion matrix)
+    internal static Dictionary<string, EstimateFareTable> BuildEstimateFares(FareMatrixVersion matrix)
     {
         const int steps = 50 * 10;
         var tables = new Dictionary<string, EstimateFareTable>();

@@ -1,11 +1,18 @@
+using System.Text.Json;
 using System.ComponentModel.DataAnnotations;
+using System.Data.Common;
+using System.Security.Claims;
+using FareLang.Controllers;
 using FareLang.Data;
 using FareLang.Models;
 using FareLang.Services;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -89,6 +96,105 @@ public sealed class PublicationSqlServerTests
             ModernBaseFare = 20m, ModernRatePerKm = 3m
         }, "Editor");
         return (await admin.GetEditorAsync()).Revision!.Value;
+    }
+
+    [Test]
+    public async Task SeededFaresWithoutTripsStillServeBothDistanceTables()
+    {
+        await using var app = await StartAppAsync(PublishedAt);
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.MigrateAsync();
+        await FareMatrixSeeder.SeedAsync(db);
+
+        using var client = app.GetTestClient();
+        client.BaseAddress = new Uri("https://localhost");
+        using var routes = await client.GetAsync("/api/routes");
+        Assert.That((int)routes.StatusCode, Is.EqualTo(503));
+        using var fares = await client.GetAsync("/api/fares");
+        fares.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await fares.Content.ReadAsStringAsync());
+        var data = json.RootElement;
+        Assert.That(data.GetProperty("source").GetString(), Is.EqualTo("database"));
+        Assert.That(data.GetProperty("version").GetInt32(), Is.EqualTo(1));
+        var tables = data.GetProperty("estimateFares");
+        foreach (var vehicle in new[] { "Traditional", "Modern" })
+            foreach (var column in new[] { "regular", "discounted" })
+                Assert.That(tables.GetProperty(vehicle).GetProperty(column).GetArrayLength(), Is.EqualTo(500));
+        Assert.That(tables.GetProperty("Traditional").GetProperty("regular")[39].GetDecimal(), Is.EqualTo(14m));
+        Assert.That(tables.GetProperty("Modern").GetProperty("discounted")[39].GetDecimal(), Is.EqualTo(13.5m));
+    }
+
+    // Let connection B commit between A's form check and its next database read.
+    // No sleep or scheduling assumptions are needed to reproduce the race.
+    private sealed class AfterDateRead(Func<Task> publish) : DbCommandInterceptor
+    {
+        private bool readDate;
+        public bool Fired { get; private set; }
+
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (readDate && !Fired)
+            {
+                Fired = true;
+                await publish();
+            }
+            if (command.CommandText.Contains("MAX(") && command.CommandText.Contains("EffectiveDate"))
+                readDate = true;
+            return result;
+        }
+    }
+
+    [Test]
+    public async Task CompetingPublicationBetweenCheckAndSaveReturns409AndPreservesVersionTwo()
+    {
+        await using var app = await StartAppAsync(PublishedAt);
+        await using var scope = app.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var second = services.GetRequiredService<ApplicationDbContext>();
+        await second.Database.MigrateAsync();
+        await FareMatrixSeeder.SeedAsync(second);
+        await second.Database.OpenConnectionAsync();
+        var winner = services.GetRequiredService<IFareMatrixManagementService>();
+        var form = await winner.GetManagementAsync();
+        var expected = form.LatestPublishedDate;
+        form.EffectiveDate = SwitchDate.AddDays(1);
+        form.ChangeNote = "Stale proposal";
+        var interleaving = new AfterDateRead(async () =>
+        {
+            var edit = await winner.GetManagementAsync();
+            edit.EffectiveDate = SwitchDate;
+            edit.ModernBaseFare = 20m;
+            edit.ChangeNote = "Winning proposal";
+            var revision = await winner.SaveAsync(edit, "B");
+            await winner.PublishAsync(revision, true, "B");
+        });
+        await using var first = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer(ConnectionString(_database!)).AddInterceptors(interleaving).Options);
+        await first.Database.OpenConnectionAsync();
+        var context = new DefaultHttpContext { RequestServices = services };
+        context.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, "A")], "Test"));
+        context.Request.Headers.Accept = "text/html";
+        var controller = new AdminFareMatrixController(
+            new FareMatrixService(new FareMatrixRepository(first), new Clock(PublishedAt)),
+            app.Environment, services.GetRequiredService<IAdminFareGuideService>())
+        {
+            ControllerContext = new ControllerContext { HttpContext = context }
+        };
+
+        var result = await controller.SaveChanges(form, true, expected, first);
+
+        Assert.That(interleaving.Fired, Is.True);
+        Assert.That(context.Response.StatusCode, Is.EqualTo(StatusCodes.Status409Conflict));
+        Assert.That((result as ViewResult)?.ViewName, Is.EqualTo("Conflict"));
+        var history = await winner.GetHistoryPageAsync();
+        Assert.That(history.Publications.Select(p => p.Version.VersionNumber), Is.EqualTo(new[] { 2, 1 }));
+        Assert.That(history.Publications[0].Version.Rules[JeepneyType.Modern].BaseFare, Is.EqualTo(20m));
+        Assert.That(history.Publications[0].Publisher, Is.EqualTo("B"));
+        Assert.That(history.Editor.Revision, Is.Null);
+        Assert.That(await second.FarePublications.CountAsync(), Is.EqualTo(1));
     }
 
     [Test]

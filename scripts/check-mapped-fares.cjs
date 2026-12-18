@@ -1,5 +1,5 @@
 // Read-only v1 check against the published database and the six reviewed map files.
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('playwright-core');
 const assert = require('node:assert/strict');
 const baseURL = new URL(process.argv[2] || 'http://localhost:5020').origin;
 const trips = Array.from({ length: 6 }, (_, i) =>
@@ -68,9 +68,11 @@ function checkPairs({ id, visits, priced }) {
 
 async function checkCalculator(page, km, amount) {
     assert.ok(await page.isChecked('#vehicleModern'));
+    const stops = [await page.inputValue('#locationInput'), await page.inputValue('#destinationInput')];
+    assert.equal(await page.textContent('#routeText'), stops.join(' → '));
     assert.equal(await page.textContent('#fareLabel'), 'ESTIMATED FARE');
     assert.equal(await page.textContent('#fareAmount'), amount);
-    assert.equal(await page.textContent('#distLabel'), 'Mapped route');
+    assert.equal(await page.textContent('#distLabel'), 'Distance');
     assert.equal(await page.textContent('#distText'), km + ' km');
     assert.ok(await page.inputValue('#locationInput'));
     assert.ok(await page.inputValue('#destinationInput'));
@@ -92,8 +94,8 @@ async function desktop(page) {
         pricedPairs += count;
         await page.click('#coverageUse');
         await checkCalculator(page, km, regular);
-        assert.ok(await page.locator('#mappedStops li').count() >= 2);
-        assert.equal(await page.textContent('#eligibilityStatus'), 'Pending');
+        assert.match(await page.textContent('#tripHint'), /estimate/i);
+        assert.ok(await page.locator('#fareAmount:focus').count());
         await page.click('#exploreTrips');
     }
     assert.deepEqual([ids.length, pricedTrips, pricedPairs, unpricedPairs], [65, 46, 21424, 5459]);
@@ -103,10 +105,18 @@ async function desktop(page) {
 async function mobile(page) {
     async function openBaclaran() {
         await page.click('#sheetToggle');
-        await page.click('#exploreTrips');
+        await page.focus('#exploreTrips');
+        await page.keyboard.press('Enter');
         await chooseTrip(page, 15094000);
         assert.ok(await page.locator('#coverage').evaluate(el => el.scrollWidth <= el.clientWidth));
-        await page.click('#coverageUse');
+        await page.focus('#coverageBoard');
+        await page.keyboard.press('Tab');
+        assert.ok(await page.locator('#coverageExit:focus').count());
+        await page.keyboard.press('Tab');
+        assert.ok(await page.locator('#coverageUse:focus').count());
+        await page.keyboard.press('Enter');
+        assert.ok(await page.locator('#fareAmount:focus').count());
+        assert.equal(await page.textContent('#routeText'), 'Baclaran → Sucat Exit');
         await checkCalculator(page, 13.316, '₱39.25');
         await page.check('#passengerDiscounted');
         await checkCalculator(page, 13.316, '₱31.50');
@@ -128,7 +138,7 @@ async function mobile(page) {
     await page.context().setOffline(true);
     const reload = await page.reload({ waitUntil: 'domcontentloaded' });
     assert.ok(reload.fromServiceWorker());
-    await page.waitForSelector('#retryRoutes:enabled');
+    await page.waitForSelector('#retryRoutes:enabled', { state: 'attached' });
     assert.equal(await page.inputValue('#locationInput'), '');
     await openBaclaran();
     await page.context().setOffline(false);
@@ -152,7 +162,7 @@ async function mobile(page) {
             await page.route('https://tile.openstreetmap.org/**', route => route.abort());
             await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
             await page.waitForFunction(() => navigator.serviceWorker.controller && !document.querySelector('#locationInput').disabled);
-            assert.match(await page.textContent('#dataStatus'), /Published fares · v1 effective 2026-09-28/);
+            assert.ok(await page.isHidden('#routeNotice'));
             await check(page);
             assert.deepEqual(errors, []);
             await ctx.close();

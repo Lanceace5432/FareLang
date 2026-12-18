@@ -33,7 +33,7 @@ async function walk(browser, width, height, mobile) {
         await key('Tab');
         assert.equal(await item(':focus').innerText(), 'Skip to main content');
         await key('Enter');
-        assert(await item('#rider-main:focus').count());
+        assert(await item('#main-content:focus').count());
     }
 
     try {
@@ -63,10 +63,11 @@ async function walk(browser, width, height, mobile) {
         assert(await item('#passengerDiscounted').isChecked());
         assert.notEqual(await origin.getAttribute('aria-invalid'), 'true');
         assert.equal(await item('#locationInputError').innerText(), '');
-        assert.match(await item('#distanceStatus').innerText(), /10 km/);
-        assert.equal(await item('#eligibilityStatus').innerText(), 'Demo only');
+        assert.match(await item('#distText').innerText(), /10 km/);
+        assert.equal(await item('#fareLabel').innerText(), 'ESTIMATED FARE');
         assert.equal(await item('#fareAmount').innerText(), '₱25.00');
-        assert.match(await item('#fareBreakdown').innerText(), /₱31\.50.*₱6\.50/);
+        const values = await Promise.all(['#regularAmount', '#discountAmount'].map(id => item(id).innerText()));
+        assert.deepEqual(values, ['₱31.50', '₱6.50']);
         await capture('trip');
         if (mobile) {
             await key('Escape');
@@ -74,37 +75,24 @@ async function walk(browser, width, height, mobile) {
             await key('Enter');
         }
 
-        await item('#manualQuote').click();
-        await page.waitForURL('**/FareQuote');
-        await skip();
-        await item('#Type').selectOption('1');
-        await item('#PassengerType').selectOption('1');
-        const km = item('#DistanceKm');
+        await item('#openDistance').click();
+        await item('#distanceVehicle').selectOption('Modern');
+        await item('#distancePassenger').selectOption('Student');
+        const km = item('#distanceKm');
         await km.fill('51');
-        await key('Enter');
         assert(await km.evaluate(input => input.validity.rangeOverflow));
-        assert.equal(await item('#fare-result').count(), 0);
+        assert(await item('#distanceResult').isHidden());
         await km.fill('10');
-        await key('Enter');
-        await item('#fare-result').waitFor();
-        assert.match(await item('#fare-result').innerText(), /Modern.*Student.*10 km/i);
-        const values = await item('.quote-result tbody td').allInnerTexts();
-        assert.deepEqual(values, ['₱31.50', '₱6.50', '₱25.00']);
+        assert.match(await item('#distanceBreakdown').innerText(), /31\.50.*6\.50/);
+        assert.match(await item('#distanceTotal').innerText(), /25\.00/);
         await capture('quote');
-
-        await item('.quote-result > a').click();
+        await item('#distanceGuide').click();
         await page.waitForURL('**/FareMatrix/EJeep');
         const table = item('.matrix-table-scroll');
         assert.equal(await table.locator('tbody tr').count(), 50);
         assert.deepEqual(await table.locator('tbody tr').nth(9).locator('td').allInnerTexts(),
-            [values[0], values[2]]);
-        await item('#routeGuideButton').click();
-        await item('#guideOrigin').selectOption({ label: 'Cubao' });
-        const row = item('#guideRows li').filter({ hasText: 'Quiapo' });
-        assert.match(await row.innerText(), /10 km[\s\S]*₱31\.50 regular.*₱25\.00 discounted/);
-        await capture('by-stop');
-        await key('Escape');
-        assert(await item('#routeGuideButton:focus').count());
+            ['₱31.50', '₱25.00']);
+        assert.equal(await item('#routeGuideButton').count(), 0);
 
         await item('.matrix-picker summary').focus();
         await key('Enter');

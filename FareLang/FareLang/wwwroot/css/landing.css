@@ -44,6 +44,8 @@ a {
 }
 
 .container {
+    --bs-gutter-x: 0;
+    max-width: none;
     width: min(90%, var(--content-max-width));
     margin-inline: auto;
 }
