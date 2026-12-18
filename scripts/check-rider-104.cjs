@@ -76,7 +76,7 @@ async function check(browser) {
     await choose('passengerDiscounted');
     assert.equal(await text('#fareAmount'), '₱' + traditional.discounted[index].toFixed(2));
     await select(arrival, lawton);
-    assert.match(await text('#tripHint'), /No fare for this trip/);
+    assert.match(await text('#locationInputError'), /Choose a stop/);
     assert.equal(await text('#fareAmount'), '—');
     await choose('vehicleModern');
     for (const [from, to, route] of [[lawton, arrival, 'MJ_OSM_9279677'], [departure, lawton, 'MJ_OSM_9279638']]) {
@@ -120,10 +120,11 @@ async function check(browser) {
     await page.context().setOffline(false);
     await page.keyboard.press('Escape');
     await select(arrival, lawton);
-    assert.match(await text('#tripHint'), /No matching trip.*Straight-line estimate/);
-    assert.equal(await text('#fareLabel'), 'ESTIMATED FARE');
+    assert.match(await text('#locationInputError'), /Choose a stop/);
+    assert.equal(await text('#fareAmount'), '—');
     await select(lawton, lawton);
-    assert.match(await text('#tripHint'), /different stops/);
+    await page.locator('#destinationInput').blur();
+    assert.match(await text('#destinationInputError'), /later stop/);
     assert.equal(await text('#fareAmount'), '—');
     assert.equal(await text('#regularAmount'), '-');
     assert.equal(await text('#discountAmount'), '-');

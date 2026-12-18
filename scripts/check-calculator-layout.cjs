@@ -13,7 +13,8 @@ async function check(browser) {
     await page.waitForSelector('#locationInput:enabled', {state: 'attached'});
     await page.waitForSelector('#map.leaflet-container');
     await page.evaluate(() => document.fonts.ready);
-    assert.equal(await page.locator('.panel #exploreTrips, .panel #openDistance').count(), 0);
+    assert.equal(await page.locator('#exploreTrips, #coverage, #coverageUse, datalist, .panel #openDistance').count(), 0);
+    assert.equal(await page.locator('.panel [role=combobox]').count(), 2);
     assert.doesNotMatch(await page.innerText('body'), /Explore 65 mapped trips|Enter distance/i);
 
     // Pause a warm request so even a brief update banner would be visible.

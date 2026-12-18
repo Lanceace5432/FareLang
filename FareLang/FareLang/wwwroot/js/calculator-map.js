@@ -1,5 +1,6 @@
 import { fetchRoutes, fetchFares, savedRoutes, fareForStops, labelStops, journeyPath } from './calculator-data.js';
-import { setupCoverage, tripFare } from './coverage.js';
+import { readTrip, routeOptions, stopChoices, tripFare, visitStops } from './coverage.js';
+import { stopDropdown } from './stop-dropdown.js';
 import { segmentLine } from './coverage-path.js';
 
 const $ = id => document.getElementById(id);
@@ -17,6 +18,10 @@ let activeRefresh = null;
 let selecting = 'origin';
 let stops = [];
 let mappedTrip = null;
+const route = $('coverageTrip');
+let choices = () => [];
+let loadingTrip = false;
+let routeRequest = 0;
 let map, routeLayer, stopLayer, pinLayer, messageTimer;
 
 function showMessage(text) {
@@ -31,56 +36,64 @@ function showMessage(text) {
 function setStops(list) {
     if (picker.open) picker.close();
     stops = list;
-    $('stopList').replaceChildren(...stops.map(stop => new Option(stop.label, stop.label)));
+    choices = stopChoices(stops, snapshot.data.journeys, mappedTrip);
     for (const [kind, input] of Object.entries(inputs)) {
-        input.disabled = false;
-        if (points[kind]) {
-            points[kind] = stops.find(stop => stop.id === points[kind].id) ?? null;
-            input.value = points[kind]?.label ?? '';
-        }
+        closeMenus[kind]();
+        input.disabled = !stops.length;
+        const valid = choices(kind, points.origin);
+        points[kind] = valid.find(stop => stop.id === points[kind]?.id) ?? null;
+        input.value = points[kind]?.label ?? '';
+        clearError(input);
     }
+    selecting = points.origin && !points.destination ? 'destination' : 'origin';
     drawStops();
     pointsChanged();
 }
 
-function useTrip(trip, start, end, name) {
-    const path = trip && snapshot.data.paths?.['MJ_OSM_' + trip.id];
-    // Pilot trips use the original platforms and the server's review status.
-    mappedTrip = path ? null : trip;
-    const list = mappedTrip ? trip.visits.map((visit, index) => {
-        const duplicate = trip.visits.some((v, i) => i !== index &&
-            v.name.toLowerCase() === visit.name.toLowerCase());
-        return { ...visit, index, id: trip.id + ':' + index,
-            label: duplicate ? visit.name + ' (stop ' + (index + 1) + ')' : visit.name };
-    }) : labelStops(snapshot.data);
-    const stopAt = i => path ? list.find(s => s.id === path.stopIds[i]) : list[i];
-    points.origin = trip ? stopAt(start) : null;
-    points.destination = trip ? stopAt(end) : null;
-    $('mappedTrip').hidden = !mappedTrip;
-    $('mappedTripName').textContent = mappedTrip ? name : '';
-    if (trip) $('vehicleModern').checked = true;
-    else inputs.origin.value = inputs.destination.value = '';
-    for (const input of Object.values(inputs)) {
-        input.removeAttribute('aria-invalid');
-        $(input.id + 'Error').textContent = '';
+route.append(...routeOptions());
+route.addEventListener('change', async () => {
+    const request = ++routeRequest;
+    const id = Number(route.value);
+    route.title = route.selectedOptions[0].textContent;
+    points.origin = points.destination = null;
+    mappedTrip = null;
+    loadingTrip = !!id;
+    $('mapMessage').hidden = true;
+    if (!id) return setStops(labelStops(snapshot.data));
+    setStops([]);
+    try {
+        const trip = await readTrip(id);
+        if (request !== routeRequest) return;
+        mappedTrip = trip;
+    } catch {
+        if (request !== routeRequest) return;
+        route.value = '';
+        route.title = route.selectedOptions[0].textContent;
+        showMessage('Could not load this route. Please try again.');
     }
-    selecting = 'origin';
-    setStops(list);
-    if (trip) $('fareAmount').focus();
-    else inputs.origin.focus();
-}
+    loadingTrip = false;
+    // Extra directions have only Modern rates. Keep the rider's passenger type.
+    if (mappedTrip && !snapshot.data.paths?.['MJ_OSM_' + id]) $('vehicleModern').checked = true;
+    setStops(mappedTrip ? visitStops(mappedTrip) : labelStops(snapshot.data));
+});
 
-const updateCoverage = setupCoverage(() => snapshot && { data: snapshot.data, saved }, useTrip);
-$('clearMappedTrip')?.addEventListener('click', () => useTrip(null));
+function selectedFare(origin, destination, vehicle) {
+    if (!origin || !destination) return {};
+    const data = snapshot.data;
+    if (!mappedTrip) return fareForStops(data, origin, destination, vehicle);
+    if (vehicle === 'Modern') return tripFare(data, mappedTrip, origin.index, destination.index);
+    // On a pilot direction, use the same SQL platforms and Traditional rates
+    // as the default stop list. Never transfer a Modern price to Traditional.
+    const path = data.paths?.['MJ_OSM_' + mappedTrip.id];
+    if (!path) return {};
+    return fareForStops(data, { id: path.stopIds[origin.index] }, { id: path.stopIds[destination.index] }, vehicle);
+}
 
 function renderFare() {
     const { origin, destination } = points;
     const vehicle = document.querySelector('[name=vehicle]:checked').value;
     const discounted = $('passengerDiscounted').checked;
-    const { journey, quote, path: estimatePath } = mappedTrip
-        ? (origin && destination && vehicle === 'Modern'
-            ? tripFare(snapshot.data, mappedTrip, origin.index, destination.index) : {})
-        : fareForStops(snapshot?.data, origin, destination, vehicle);
+    const { journey, quote, path: estimatePath } = selectedFare(origin, destination, vehicle);
     const distance = journey?.distanceKm;
     const straightLine = quote?.straightLineKm;
     const mapped = quote?.mappedKm;
@@ -110,12 +123,13 @@ function renderFare() {
             : matrixFare ? (saved ? 'Saved matrix fare.' : 'Matrix fare.')
             : 'This is an estimate. Fares may be higher.';
     } else if (snapshot) {
-        if (!origin && !destination) hint = 'Choose two stops to see a fare.';
+        if (loadingTrip) hint = 'Loading stops…';
+        else if (!origin && !destination) hint = 'Choose two stops to see a fare.';
         else if (!origin) hint = 'Choose an origin.';
         else if (!destination) hint = 'Choose a destination.';
         else if (origin.id === destination.id) hint = 'Choose two different stops.';
+        else if (mappedTrip && !mappedTrip.line) hint = 'No reliable distance for this route.';
         else if (mappedTrip && vehicle !== 'Modern') hint = 'Choose Modern for this mapped trip.';
-        else if (mappedTrip) hint = 'Choose a later stop in this direction.';
         else hint = 'No fare for this trip. Try another stop.';
     }
     $('tripHint').classList.toggle('no-fare', Boolean(snapshot && origin && destination && !fare));
@@ -202,29 +216,28 @@ function pointsChanged() {
     document.dispatchEvent(new CustomEvent('farelang:points-changed', { detail: { ...points } }));
 }
 
+function clearError(input) {
+    input.removeAttribute('aria-invalid');
+    $(input.id + 'Error').textContent = '';
+}
+
 function select(kind, stop) {
     $('mapMessage').hidden = true;
-    const field = inputs[kind];
-    field.removeAttribute('aria-invalid');
-    $(field.id + 'Error').textContent = '';
+    clearError(inputs[kind]);
     points[kind] = stop;
+    if (kind === 'origin' && stop && !choices('destination', stop).includes(points.destination)) {
+        points.destination = null;
+        inputs.destination.value = '';
+        clearError(inputs.destination);
+    }
     selecting = kind === 'origin' && stop ? 'destination' : kind;
     pointsChanged();
 }
 
+const closeMenus = {};
 for (const [kind, input] of Object.entries(inputs)) {
     input.addEventListener('focus', () => selecting = kind);
-    input.addEventListener('input', () => {
-        const value = input.value.trim().toLowerCase();
-        // Invalidate the old fare as soon as the user edits a stop.
-        select(kind, stops.find(stop => stop.label.toLowerCase() === value) ?? null);
-    });
-    input.addEventListener('change', () => {
-        if (input.value && !points[kind]) {
-            input.setAttribute('aria-invalid', 'true');
-            $(input.id + 'Error').textContent = 'Choose a stop from the list.';
-        }
-    });
+    closeMenus[kind] = stopDropdown(input, () => choices(kind, points.origin), stop => select(kind, stop));
 }
 
 document.querySelectorAll('.toggle-input').forEach(input => input.addEventListener('change', () => {
@@ -276,18 +289,24 @@ function showStatus(message, retry = false) {
     $('dataStatus').textContent = message;
 }
 
+let connections;
 function renderSnapshot(cached) {
     saved = cached;
     $('openDistance').disabled = !snapshot.data.estimateFares;
     if ($('distanceDialog').open) renderDistance();
-    updateCoverage();
-    if (mappedTrip) {
+    route.disabled = false;
+    const paths = snapshot.data.paths;
+    const pilot = paths?.MJ_OSM_9279638 && paths?.MJ_OSM_9279677 && Object.keys(paths).length === 2;
+    route.options[0].textContent = pilot ? 'PITX ↔ Lawton' : 'Default stops';
+    route.title = route.selectedOptions[0].textContent;
+    if (mappedTrip || loadingTrip) {
         renderFare();
         return;
     }
     const nextStops = labelStops(snapshot.data);
+    const nextConnections = JSON.stringify(snapshot.data.journeys.map(j => [j.originId, j.destinationId]));
     // A fare-only change should leave the viewport, pins and open platform picker alone.
-    if (nextStops.length === stops.length && nextStops.every((stop, index) => {
+    if (connections === nextConnections && nextStops.length === stops.length && nextStops.every((stop, index) => {
         const previous = stops[index];
         return stop.id === previous.id && stop.label === previous.label && stop.name === previous.name &&
             stop.lat === previous.lat && stop.lng === previous.lng;
@@ -295,6 +314,7 @@ function renderSnapshot(cached) {
         renderFare();
         return;
     }
+    connections = nextConnections;
     setStops(nextStops);
 }
 
@@ -385,9 +405,15 @@ refresh();
 
 // Leaflet is optional. Stop selection and pricing work even when the CDN is unreachable.
 function selectOnMap(kind, stop) {
+    if (stop && !choices(kind, points.origin).includes(stop)) {
+        inputs[kind].value = '';
+        select(kind, null);
+        showMessage(kind === 'origin' ? 'Choose a boarding stop.' : 'Choose a later stop in this direction.');
+        return;
+    }
     inputs[kind].value = stop?.label ?? '';
     select(kind, stop);
-    if (!stop) showMessage('No stop within ' + radiusMetres + ' m. Choose one from Trip details.');
+    if (!stop) showMessage('No stop within ' + radiusMetres + ' m. Choose one from Details.');
     else if (kind === 'origin' && !points.destination) showMessage(stop.label + ' selected. Pick a destination.');
 }
 
@@ -395,10 +421,10 @@ function selectOnMap(kind, stop) {
 // which one they mean instead of choosing whichever marker was drawn last.
 function pickPlatform(kind, stop, point = stop) {
     if (!stop) return selectOnMap(kind, null);
-    const nearby = stops.filter(other => other.name.toLowerCase() === stop.name.toLowerCase() &&
+    const nearby = choices(kind, points.origin).filter(other => other.name.toLowerCase() === stop.name.toLowerCase() &&
         map.distance(point, other) <= radiusMetres);
-    if (nearby.length === 1) return selectOnMap(kind, stop);
-    if (!picker.showModal) return showMessage('Choose a platform under Trip details.');
+    if (nearby.length <= 1) return selectOnMap(kind, nearby[0] ?? stop);
+    if (!picker.showModal) return showMessage('Choose a platform in Details.');
 
     $('platformPrompt').textContent = 'Choose ' + kind;
     $('platformOptions').replaceChildren(...nearby.map(candidate => {

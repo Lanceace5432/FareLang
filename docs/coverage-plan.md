@@ -1,6 +1,6 @@
 # BE-22 · Explore mapped trips offline
 
-**15 December 2026 · Six snapshots for 65 complete trips.** In the calculator, use the arrow beside **Selected Route** to choose a direction, boarding stop and alighting stop. The explorer shows the selected stop sequence, honors boarding and alighting restrictions, and keeps loops and duplicate corridors separate by relation and visit. Closing it preserves both calculator fields. **Use in calculator** transfers the selected stops and direction, selects Modern, and keeps the passenger type. Use **Clear route** to return to the regular stop list from one of the 44 additional directions.
+**Six snapshots for 65 complete trips.** The route picker in **Details** starts with the database stops. Choose a specific direction to limit the map and both stop dropdowns to that route. Click or type in **Location** and **Destination**, then use the arrow keys and Enter to select a stop. The fare and map update directly. The first route option restores the database stops. Switching routes clears both stops and keeps the passenger type.
 
 The six map files carry no prices or approvals. The [reviewed BE-04 export](BE-04.md) supplies 26,971 forward pairs, of which 26,883 are selectable after boarding, alighting and identical-location exclusions. The calculator loads one mapped direction at a time and leaves the [server limits](../FareLang/FareLang/Services/RouteSnapshot.cs) unchanged.
 
@@ -10,11 +10,11 @@ The six map files carry no prices or approvals. The [reviewed BE-04 export](BE-0
 |---|---:|---|
 | 2 Lawton–PITX | 157 | Existing journey records and server review decisions |
 | 44 additional mapped directions | 21,267 | Active Modern rule and the mapped interval |
-| 19 without reliable geometry | 5,459 | No fare or calculator transfer |
+| 19 without reliable geometry | 5,459 | Stops only, no fare |
 
-The database snapshot includes the published Modern base fare and extra kilometre rate in centavos in `modernMapRates`. For the 44 new directions, the browser subtracts cumulative metres from the same direction, applies the four-kilometre minimum and calculates each fare to the nearest ₱0.25. It applies the 20% discount before rounding. For example, Baclaran to Sucat Exit is 13.316 km and estimates ₱39.25 regular or ₱31.50 discounted under v1. A new publication updates both views. A cached snapshot without these rates requires a connected refresh.
+The database snapshot includes the published Modern base fare and extra kilometre rate in centavos in `modernMapRates`. For the 44 new directions, the browser subtracts cumulative metres from the same direction, applies the four-kilometre minimum and calculates each fare to the nearest ₱0.25. It applies the 20% discount before rounding. For example, Baclaran to Sucat Exit is 13.316 km and estimates ₱39.25 regular or ₱31.50 discounted under v1. A cached snapshot without these rates requires a connected refresh.
 
-The calculator limits new route selections to that direction and draws the selected section of the path. An invalid stop pair or switching to Traditional clears the estimate. The explorer withholds fares in demo mode. No verified distance, eligibility, or fare approval is inferred from a map. The service worker stores public files for offline use and the calculator stores the anonymous rate snapshot. The selected trip stays in memory only.
+Destination choices respect the boarding stop, direction, entry and exit restrictions, and visit order on loops. For example, Dampa sa Pasay to Ayala Malls Manila Bay covers 2.455 km on the Plaza Lawton to PITX direction. The reverse is unavailable on that direction. Both pilot directions use the database platforms for Traditional estimates. The 44 additional priced directions use Modern rates only. Mapped estimates require database rates and do not establish service eligibility or fare approval. The service worker stores public files for offline use and the calculator stores the anonymous rate snapshot. The selected trip stays in memory only.
 
 ## Map batches
 
@@ -88,13 +88,13 @@ Use PowerShell 7 and Node 24. Supply the reviewed plan in memory. The [generator
 node --test FareLang/FareLang.Tests/coverage.test.mjs
 ```
 
-Run the frontend profile on localhost, then use Chrome and Playwright from a second terminal. This checks desktop and Pixel 7 emulation, selection across all batches after an offline reload and preservation of the preview on reconnection.
+Run the database-backed v1 calculator on localhost with the PITX–Lawton stops, then use Chrome and Playwright from a second terminal. This checks desktop and Pixel 7 emulation, selection across all batches after an offline reload and preservation of the trip on reconnection.
 
 ```powershell
 node scripts/check-coverage.cjs http://localhost:5020
 ```
 
-Run `node scripts/check-mapped-fares.cjs <origin>` against a database-backed v1 calculator. The desktop check compares both amounts for all 21,424 priced pairs, verifies all 5,459 withheld pairs and transfers one trip per priced direction. Pixel 7 emulation checks passenger selection, cancellation, offline reload, reconnection and reset.
+Run `node scripts/check-mapped-fares.cjs <origin>` against a database-backed v1 calculator. The desktop check compares both amounts for all 21,424 priced pairs, verifies all 5,459 withheld pairs and picks stops through Details for each of the 65 directions. Pixel 7 emulation checks keyboard selection, passenger changes, offline reload, reconnection and reset.
 
 Before approving a route for matrix fares, review the current operator, direction, platform access, fare class, measured distances and independent totals before publishing each trip. Route previews never write to Supabase.
 

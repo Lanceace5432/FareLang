@@ -60,11 +60,31 @@ body {
 
 .panel > * { flex-shrink: 0; }
 
+.details-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+#coverageTrip {
+    min-width: 0;
+    width: auto;
+    flex: 1;
+    font-weight: 600;
+    color: var(--color-accent-blue);
+    background-color: #eff5ff;
+    border: 1px solid #d5e3f9;
+    border-radius: 12px;
+    text-overflow: ellipsis;
+    padding-left: 10px;
+    cursor: pointer;
+}
+
 .tab {
     font: 800 1.5rem/1.2 var(--font-main);
     letter-spacing: -.03em;
     color: var(--color-accent-blue);
-    margin-bottom: 20px;
     background: none;
     border: 0;
     padding: 0;
@@ -86,15 +106,48 @@ body {
 .field {
     width: 100%;
     height: 48px;
-    padding: 0 14px;
+    padding: 0 36px 0 14px;
     margin-bottom: 16px;
-    background: var(--field);
+    background-color: var(--field);
+    text-overflow: ellipsis;
     border: 1px solid var(--field-border);
     border-radius: 15px;
     box-shadow: 0 2px 4px #0000000a;
     color: inherit;
     font: 400 var(--text-body) var(--font-main);
 }
+
+.stop-options {
+    position: fixed;
+    z-index: 3000;
+    min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    border-radius: 14px;
+    padding: 5px;
+    box-shadow: 0 6px 20px #061c5426;
+}
+
+.stop-options .dropdown-item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 9px;
+    padding: 7px 10px;
+    cursor: pointer;
+    font-size: .9375rem;
+    color: var(--color-navy);
+}
+
+.stop-options .dropdown-item:is(:hover, .active) {
+    color: var(--color-accent-blue);
+    background: #eaf1ff;
+}
+
+.stop-options [aria-selected="true"] { font-weight: 700; }
 
 .toggle {
     --toggle-inset: 4px;
@@ -449,18 +502,6 @@ button.map-card strong {
 
 .map-banner strong { font-size: 1.125rem; }
 
-#exploreTrips {
-    flex: 0 0 44px;
-    min-height: 44px;
-    margin-right: 4px;
-    background: transparent;
-    border: 0;
-    border-radius: 12px;
-    color: var(--color-accent-blue);
-}
-
-#exploreTrips:hover { background: #eff5ff; }
-
 #platformPicker {
     width: min(320px, 90vw);
     border: 0;
@@ -619,7 +660,7 @@ button.map-card strong {
         padding: 12px 18px;
     }
 
-    .panel .tab {
+    .panel .details-heading {
         margin-bottom: 8px;
     }
 
@@ -643,7 +684,8 @@ button.map-card strong {
 
 @container (max-height: 575px) {
     .panel { padding: 10px 12px; }
-    .panel .tab { font-size: 1.2rem; margin-bottom: 6px; }
+    .panel .tab { font-size: 1.2rem; }
+    .panel .details-heading { margin-bottom: 2px; }
     .panel .field-label { margin-bottom: 3px; }
     .panel .field { margin-bottom: 6px; }
     .panel .fare-card { padding: 10px 12px; }
@@ -723,21 +765,28 @@ button.map-card strong {
         border-radius: 16px;
     }
 
-    .tab {
+    .details-heading {
         order: -2;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        -webkit-tap-highlight-color: transparent;
-        min-height: 44px;
         margin-bottom: 4px;
-        font-size: 1.125rem;
-        cursor: pointer;
         position: sticky;
         top: 0;
         z-index: 2;
         background: #fff;
     }
+
+    .tab {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        -webkit-tap-highlight-color: transparent;
+        min-height: 44px;
+        font-size: 1.125rem;
+        cursor: pointer;
+    }
+
+    .left-col:not(.open) .tab { width: 100%; }
+    .left-col.open #coverageTrip { min-height: 40px; }
 
     .route-notice { order: -2; }
 
@@ -749,7 +798,7 @@ button.map-card strong {
     body.fare-expanded .locate-btn { display: none; }
     .left-col.open .chev { transform: rotate(180deg); }
 
-    .left-col:not(.open) :is(.field-label, .field, .passenger-picker, #mappedTrip, .stop-error) {
+    .left-col:not(.open) :is(.field-label, .field, .passenger-picker, #coverageTrip, .stop-error) {
         display: none;
     }
 
@@ -806,7 +855,7 @@ button.map-card strong {
 
     @media (max-height: 740px) {
         .left-col.open .panel { padding-block: 0 8px; }
-        .left-col.open .tab { margin-bottom: 0; }
+        .left-col.open .details-heading { margin-bottom: 0; }
         .left-col.open .field-label { margin-bottom: 3px; }
         .left-col.open .field { margin-bottom: 8px; }
         .left-col.open .complaint { margin-top: 6px; }

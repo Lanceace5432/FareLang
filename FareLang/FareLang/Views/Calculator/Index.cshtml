@@ -10,7 +10,6 @@
 
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
 </head>
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
@@ -25,35 +24,36 @@
                     {
                         @Html.AntiForgeryToken()
                     }
-                    <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
-                        Details
-                        <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                            <path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                    </button>
+                    <div class="details-heading">
+                        <button type="button" class="tab" id="sheetToggle" aria-expanded="false">
+                            Details
+                            <svg class="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                                <path d="m5 12 5-5 5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </button>
+                        <select id="coverageTrip" class="form-select form-select-sm" aria-label="Route and direction" disabled>
+                            <option value="">Default stops</option>
+                        </select>
+                    </div>
 
                     <div class="route-notice" id="routeNotice" hidden>
                         <small id="dataStatus" role="status" aria-atomic="true"></small>
                         <button type="button" id="retryRoutes" class="btn btn-link" hidden>Retry</button>
                     </div>
 
-                    <div id="mappedTrip" hidden>
-                        <strong id="mappedTripName"></strong>
-                        <button type="button" id="clearMappedTrip">Clear route</button>
-                    </div>
                     <label class="field-label" for="locationInput">Location</label>
-                    <input id="locationInput" class="field form-control" type="text"
-                           aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
+                    <input id="locationInput" class="field form-control form-select" type="text"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="locationOptions"
+                           aria-describedby="locationInputError" autocomplete="off" disabled
                            placeholder="Choose a stop" />
                     <small class="stop-error text-danger" role="alert" id="locationInputError"></small>
 
                     <label class="field-label" for="destinationInput">Destination</label>
-                    <input id="destinationInput" class="field form-control" type="text"
-                           aria-describedby="destinationInputError" list="stopList" autocomplete="off" disabled
+                    <input id="destinationInput" class="field form-control form-select" type="text"
+                           role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="destinationOptions"
+                           aria-describedby="destinationInputError" autocomplete="off" disabled
                            placeholder="Choose a stop" />
                     <small class="stop-error text-danger" role="alert" id="destinationInputError"></small>
-
-                    <datalist id="stopList"></datalist>
 
                     <div class="fare-card" data-stop-fares>
                         <div class="fare-label" id="fareLabel">FARE PRICE</div>
@@ -105,11 +105,6 @@
                     <button type="button" class="map-card" data-details="sheetToggle">
                         <small id="routeLabel">Selected route</small>
                         <strong id="routeText">—</strong>
-                    </button>
-                    <button type="button" id="exploreTrips" aria-haspopup="dialog" aria-label="Choose mapped route" title="Choose mapped route" hidden>
-                        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                            <path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
                     </button>
                 </div>
 
@@ -195,7 +190,7 @@
         });
 
         document.getElementById('main-content').addEventListener('keydown', event => {
-            if (event.key === 'Escape' && !event.target.closest('dialog') && sheet.classList.contains('open')) {
+            if (event.key === 'Escape' && !event.defaultPrevented && !event.target.closest('dialog') && sheet.classList.contains('open')) {
                 sheetToggle.click();
                 sheetToggle.focus();
             }
@@ -209,7 +204,8 @@
         });
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
-    <partial name="_Coverage" />
+    <div id="locationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Boarding stops"></div>
+    <div id="destinationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Destination stops"></div>
     <dialog id="distanceDialog" aria-labelledby="distanceTitle">
         <button type="button" id="closeDistance" class="btn-close float-end" aria-label="Close"></button>
         <h2 id="distanceTitle">Manual estimate</h2>

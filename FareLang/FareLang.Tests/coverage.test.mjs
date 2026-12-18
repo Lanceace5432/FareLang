@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { batches } from '../FareLang/wwwroot/js/coverage-index.js';
-import { exits, intervalKm, tripFare } from '../FareLang/wwwroot/js/coverage.js';
+import { exits, intervalKm, stopChoices, tripFare, visitStops } from '../FareLang/wwwroot/js/coverage.js';
 import { estimate } from '../../scripts/estimate-pilot.mjs';
 
 const held = [2474641, 2474642, 17787403, 17787404, 12244962, 9298951, 9298952,
@@ -74,6 +74,33 @@ test('access restrictions, loops, pilot direction and unavailable geometry', () 
 });
 
 const published = { source: 'database', modernMapRates: { baseCents: 1700, extraCents: 240 } };
+
+test('Details offers only boardable visits and reachable exits on all 65 directions', () => {
+    for (const trip of trips.values()) {
+        const stops = visitStops(trip);
+        const choices = stopChoices(stops, [], trip);
+        assert.equal(new Set(stops.map(s => s.label.toLowerCase())).size, stops.length);
+        const origins = choices('origin');
+        for (const stop of stops) {
+            const allowed = exits(trip.visits, stop.index);
+            assert.equal(origins.includes(stop), allowed.length > 0);
+            assert.deepEqual(choices('destination', stop).map(s => s.index), allowed);
+        }
+    }
+});
+
+test('default stop menus respect directed SQL platform IDs, including destination-first selection', () => {
+    const stops = [{ id: 'Dampa' }, { id: 'Ayala' }, { id: 'Aseana' }, { id: 'PITX' }];
+    const choices = stopChoices(stops, [
+        { originId: 'Dampa', destinationId: 'Ayala' },
+        { originId: 'Ayala', destinationId: 'Aseana' },
+        { originId: 'Ayala', destinationId: 'PITX' }
+    ]);
+    assert.deepEqual(choices('origin'), stops.slice(0, 2));
+    assert.deepEqual(choices('destination'), stops.slice(1));
+    assert.deepEqual(choices('destination', stops[1]), stops.slice(2));
+    assert.equal(intervalKm(trips.get(9279677), 6, 11), 2.455);
+});
 
 test('the 44 additional directions use the published Modern rate at metre precision', () => {
     let directions = 0, priced = 0, held = 0;

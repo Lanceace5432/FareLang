@@ -152,16 +152,23 @@ async function assess(browser, mobile) {
             await estimate('8 km', '₱22.00', true);
             console.log('Sample outbound and return estimates matched');
         }
-        await select(college, seaside);
+        async function rejectPair(from, to) {
+            await page.fill('#locationInput', from);
+            await page.fill('#destinationInput', to);
+            await page.locator('#destinationInput').blur();
+            assert.equal(await text('fareAmount'), '—');
+            assert.equal(await text('distText'), '—');
+            assert.equal(await page.getAttribute('#destinationInput', 'aria-invalid'), 'true');
+        }
+        await rejectPair(college, seaside);
         assert.equal(await text('fareAmount'), '—');
-        assert.match(await text('tripHint'), /No fare for this trip/);
-        assert.ok(await page.locator('#tripHint.no-fare').isVisible());
+        assert.match(await text('destinationInputError'), /later stop/);
         const choose = id => page.check('#' + id);
         await choose('vehicleModern');
-        await estimate('0.4 km', '₱17.00');
-        assert.match(await text('tripHint'), /No matching trip/);
+        assert.equal(await text('fareAmount'), '—');
+        await select(seaside, college);
         await choose('passengerDiscounted');
-        await estimate('0.4 km', '₱13.50');
+        await estimate(mapped ? '0.407 km' : '0.4 km', '₱13.50', mapped);
         assert.equal(await text('regularAmount'), '₱17.00');
         assert.equal(await text('discountAmount'), '₱3.50');
         await choose('passengerRegular');
@@ -180,7 +187,7 @@ async function assess(browser, mobile) {
         await page.fill('#destinationInput', '');
         assert.equal(await text('fareAmount'), '—');
         assert.equal(await text('distText'), '—');
-        await select(college, college);
+        await rejectPair(college, college);
         assert.equal(await text('fareAmount'), '—');
         assert.equal(await text('distText'), '—');
         console.log('Short trip estimates, vehicle and passenger changes, invalid selections passed');
@@ -189,9 +196,10 @@ async function assess(browser, mobile) {
         const lawton = 'Plaza Lawton';
         await select(lawton, 'PITX (arrival)');
         await outbound();
-        await select('PITX (arrival)', lawton);
-        assert.match(await text('tripHint'), /No matching trip/);
-        await estimate('9.6 km', '₱30.50');
+        await page.fill('#locationInput', 'PITX (arrival)');
+        await page.locator('#locationInput').blur();
+        assert.equal(await page.getAttribute('#locationInput', 'aria-invalid'), 'true');
+        assert.equal(await text('fareAmount'), '—');
         await select('PITX (departure)', lawton);
         await estimate(mapped ? '11.473 km' : '9.5 km', mapped ? '₱35.00' : '₱30.25', mapped);
         console.log('Both directions matched, reverse arrival rejected, 157 journeys without approved fares,',
@@ -207,8 +215,7 @@ async function assess(browser, mobile) {
         assert.equal(await stamp(), before);
         assert.equal(await page.locator('#locationInput').inputValue(), '');
         if (mobile) await page.click('#sheetToggle');
-        await select(college, seaside);
-        assert.match(await text('tripHint'), /No fare for this trip/);
+        await rejectPair(college, seaside);
         await choose('vehicleModern');
         await select(lawton, 'PITX (arrival)');
         await outbound();
