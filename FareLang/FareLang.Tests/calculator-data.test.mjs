@@ -232,6 +232,15 @@ test('network and validation failures preserve the last valid snapshot, isolated
     await assert.rejects(fetchRoutes('database'), /Invalid route data/);
     network.mock.mockImplementation(async () => new Response(null, { status: 503 }));
     await assert.rejects(fetchRoutes('database'), /Routes unavailable/);
+    for (const empty of [{ stops: [] }, { journeys: [] }]) {
+        network.mock.mockImplementation(async () => Response.json({ ...snapshot, ...empty }));
+        await assert.rejects(fetchRoutes('database'), { cause: 'urn:farelang:no-routes' });
+    }
+    network.mock.mockImplementation(async () => new Response(null, { status: 204 }));
+    await assert.rejects(fetchRoutes('database'), { cause: 'urn:farelang:no-routes' });
+    network.mock.mockImplementation(async () => Response.json({ type: 'urn:farelang:no-fares' }, { status: 503 }));
+    await assert.rejects(fetchRoutes('database'), { cause: 'urn:farelang:no-fares' });
+    assert.deepEqual(savedRoutes('database'), saved);
     network.mock.mockImplementation((url, { signal }) =>
         new Promise((resolve, reject) => signal.addEventListener('abort', () => reject(signal.reason))));
     await assert.rejects(fetchRoutes('database', 10), { name: 'AbortError' });

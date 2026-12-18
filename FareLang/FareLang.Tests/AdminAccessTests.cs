@@ -681,6 +681,22 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     }
 
     [Fact]
+    public async Task OfflineCalculatorRemainsAnonymousDuringAnAdminSession()
+    {
+        using var login = await Login(Email, _password);
+        _client.DefaultRequestHeaders.Add("Cookie", Cookie(login, "FareLang.Admin="));
+        var live = await _client.GetStringAsync("/Calculator");
+        Assert.Contains("__RequestVerificationToken", live);
+        Assert.Contains("<bdi>approved</bdi>", live);
+
+        var shell = await _client.GetStringAsync("/Calculator/Offline");
+        Assert.DoesNotContain("__RequestVerificationToken", shell);
+        Assert.DoesNotContain("<bdi>approved</bdi>", shell);
+        Assert.DoesNotContain(Email, shell);
+        Assert.Contains("id=\"retryRoutes\"", shell);
+    }
+
+    [Fact]
     public async Task AdministratorCanSignInAndLogoutRevokesTheSession()
     {
         var login = await Login(Email, _password);

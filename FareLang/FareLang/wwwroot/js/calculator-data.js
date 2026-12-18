@@ -140,11 +140,20 @@ export async function fetchRoutes(source, timeout = 20000, currentFareVersion = 
         const response = await fetch(url, {
             signal: controller.signal, credentials: 'omit', cache: 'no-store'
         });
-        if (!response.ok) throw new Error('Routes unavailable');
+        if (!response.ok) {
+            const problem = await response.json().catch(() => null);
+            throw new Error('Routes unavailable', { cause: problem?.type });
+        }
         if (response.status === 204 && currentFareVersion !== null) return null;
+        if (response.status === 204)
+            throw new Error('Routes unavailable', { cause: 'urn:farelang:no-routes' });
         const data = await response.json();
         // A superseded mobile request must never replace the newest saved copy.
         controller.signal.throwIfAborted();
+        if (data?.stops?.length === 0 || data?.journeys?.length === 0)
+            throw new Error('Routes unavailable', { cause: 'urn:farelang:no-routes' });
+        if (data?.estimateFares === null)
+            throw new Error('Fares unavailable', { cause: 'urn:farelang:no-fares' });
         if (!validSnapshot(data, source)) throw new Error('Invalid route data');
 
         const snapshot = { data, savedAt: Date.now() };

@@ -7,6 +7,7 @@ const picker = $('platformPicker');
 const radiusMetres = 150;
 const points = { origin: null, destination: null };
 const pesos = amount => '₱' + amount.toFixed(2);
+const savedTime = new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' });
 let snapshot = savedRoutes(source);
 let saved = true;
 let activeRefresh = null;
@@ -51,7 +52,7 @@ function renderFare() {
     $('originText').textContent = origin?.name ?? '—';
     $('destText').textContent = destination?.name ?? '—';
     $('routeLabel').textContent = 'Selected Route';
-    $('routeText').textContent = origin && destination
+    $('routeText').textContent = !snapshot ? '—' : origin && destination
         ? origin.label + ' → ' + destination.label
         : 'Choose two stops';
     $('distLabel').textContent = straightLine ? 'Straight line' : 'Distance';
@@ -106,7 +107,8 @@ function drawOfflinePath(path) {
     const panel = $('map');
     if (!path) {
         const message = document.createElement('p');
-        message.textContent = 'Select stops under Trip details if the map is unavailable.';
+        message.textContent = !snapshot ? 'Map unavailable.'
+            : points.origin && points.destination ? 'No map for this trip.' : 'Choose stops in Details.';
         panel.replaceChildren(message);
         return;
     }
@@ -205,8 +207,9 @@ function renderDistance() {
     const total = $('distancePassenger').value === 'Regular' ? regular : table.discounted[index];
     $('distanceTotal').textContent = pesos(total);
     $('distanceBreakdown').textContent = 'Regular ' + pesos(regular) + ' · Discount ' + pesos(regular - total);
-    const prefix = source === 'demo' ? 'Demo' : saved ? 'Saved' : 'Published';
-    $('distanceVersion').textContent = prefix + ' matrix v' + snapshot.data.version + ' · Effective ' + snapshot.data.effectiveDate;
+    const prefix = source === 'demo' ? 'Demo' : 'Published';
+    $('distanceVersion').textContent = saved ? savedWarning()
+        : prefix + ' matrix v' + snapshot.data.version + ' · Effective ' + snapshot.data.effectiveDate;
     $('distanceResult').hidden = false;
 }
 
@@ -219,11 +222,20 @@ $('openDistance').addEventListener('click', () => {
 $('distanceDialog').addEventListener('input', renderDistance);
 $('closeDistance').addEventListener('click', () => $('distanceDialog').close());
 
+function savedWarning() {
+    return 'Saved ' + savedTime.format(snapshot.savedAt) + '.\nFares may be outdated.';
+}
+
+function showStatus(message, retry = false) {
+    $('routeNotice').hidden = !message;
+    $('retryRoutes').hidden = !retry;
+    $('dataStatus').textContent = message;
+}
+
 function renderSnapshot(cached) {
     saved = cached;
     $('openDistance').disabled = !snapshot.data.estimateFares;
     if ($('distanceDialog').open) renderDistance();
-    $('dataStatus').textContent = '';
     const nextStops = labelStops(snapshot.data);
     // A fare-only change should leave the viewport, pins and open platform picker alone.
     if (nextStops.length === stops.length && nextStops.every((stop, index) => {
@@ -237,42 +249,59 @@ function renderSnapshot(cached) {
     setStops(nextStops);
 }
 
+function showUnavailable(reason) {
+    if (snapshot) renderSnapshot(true);
+    const offline = !navigator.onLine;
+    const message = offline ? 'Offline'
+        : reason === 'urn:farelang:no-routes' ? 'No routes available yet'
+        : reason === 'urn:farelang:no-fares' ? 'Fares unavailable'
+        : 'Routes and fares unavailable';
+    if (snapshot) showStatus(message + ' · ' + savedWarning(), !offline);
+    else showStatus(offline ? 'Offline. Connect to load routes and fares.' : message + '.', !offline);
+}
+
 async function refresh(currentFareVersion = null, reconnecting = false) {
+    if (!navigator.onLine) return showUnavailable();
     if (activeRefresh && !reconnecting) return;
     // A mobile connection can return before the old network reports failure.
     // Give the new connection its own unconditional request immediately.
     activeRefresh?.abort();
     const request = new AbortController();
     activeRefresh = request;
-    if (!snapshot) $('dataStatus').textContent = 'Loading routes...';
+    $('retryRoutes').disabled = true;
+    if (!snapshot) showStatus('Loading routes and fares…');
+    else if (saved) showStatus('Updating routes and fares…');
     let next;
     try {
         next = await fetchRoutes(source, 20000, currentFareVersion, request);
-    } catch {
+    } catch (error) {
         if (activeRefresh !== request) return;
-        if (snapshot) renderSnapshot(true);
-        else {
-            $('dataStatus').textContent = 'Routes unavailable. Check your connection and reload.';
-            renderFare();
-        }
+        showUnavailable(error.cause);
         return;
     } finally {
         if (activeRefresh === request) {
             activeRefresh = null;
+            $('retryRoutes').disabled = false;
         }
     }
     if (next && !request.signal.aborted) {
         snapshot = next;
-        renderSnapshot(!navigator.onLine);
+        renderSnapshot(false);
+        showStatus('');
     }
 }
 
-if (snapshot) renderSnapshot(true);
+if (snapshot && navigator.onLine) renderSnapshot(true);
+$('retryRoutes').addEventListener('click', () => refresh());
 window.addEventListener('online', () => {
     refresh(null, true);
     loadMap();
 });
-window.addEventListener('offline', () => { if (snapshot) renderSnapshot(true); });
+window.addEventListener('offline', () => {
+    activeRefresh?.abort();
+    activeRefresh = null;
+    showUnavailable();
+});
 
 if (source === 'database') {
     function checkFares() {
