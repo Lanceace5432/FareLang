@@ -2,9 +2,9 @@
 
 **Scope** · The site reads effective rates from the published version with the latest applicable Manila date. Drafts share one slot across administrators. Test publication on an isolated writable database with disposable credentials.
 
-## Before deploying
+## Historical PostgreSQL deployment
 
-1. Review the [audit-table migration](../FareLang/FareLang/Migrations/20261214175901_RecordFarePublications.cs) and the deployment backup. For a fresh isolated database the owner can run `--migrate`. The shared database intentionally omits the older ticket migration. Generate SQL for just the range `20261213074321_FareMatrixDrafts` to `20261214175901_RecordFarePublications` there. The web process never migrates at startup.
+1. Use the [matching PostgreSQL checkout](https://github.com/Lanceace5432/FareLang/tree/adccd259aea07e787cda3ee42f42123aa8d78888) for these historical steps. Review the [audit-table migration](../archive/postgresql/Migrations/20261214175901_RecordFarePublications.cs) and the deployment backup. The shared database intentionally omits the older ticket migration. Generate SQL for just the range `20261213074321_FareMatrixDrafts` to `20261214175901_RecordFarePublications` there. See the [SQL Server setup](REV-02.02.md) for local development.
 2. Keep the new audit table private. The administrator backend needs SELECT and INSERT on it in addition to draft write access. Do not grant public clients direct table access. Leave administrator credentials unset on a read-only preview.
 3. Existing published versions keep their original numbers and dates. History identifies records created before the audit table without inventing a publisher. The separate table allows earlier public readers to keep working.
 

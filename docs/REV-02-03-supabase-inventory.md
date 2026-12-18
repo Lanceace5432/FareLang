@@ -93,7 +93,7 @@ The operator's `information_schema.columns` export matches the repository's colu
 
 **Precision and lengths** — The 11 integers report precision 32 and scale 0. Six double-precision coordinates report precision 53. These precision figures count binary digits. All seven time-zone-aware timestamps report six fractional digits. The single date reports datetime precision 0. All 41 text columns have no declared maximum length. The five `numeric` columns (two fares and three occurrences of `cumulative_km`) have no declared precision or scale. The remaining types are one UUID and three booleans.
 
-**Identity and generation** — Both fare IDs above are required `integer` columns with `is_identity = YES` and `identity_generation = BY DEFAULT`, matching the [initial migration](../FareLang/FareLang/Migrations/20261213025100_InitialPostgresFareMatrix.cs). The other 73 columns report no identity. All 75 report `is_generated = NEVER`, a separate flag for generated expressions. Query 03 looked up sequence associations only for the two IDs. Query 08 later verified settings and catalog dependencies within its scope.
+**Identity and generation** — Both fare IDs above are required `integer` columns with `is_identity = YES` and `identity_generation = BY DEFAULT`, matching the [initial migration](../archive/postgresql/Migrations/20261213025100_InitialPostgresFareMatrix.cs). The other 73 columns report no identity. All 75 report `is_generated = NEVER`, a separate flag for generated expressions. Query 03 looked up sequence associations only for the two IDs. Query 08 later verified settings and catalog dependencies within its scope.
 
 **Default presence** — Only `farelang.trip_service_reviews.fare_eligible` reports `has_default = Yes`. The other 74 report `No`, including both identity columns, whose generation is recorded separately. The [repository SQL](pilot-distance-review.sql) specifies `false`. Query 03 did not return the deployed expression.
 
@@ -252,7 +252,7 @@ At `8f06d2f`, the [backend registration](https://github.com/Lanceace5432/FareLan
 
 **Revision comparison** — At `origin/revision` commit `c7c815b`, [PR #139](https://github.com/Lanceace5432/FareLang/pull/139) supplies SQL Server registration and `ApplicationDbContext`, and PR #134 restricts sign-in to the configured administrator. This revision does not include the consolidated SQL Server migration in PR #145 or the transfer project.
 
-The [EF context](../FareLang/FareLang/Data/FareLangDbContext.cs) and [model snapshot](../FareLang/FareLang/Migrations/FareLangDbContextModelSnapshot.cs) describe four entities at the PostgreSQL baseline. The [migration directory](../FareLang/FareLang/Migrations/) contains five PostgreSQL migrations in order.
+The [EF context](https://github.com/Lanceace5432/FareLang/blob/8f06d2f12adaee6c8884470fbc990fc8b96b41aa/FareLang/FareLang/Data/FareLangDbContext.cs) and [model snapshot](../archive/postgresql/Migrations/FareLangDbContextModelSnapshot.cs) describe four entities at the PostgreSQL baseline. The [migration directory](../archive/postgresql/Migrations/) contains five PostgreSQL migrations in order.
 
 | Migration | Change |
 |---|---|
@@ -429,7 +429,7 @@ The owner's private `FareLang-Modern-CSV.zip` is referenced in BE-04. The [ignor
 
 ### Fare versions, rules and publication history
 
-Sources include the [fare entities](../FareLang/FareLang/Data/FareMatrixEntities.cs), [context](../FareLang/FareLang/Data/FareLangDbContext.cs), [repository](../FareLang/FareLang/Services/FareMatrixRepository.cs) and [publication guide](fare-publication.md).
+Sources include the [fare entities](../FareLang/FareLang/Data/FareMatrixEntities.cs), [context](https://github.com/Lanceace5432/FareLang/blob/8f06d2f12adaee6c8884470fbc990fc8b96b41aa/FareLang/FareLang/Data/FareLangDbContext.cs), [repository](../FareLang/FareLang/Services/FareMatrixRepository.cs) and [publication guide](fare-publication.md).
 
 | Table in `farelang` | Column | PostgreSQL type | Constraint or use |
 |---|---|---|---|
@@ -513,8 +513,8 @@ The [route reader](../FareLang/FareLang/Services/RouteData.cs) selects the revie
 
 | Object in `farelang` | Repository definition |
 |---|---|
-| [`AdminAccounts`](../FareLang/FareLang/Data/AdminAccount.cs) | `Id uuid` PK, `FullName text`, `Email text`, unique `NormalizedEmail text`, `PasswordHash text`, `RequestedAtUtc timestamptz`, `ApprovedAtUtc timestamptz?`. Null approval means pending. |
-| [`ReportTickets`](../FareLang/FareLang/Migrations/20261213065520_AddReportTickets.cs) | `Reference uuid` PK, `Type integer`, `Details text`, `TripDetails text?`, `ConsentGiven boolean`, `CreatedAtUtc timestamptz`, `Status text`. |
+| [`AdminAccounts`](https://github.com/Lanceace5432/FareLang/blob/8f06d2f12adaee6c8884470fbc990fc8b96b41aa/FareLang/FareLang/Data/AdminAccount.cs) | `Id uuid` PK, `FullName text`, `Email text`, unique `NormalizedEmail text`, `PasswordHash text`, `RequestedAtUtc timestamptz`, `ApprovedAtUtc timestamptz?`. Null approval means pending. |
+| [`ReportTickets`](../archive/postgresql/Migrations/20261213065520_AddReportTickets.cs) | `Reference uuid` PK, `Type integer`, `Details text`, `TripDetails text?`, `ConsentGiven boolean`, `CreatedAtUtc timestamptz`, `Status text`. |
 | `__EFMigrationsHistory` | EF-managed migration tracking configured in the backend. Live structure and applied entries unverified. |
 
 The PostgreSQL context and snapshot at `8f06d2f` omit `ReportTickets`. No later PostgreSQL migration in that baseline explicitly drops it. The source deployment history remains unknown.

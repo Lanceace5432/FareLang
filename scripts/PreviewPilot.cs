@@ -1,4 +1,5 @@
 #:project ../FareLang/FareLang/FareLang.csproj
+#:package Npgsql.EntityFrameworkCore.PostgreSQL@10.0.4
 #:property PublishAot=false
 // Owner-only offline report. Never register this query in the public application.
 using System.Data;
