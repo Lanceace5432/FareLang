@@ -1,35 +1,30 @@
 # Backend dependency audit for REV-01.06
 
-The [PostgreSQL baseline](https://github.com/Lanceace5432/FareLang/tree/adccd259aea07e787cda3ee42f42123aa8d78888) still uses the old provider and account workflow. The SQL Server column describes the local integration checked for [#96](https://github.com/Lanceace5432/FareLang/issues/96). Apply the provider, schema and account changes together before retiring the old runtime.
+The [web project](../FareLang/FareLang/FareLang.csproj) uses SQL Server. The [SQL Server setup](REV-02.02.md) covers the schema, sample data and empty transfer target.
 
-| Area | PostgreSQL baseline | SQL Server integration |
+| Area | Local application | Retired or isolated dependencies |
 | --- | --- | --- |
-| Web database | Npgsql.EntityFrameworkCore.PostgreSQL, UseNpgsql, FareLangDbContext, ConnectionStrings:FareLangDb | Microsoft.EntityFrameworkCore.SqlServer, UseSqlServer, scoped ApplicationDbContext, ConnectionStrings:FareLangSqlServer |
-| Configuration | FARELANG_SECRETS_DIR loads mounted keys | Development settings, environment variables and User Secrets. The frontend profile uses demo data. |
-| Accounts | AdminAccounts, AdminRequestModel, Request view, request images, Request, RequestSubmitted and RequestFailed under /Account and /Admin/Account, plus /Admin/Account/Requests/{id} | Admin:Email and Admin:PasswordHash authenticate one administrator. The login page and dashboard omit request and approval controls. Set-FareLangOwner.ps1 replaces local credentials and is unnecessary for verification. |
-| Dependencies | EF Core Tools supplies Visual Studio Package Manager Console commands | EF Core Design stays private for dotnet ef. The SQL client uses System.Security.Cryptography.Pkcs transitively, so retain the explicit version pin. SQLite belongs to the test project. |
+| Database | [SqlServerSetup](../FareLang/FareLang/Data/SqlServerSetup.cs) registers `ApplicationDbContext` with `UseSqlServer`. Repositories share that scoped instance through `FareLangDbContext`. | The PostgreSQL provider, `UseNpgsql`, and the `FareLangDb` connection belong to source tools. The web repository checks SQL Server errors 2601 and 2627 against the specific draft or publication constraint. |
+| Configuration | Set `ConnectionStrings:FareLangSqlServer` in User Secrets or the environment. Check `FARELANG_SECRETS_DIR` for file overrides. The frontend profile uses demo data. | The SQL Server backend rejects a missing connection even when the old `FareLangDb` key exists. |
+| Accounts | [AdminCredentials](../FareLang/FareLang/Services/AdminCredentials.cs) authenticates one configured administrator using `Admin:Email` and `Admin:PasswordHash`. | The SQL Server model excludes `AdminAccounts` and `ReportTickets`. [AdminAccessTests](../FareLang/FareLang.Tests/AdminAccessTests.cs) exercises removed request, approval and secondary sign-in routes. The success image still serves the fare update page. |
+| Packages | EF Core Design stays private for `dotnet ef`. The explicit `System.Security.Cryptography.Pkcs` version overrides the SQL client's transitive version. | SQLite belongs to [FareLang.Tests](../FareLang/FareLang.Tests/FareLang.Tests.csproj). The web project has dropped EF Core Tools and Npgsql. |
 
 ## Transfer and rollback
 
-- The standalone tools/FareLang.Transfer project for [#99](https://github.com/Lanceace5432/FareLang/issues/99) uses Npgsql to read FARELANG_SOURCE and SqlClient to write FARELANG_TARGET. Keep both values private to the transfer process. Build the tool separately. Its default rehearsal rolls back writes.
-- scripts/PreviewPilot.cs uses the old context, FareLangDb and PostgreSQL-specific fingerprint queries. Run that report and its HTML template from a separate checkout of the baseline above. The pilot SQL in docs belongs to the source database. Test-Deployment.ps1 scans for exposed connection strings.
-- Preserve the source backup and the [original EF migrations](https://github.com/Lanceace5432/FareLang/tree/adccd259aea07e787cda3ee42f42123aa8d78888/FareLang/FareLang/Migrations) with the matching application revision for rollback. Use a separate empty SQL Server database for sample checks.
+- [PreviewPilot.cs](../scripts/PreviewPilot.cs) declares its own Npgsql EF Core package for read-only PostgreSQL fingerprint queries. Run [the pilot report](pilot-review.md) only with the source configuration. The historical pilot SQL in `docs` also targets PostgreSQL.
+- The [#99 transfer tool](https://github.com/Lanceace5432/FareLang/issues/99) uses Npgsql to read `FARELANG_SOURCE` and SqlClient to write `FARELANG_TARGET`. Build it separately with `dotnet build tools/FareLang.Transfer` in its checkout. Keep both settings local to the transfer process.
+- Keep the source backup with the [matching PostgreSQL checkout](https://github.com/Lanceace5432/FareLang/tree/adccd259aea07e787cda3ee42f42123aa8d78888) for rollback. The [archived migrations and snapshot](../archive/postgresql/Migrations) preserve that history outside the web build. Use [SQL Server migrations](../FareLang/FareLang/Migrations/SqlServer) for the local application.
 
-## Reproduce from the repository root
+## Verify from a clean checkout
 
-```powershell
-dotnet restore FareLang/FareLang.Tests --force
-dotnet build FareLang/FareLang.Tests --no-restore
-dotnet test FareLang/FareLang.Tests --no-build
-```
-
-With the SQL Server integration present, use a fresh local sample database and the HTTPS profile.
+Run these commands from the repository root. Check that the web package list includes the SQL Server provider and excludes Npgsql. The pilot build only compiles the report.
 
 ```powershell
-dotnet build tools/FareLang.Transfer
-$env:ConnectionStrings__FareLangSqlServer = "Server=.\SQLEXPRESS;Database=FareLangCheck_$([guid]::NewGuid().ToString('N'));Integrated Security=True;Encrypt=True;TrustServerCertificate=True"
-dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
-dotnet run --project FareLang/FareLang --no-build --launch-profile https
+dotnet restore FareLang/FareLang.slnx --force
+dotnet build FareLang/FareLang.slnx --no-restore
+dotnet test FareLang/FareLang.slnx --no-build
+dotnet list FareLang/FareLang/FareLang.csproj package --include-transitive
+dotnet build scripts/PreviewPilot.cs
 ```
 
-At https://localhost:7044/FareQuote submit Modern, Student and 7 km. Expect PHP 19.25. Open https://localhost:7044/Admin/Account/Login and check for a password field and no account request link. Both pages should return HTTP 200.
+Follow the [sample database setup](../README.md#prepare-a-sample-database) on a fresh local database and [start the backend](../README.md#start-the-backend). At [Fare Quote](https://localhost:7044/FareQuote), submit Modern, Student and 7 km. The seeded rates give ₱24.25 regular and ₱19.25 discounted. Open [Administrator Login](https://localhost:7044/Admin/Account/Login) and check for the password field and the absence of an account request link. Both pages should return HTTP 200.

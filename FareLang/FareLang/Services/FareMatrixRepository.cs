@@ -90,14 +90,8 @@ namespace FareLang.Services
         }
 
         private static bool IsDuplicateKey(DbUpdateException error, string constraint) =>
-            error.InnerException switch
-            {
-                SqlException { Number: 2601 or 2627 } sql =>
-                    sql.Message.Contains($"'{constraint}'", StringComparison.OrdinalIgnoreCase),
-                Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation } pg =>
-                    pg.ConstraintName == constraint,
-                _ => false
-            };
+            error.InnerException is SqlException { Number: 2601 or 2627 } sql &&
+            sql.Message.Contains($"'{constraint}'", StringComparison.OrdinalIgnoreCase);
 
         public async Task<IReadOnlyList<PublishedMatrix>> HistoryAsync()
         {

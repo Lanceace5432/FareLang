@@ -27,13 +27,21 @@ public sealed class SqlServerModelTests
 
         Assert.EndsWith("_InitialSqlServer", initial);
         Assert.False(db.Database.HasPendingModelChanges());
-        Assert.Null(db.Model.FindEntityType(typeof(AdminAccount)));
         Assert.DoesNotContain("AdminAccounts", up);
+        Assert.DoesNotContain("ReportTickets", up);
         Assert.Contains("CREATE VIEW farelang.route_stops", up);
         Assert.Contains("CREATE VIEW farelang.reviewed_route_stops", up);
         Assert.Contains("DROP VIEW farelang.reviewed_route_stops", down);
         Assert.Contains("DROP VIEW farelang.route_stops", down);
         Assert.Equal(ConnectionState.Closed, db.Database.GetDbConnection().State);
+    }
+
+    [Fact]
+    public void FareModelOmitsAdministratorRequestsAndPassengerReports()
+    {
+        using var db = Context();
+        Assert.DoesNotContain(db.Model.GetEntityTypes(),
+            entity => entity.GetTableName() is "AdminAccounts" or "ReportTickets");
     }
 
     [Fact]
