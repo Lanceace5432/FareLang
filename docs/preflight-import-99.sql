@@ -14,7 +14,8 @@ IF NULLIF(TRIM(@expectedDatabase), N'') IS NULL OR DB_ID() <= 4
     OR DATALENGTH(DB_NAME()) <> DATALENGTH(@expectedDatabase)
     OR DB_NAME() COLLATE Latin1_General_100_BIN2 <> @expectedDatabase
     OR TRIM(DB_NAME()) COLLATE Latin1_General_100_CI_AS IN
-       (N'FareLang99_Rehearsal', N'FareLang99_CommitTest', N'FareLang99_Acceptance', N'FareLang119_Demo')
+       (N'FareLang99_Rehearsal', N'FareLang99_CommitTest', N'FareLang99_Acceptance',
+        N'FareLang119_Demo', N'FareLang99_LocalDemo')
     THROW 51880, 'Confirm the designated operational database privately.', 1;
 
 IF ISNULL(CONVERT(int, SERVERPROPERTY('ProductMajorVersion')), 0) < 15

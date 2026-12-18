@@ -23,7 +23,7 @@ internal static class PackageSourceChecks
         Reject(() => PackageSource.CheckRelease(pin, local, null));
         Reject(() => PackageSource.CheckRelease(pin, local, "PRIVATE"));
         Reject(() => PackageSource.CheckRelease(pin, "Server=remote.invalid;Database=Example", "Example"));
-        foreach (var name in new[] { "FareLang99_Acceptance", "FareLang119_Demo",
+        foreach (var name in new[] { "FareLang99_Acceptance", "FareLang119_Demo", "FareLang99_LocalDemo",
                      ImportOptions.DisposableDatabase, ImportOptions.FixtureCommitDatabase })
             Reject(() => PackageSource.CheckRelease(pin, $"Server=localhost;Database={name}", name));
 

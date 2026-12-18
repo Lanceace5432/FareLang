@@ -48,9 +48,7 @@ internal static class PackageSource
         if (pin is not { Length: 64 } || !pin.All(char.IsAsciiHexDigit))
             throw new TransferException("Require FARELANG_PACKAGE_MANIFEST_SHA256 from the independent custody receipt.");
         if (string.IsNullOrWhiteSpace(target) || string.IsNullOrWhiteSpace(expected) ||
-            expected.Trim() != expected || ImportOptions.CheckTarget(target, ImportMode.Commit) != expected ||
-            expected.Equals("FareLang99_Acceptance", StringComparison.OrdinalIgnoreCase) ||
-            expected.Equals("FareLang119_Demo", StringComparison.OrdinalIgnoreCase))
+            expected.Trim() != expected || ImportOptions.CheckTarget(target, ImportMode.Commit) != expected)
             throw new TransferException("Require FARELANG_TARGET and a matching approved FARELANG_EXPECTED_DATABASE.");
     }
 

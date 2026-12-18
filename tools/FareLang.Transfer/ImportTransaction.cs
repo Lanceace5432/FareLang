@@ -5,6 +5,8 @@ namespace FareLang.Transfer;
 // or rollback without introducing failure switches into the production writer.
 internal static class ImportTransaction
 {
+    private const string Stop = " Stop and reconcile independently. Do not replay the import.";
+
     public static async Task RunAsync(ImportMode mode, Func<Task> stage, Func<Task> commit,
         Func<Task> rollback, Func<Task> inspectAfterRollback)
     {
@@ -40,8 +42,8 @@ internal static class ImportTransaction
         catch
         {
             throw new TransferException(committing
-                ? "Commit and rollback were not confirmed. Outcome unknown. Stop and inspect before retrying."
-                : "Rollback was not confirmed. Outcome unknown. Stop and inspect before retrying.");
+                ? "Commit and rollback were not confirmed. Outcome unknown." + Stop
+                : "Rollback was not confirmed. Outcome unknown." + Stop);
         }
 
         Console.WriteLine("Rollback acknowledged.");
@@ -56,9 +58,9 @@ internal static class ImportTransaction
         }
         catch
         {
-            throw new TransferException("Post-rollback state could not be verified. Stop and inspect before retrying.");
+            throw new TransferException("Post-rollback state could not be verified." + Stop);
         }
         if (committing)
-            throw new TransferException("Commit acknowledgement failed. Reconcile the target before retrying.");
+            throw new TransferException("Commit acknowledgement failed." + Stop);
     }
 }

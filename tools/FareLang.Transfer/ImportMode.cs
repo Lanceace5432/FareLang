@@ -10,6 +10,12 @@ internal static class ImportOptions
 
     public const string FixtureCommitDatabase = "FareLang99_CommitTest";
 
+    // Both approved sources share this guard with docs/preflight-import-99.sql.
+    private static readonly HashSet<string> ReservedDatabases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        DisposableDatabase, FixtureCommitDatabase, "FareLang99_Acceptance", "FareLang119_Demo", "FareLang99_LocalDemo"
+    };
+
     internal static void RejectPackageSettings(Func<string, string?> setting)
     {
         if (new[] { "FARELANG_PACKAGE", "FARELANG_PACKAGE_MANIFEST_SHA256", "FARELANG_EXPECTED_DATABASE" }
@@ -66,9 +72,8 @@ internal static class ImportOptions
     {
         if (mode == ImportMode.Commit)
         {
-            if (database.Trim().Equals(DisposableDatabase, StringComparison.OrdinalIgnoreCase) ||
-                database.Trim().Equals(FixtureCommitDatabase, StringComparison.OrdinalIgnoreCase))
-                throw new TransferException("Operational commit is forbidden on fixture databases.");
+            if (ReservedDatabases.Contains(database.Trim()))
+                throw new TransferException("Operational commit is forbidden on fixture, acceptance or demo databases.");
         }
         else if (mode == ImportMode.FixtureCommit)
         {

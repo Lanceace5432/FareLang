@@ -23,7 +23,7 @@ dotnet publish tools/FareLang.Transfer/FareLang.Transfer.csproj -c Release --sel
 if ($LASTEXITCODE) { throw 'Publish failed' }
 ```
 
-The [offline project](../../FareLang.Transfer.Offline) excludes the importer entry point. Expect 113 validation/pilot, 19 approved snapshot, 61 guard/transaction, 143 fixture and 37 copy simulations (373 total). Its checkpoint messages are simulated. No database service or credentials are needed for this check. It is separate from NUnit #113.
+The [offline project](../../FareLang.Transfer.Offline) excludes the importer entry point. Expect 113 validation/pilot, 21 approved snapshot, 71 package, 71 guard/transaction, 143 fixture and 37 copy checks (456 total). Its checkpoint messages are simulated. No database service or credentials are needed for this check. It is separate from NUnit #113.
 
 ## 2. Synthetic PostgreSQL source · once per clean cluster
 
