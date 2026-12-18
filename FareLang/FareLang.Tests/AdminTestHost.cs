@@ -24,7 +24,7 @@ public abstract class AdminTestHost
     protected readonly string _password = Guid.NewGuid().ToString();
     protected const string Email = "approved@example.test";
     protected const string Editor = "/Admin/FareMatrix";
-    protected readonly SqliteConnection _connection = new("Data Source=:memory:");
+    protected SqliteConnection _connection = null!;
     protected WebApplication _app = null!;
     protected HttpClient _client = null!;
 
@@ -37,6 +37,7 @@ public abstract class AdminTestHost
         });
         builder.WebHost.UseTestServer();
         // Quotes and draft edits use the same isolated database across HTTP requests.
+        _connection = new SqliteConnection("Data Source=:memory:");
         await _connection.OpenAsync();
         var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlite(_connection).Options;
         await using var db = new ApplicationDbContext(options);
