@@ -30,6 +30,47 @@ IF EXISTS (
  THROW 51402,'Require SELECT and no direct writes on the report objects',1;
 SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 BEGIN TRANSACTION;
+-- Drafts and later publications may change totals. The original v1, its
+-- missing audit entry and the approved transit data must survive every step.
+IF NOT EXISTS (
+ SELECT v.Id
+ FROM farelang.FareMatrixVersions v
+ JOIN farelang.FareRules r ON r.FareMatrixVersionEntityId=v.Id
+ LEFT JOIN farelang.FarePublications p ON p.VersionId=v.Id
+ WHERE v.VersionNumber=1 AND v.Status=1 AND v.EffectiveDate='20260928'
+   AND v.Revision IS NULL AND v.CreatedBy IS NULL
+   AND v.CreatedAtUtc IS NULL AND v.UpdatedAtUtc IS NULL AND p.VersionId IS NULL
+ GROUP BY v.Id
+ HAVING COUNT_BIG(*)=2
+    AND COUNT(CASE WHEN r.JeepneyType=0 AND r.BaseFare=14.00 AND r.RatePerKm=2.00 THEN 1 END)=1
+    AND COUNT(CASE WHEN r.JeepneyType=1 AND r.BaseFare=17.00 AND r.RatePerKm=2.40 THEN 1 END)=1
+)
+ THROW 51403,'The original published v1, vehicle rules or audit gap changed',1;
+
+-- Count repeat stops and retain trips with zero visits. Sequence gaps are valid.
+IF NOT EXISTS (
+ SELECT 1 FROM (
+   SELECT t.route_id,t.trip_id,COUNT_BIG(s.stop_sequence) AS n
+   FROM farelang.Trips t LEFT JOIN farelang.StopTimes s ON s.trip_id=t.trip_id
+   GROUP BY t.route_id,t.trip_id
+ ) AS coverage
+ HAVING COUNT_BIG(*)=65 AND COUNT(DISTINCT route_id)=65
+    AND MIN(n)>=2 AND SUM(n)=1642 AND SUM(n*(n-1)/2)=26971
+)
+ OR (SELECT COUNT_BIG(*) FROM farelang.Routes)<>65
+ OR (SELECT COUNT_BIG(*) FROM farelang.Stops)<>1152
+ OR (SELECT COUNT(DISTINCT s.stop_id) FROM farelang.Stops s
+     JOIN farelang.StopTimes v ON v.stop_id=s.stop_id)<>1152
+ THROW 51404,'Route, trip, stop or forward visit coverage changed',1;
+
+IF EXISTS (SELECT 1 FROM farelang.TripServiceReviews)
+ OR NOT EXISTS (
+   SELECT 1 FROM farelang.TripDistanceReadings
+   HAVING COUNT_BIG(*)=26 AND COUNT(CASE WHEN confidence=N'Estimated' AND independent_source IS NULL
+     AND reviewed_at IS NULL AND reviewed_by IS NULL AND valid_until IS NULL THEN 1 END)=26
+ )
+ THROW 51405,'Expected 26 unreviewed estimates and no service reviews',1;
+
 SELECT (SELECT COUNT_BIG(*) FROM farelang.FareMatrixVersions) AS versions,
  (SELECT COUNT_BIG(*) FROM farelang.FareRules) AS rules,
  (SELECT COUNT_BIG(*) FROM farelang.FarePublications) AS publications,
