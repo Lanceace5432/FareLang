@@ -36,6 +36,8 @@ The default `frontend` profile uses synthetic trips and in-memory fares. It disa
 
 ## Set up the backend
 
+See the [entity relationship diagram](docs/farelang-erd.svg) for table relationships and the [SQL Server data dictionary](docs/REV-02.09.md) for column types, constraints and the two read-only views.
+
 The backend uses **SQL Server**. [Program.cs](FareLang/FareLang/Program.cs) calls `AddFareLangDatabase`. [Data/SqlServerSetup.cs](FareLang/FareLang/Data/SqlServerSetup.cs) registers `ApplicationDbContext` with `UseSqlServer`. Services that request `FareLangDbContext` share the same instance within each request.
 
 To confirm the provider in your checkout, run this from the repository root.
