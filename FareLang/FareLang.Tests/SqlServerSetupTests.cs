@@ -53,7 +53,13 @@ public sealed class SqlServerSetupTests
         Assert.Equal("FareLangTest", connection.Database);
         Assert.Same(db, first.ServiceProvider.GetRequiredService<FareLangDbContext>());
         Assert.NotSame(db, second.ServiceProvider.GetRequiredService<ApplicationDbContext>());
-        Assert.IsType<FareMatrixRepository>(first.ServiceProvider.GetRequiredService<IFareMatrixRepository>());
+        var reader = first.ServiceProvider.GetRequiredService<IFareMatrixReader>();
+        Assert.IsType<FareMatrixRepository>(reader);
+        Assert.Same(reader, first.ServiceProvider.GetRequiredService<IFareMatrixRepository>());
+        Assert.Same(reader, first.ServiceProvider.GetRequiredService<IFareMatrixDraftRepository>());
+        Assert.NotSame(reader, second.ServiceProvider.GetRequiredService<IFareMatrixReader>());
+        Assert.IsType<FareMatrixService>(first.ServiceProvider.GetRequiredService<IFareMatrixManagementService>());
+        Assert.IsType<FareCalculationService>(first.ServiceProvider.GetRequiredService<IFareQuoteService>());
         Assert.Equal("database", first.ServiceProvider.GetRequiredService<IRouteData>().Source);
         Assert.DoesNotContain("20261213025100_InitialPostgresFareMatrix", db.Database.GetMigrations());
         Assert.Equal(ConnectionState.Closed, connection.State);

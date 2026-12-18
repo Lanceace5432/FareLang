@@ -1,8 +1,9 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v13';
+const cacheName = 'farelang-calculator-v14';
 const shell = '/Calculator/Offline';
 const assets = [
+    '/lib/bootstrap/dist/css/bootstrap.min.css',
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
     '/js/coverage.js', '/js/coverage-path.js', '/js/coverage-index.js', '/css/coverage.css',
     ...Array.from({ length: 6 }, (_, i) => '/coverage/osm-20261206-' + (i + 1) + '.json'),
@@ -15,8 +16,7 @@ self.addEventListener('install', event => {
         const cache = await caches.open(cacheName);
         await cache.addAll([shell, ...assets].map(path =>
             new Request(path, { credentials: 'omit', redirect: 'error', cache: 'reload' })));
-        // Vercel may serve new scripts while Render is still building the Razor
-        // view. Leave the previous worker active until the shell also supports fares.
+        // Activate only when the cached Razor view supports the new fare controls.
         const offline = await cache.match(shell);
         if (!offline || !(await offline.text()).includes('id="coverageUse"')) {
             throw new Error('Waiting for the matching calculator view');

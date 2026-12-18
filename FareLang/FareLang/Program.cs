@@ -94,7 +94,7 @@ namespace FareLang
                         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
                     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
                     options.SlidingExpiration = false;
-                    // Keep the browser on the public HTTPS origin behind Vercel and Render.
+                    // A relative redirect keeps sign-in on the current origin.
                     options.Events.OnRedirectToLogin = context =>
                     {
                         context.Response.Redirect(context.Request.PathBase + context.Options.LoginPath);
@@ -137,19 +137,22 @@ namespace FareLang
             }
             else
             {
-                // Render mounts runtime credentials under /etc/secrets, outside the image.
                 if (builder.Configuration["FARELANG_SECRETS_DIR"] is { Length: > 0 } directory)
                     builder.Configuration.AddKeyPerFile(directory, optional: false);
 
                 builder.Services.AddFareLangDatabase(builder.Configuration, seedSampleFares);
-                builder.Services.AddScoped<IFareMatrixRepository, FareMatrixRepository>();
-                builder.Services.AddScoped<IFareMatrixDraftRepository, FareMatrixRepository>();
-                builder.Services.AddScoped<FareMatrixService>();
+                builder.Services.AddScoped<FareMatrixRepository>();
+                builder.Services.AddScoped<IFareMatrixRepository>(sp => sp.GetRequiredService<FareMatrixRepository>());
+                builder.Services.AddScoped<IFareMatrixDraftRepository>(sp => sp.GetRequiredService<FareMatrixRepository>());
+                builder.Services.AddScoped<IFareMatrixManagementService, FareMatrixService>();
             }
             builder.Services.AddRouteData(frontend);
             builder.Services.AddScoped<IFareMatrixReader>(sp => sp.GetRequiredService<IFareMatrixRepository>());
             builder.Services.AddScoped<IFareQuoteService, FareCalculationService>();
-            builder.Services.AddScoped<IFareGuideService, FareGuideService>();
+            builder.Services.AddScoped<FareGuideService>();
+            builder.Services.AddScoped<IFareGuideService>(sp => sp.GetRequiredService<FareGuideService>());
+            builder.Services.AddScoped<IAdminFareGuideService>(sp => sp.GetRequiredService<FareGuideService>());
+            builder.Services.AddScoped<IRouteSnapshotService, RouteSnapshotService>();
 
             var app = builder.Build();
 

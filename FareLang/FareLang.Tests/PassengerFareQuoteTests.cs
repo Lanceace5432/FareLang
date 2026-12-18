@@ -44,7 +44,7 @@ namespace FareLang.Tests
         }
 
         [Fact]
-        public void DiscountedMidpoint_RoundsAwayFromZeroUsingOneEffectiveRule()
+        public async Task DiscountedMidpoint_RoundsAwayFromZeroUsingOneEffectiveRule()
         {
             var effectiveDate = new DateOnly(2027, 1, 1);
             var quoteDate = new DateOnly(2027, 2, 15);
@@ -54,13 +54,13 @@ namespace FareLang.Tests
                 {
                     [JeepneyType.Modern] = new FareRule(20m, 2.50m)
                 });
-            var repository = new RecordingRepository(version);
-            var service = new FareCalculationService(repository);
+            var reader = new RecordingReader(version);
+            var service = new FareCalculationService(reader);
 
-            var quote = service.CalculateFareQuote(
+            var quote = await service.CalculateFareQuoteAsync(
                 JeepneyType.Modern, 4.3125m, PassengerType.SeniorCitizen, quoteDate);
 
-            Assert.Equal(quoteDate, Assert.Single(repository.LookupDates));
+            Assert.Equal(quoteDate, Assert.Single(reader.LookupDates));
             Assert.Equal(3, quote.FareMatrixVersion);
             Assert.Equal(effectiveDate, quote.FareMatrixEffectiveDate);
             // The unrounded 20.78125 gives 16.625 after discount, exactly a midpoint.
@@ -78,14 +78,14 @@ namespace FareLang.Tests
         public async Task InvalidQuote_IsRejectedBeforeMatrixLookup(
             JeepneyType type, int distanceKm, PassengerType passenger, string parameter)
         {
-            var repository = new RecordingRepository();
-            var service = new FareCalculationService(repository);
+            var reader = new RecordingReader();
+            var service = new FareCalculationService(reader);
 
             var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
                 service.CalculateFareQuoteAsync(type, distanceKm, passenger));
 
             Assert.Equal(parameter, error.ParamName);
-            Assert.Empty(repository.LookupDates);
+            Assert.Empty(reader.LookupDates);
         }
 
         [Fact]
@@ -102,18 +102,15 @@ namespace FareLang.Tests
             Assert.Equal(quote.RegularFare, quote.FinalFare);
         }
 
-        private sealed class RecordingRepository(FareMatrixVersion? version = null) : IFareMatrixRepository
+        private sealed class RecordingReader(FareMatrixVersion? version = null) : IFareMatrixReader
         {
             public List<DateOnly> LookupDates { get; } = new();
 
-            public FareMatrixVersion? GetVersionInEffect(DateOnly date)
+            public Task<FareMatrixVersion?> GetVersionInEffectAsync(DateOnly date)
             {
                 LookupDates.Add(date);
-                return version;
+                return Task.FromResult<FareMatrixVersion?>(version);
             }
-
-            public FareRule? GetRule(JeepneyType type) =>
-                throw new InvalidOperationException("Use the rule from the selected matrix.");
         }
     }
 }

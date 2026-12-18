@@ -8,6 +8,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Calculate fare | FareLang</title>
 
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/calculator.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/coverage.css" asp-append-version="true" />
@@ -15,9 +16,10 @@
 <body class="calculator-page" data-route-source="@ViewData["RouteSource"]">
     <div class="page">
 
+        <a class="visually-hidden-focusable position-fixed top-0 start-0 bg-white p-2" style="z-index: 3000" href="#rider-main">Skip to main content</a>
         <partial name="_PublicNavigation" />
 
-        <div class="layout">
+        <div class="layout" role="main" id="rider-main" tabindex="-1">
 
             <div class="left-col">
                 <aside class="panel">
@@ -39,14 +41,16 @@
                     </div>
 
                     <label class="field-label" for="locationInput">Origin</label>
-                    <input id="locationInput" class="field" type="text"
-                           list="stopList" autocomplete="off" disabled
+                    <input id="locationInput" class="field form-control" type="text"
+                           aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
                            placeholder="Choose a stop" />
+                    <small class="stop-error text-danger" role="alert" id="locationInputError"></small>
 
                     <label class="field-label" for="destinationInput">Destination</label>
-                    <input id="destinationInput" class="field" type="text"
-                           list="stopList" autocomplete="off" disabled
+                    <input id="destinationInput" class="field form-control" type="text"
+                           aria-describedby="destinationInputError" list="stopList" autocomplete="off" disabled
                            placeholder="Choose a stop" />
+                    <small class="stop-error text-danger" role="alert" id="destinationInputError"></small>
 
                     <datalist id="stopList"></datalist>
 
@@ -176,7 +180,19 @@
             );
         });
 
-        mobileLayout.addEventListener('change', () => sheetAnimation?.cancel());
+        sheet.addEventListener('keydown', event => {
+            if (event.key === 'Escape' && sheet.classList.contains('open')) {
+                sheetToggle.click();
+                sheetToggle.focus();
+            }
+        });
+        mobileLayout.addEventListener('change', () => {
+            sheetAnimation?.cancel();
+            sheet.classList.remove('open');
+            sheetToggle.setAttribute('aria-expanded', 'false');
+            mobileTabs.inert = false;
+            document.body.classList.remove('fare-expanded');
+        });
         reducedMotion.addEventListener('change', () => sheetAnimation?.cancel());
     </script>
     <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>

@@ -12,21 +12,23 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Jeepney fare quote | FareLang</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" asp-append-version="true" />
     <partial name="_PublicStyles" />
     <link rel="stylesheet" href="~/css/fare-quote.css" asp-append-version="true" />
 </head>
 <body>
+    <a class="visually-hidden-focusable position-fixed top-0 start-0 bg-white p-2" style="z-index: 3000" href="#rider-main">Skip to main content</a>
     <partial name="_PublicNavigation" />
-    <main class="quote-page">
+    <main id="rider-main" tabindex="-1" class="quote-page">
         <section class="quote-entry" aria-labelledby="quote-title">
             <h1 id="quote-title">Jeepney fare quote</h1>
             <p>Enter the distance along your route for a manual estimate, or <a asp-controller="Calculator" asp-action="Index">choose stops on the map</a>.</p>
-            <form asp-controller="FareQuote" asp-action="Calculate" asp-fragment="fare-result" method="post">
+            <form class="d-flex flex-column" asp-controller="FareQuote" asp-action="Calculate" asp-fragment="fare-result" method="post">
                 @Html.AntiForgeryToken()
-                <div asp-validation-summary="ModelOnly" role="alert"></div>
+                <div asp-validation-summary="All" role="alert" tabindex="-1"></div>
 
                 <label asp-for="Type">Jeepney type</label>
-                <select asp-for="Type" asp-items="Html.GetEnumSelectList<JeepneyType>()"
+                <select class="form-select" asp-for="Type" asp-items="Html.GetEnumSelectList<JeepneyType>()"
                         aria-describedby="vehicle-help vehicle-error" required>
                     <option value="">Select a jeepney type</option>
                 </select>
@@ -34,18 +36,18 @@
                 <small id="vehicle-help">Choose Modern only for an eligible air-conditioned modern jeepney or electric jeepney.</small>
 
                 <label asp-for="PassengerType">Passenger type</label>
-                <select asp-for="PassengerType" asp-items="Html.GetEnumSelectList<PassengerType>()"
+                <select class="form-select" asp-for="PassengerType" asp-items="Html.GetEnumSelectList<PassengerType>()"
                         aria-describedby="passenger-error" required>
                     <option value="">Select a passenger type</option>
                 </select>
                 <span asp-validation-for="PassengerType" id="passenger-error"></span>
 
                 <label asp-for="DistanceKm">Distance (km)</label>
-                <input asp-for="DistanceKm" type="number" inputmode="decimal" step="any" min="1" max="50"
+                <input class="form-control" asp-for="DistanceKm" type="number" inputmode="decimal" step="any" min="1" max="50"
                        aria-describedby="distance-help distance-error" required />
                 <span asp-validation-for="DistanceKm" id="distance-error"></span>
                 <small id="distance-help">Enter 1 to 50 km. Decimal values such as 4.5 are accepted.</small>
-                <button type="submit">Calculate fare</button>
+                <button class="btn btn-primary w-100" type="submit">Calculate fare</button>
             </form>
         </section>
         <div class="quote-details">
@@ -89,5 +91,12 @@
             </section>
         </div>
     </main>
+    @if (!ViewData.ModelState.IsValid)
+    {
+        <script>
+            document.querySelectorAll('.input-validation-error').forEach(field => field.setAttribute('aria-invalid', 'true'));
+            document.querySelector('.validation-summary-errors')?.focus();
+        </script>
+    }
 </body>
 </html>

@@ -35,9 +35,7 @@ name, and no draft is saved. The corrected amount of `20` saves successfully.
 
 ## Abstraction
 
-The `FareCalculationService` constructor takes `IFareMatrixRepository`. The
-async quote calls `GetVersionInEffectAsync(DateOnly)` from its parent contract,
-`IFareMatrixReader`, and receives a `FareMatrixVersion` or `null`. The service
+The `FareCalculationService` constructor takes `IFareMatrixReader`. The async quote calls `GetVersionInEffectAsync(DateOnly)` and receives a `FareMatrixVersion` or `null`. The service
 uses the returned rules to price the trip. `FareMatrixRepository` handles the EF
 query, including loading related rows, selecting the latest publication effective
 on the requested date and mapping database entities to fare rules.
