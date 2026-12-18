@@ -37,9 +37,10 @@ IF EXISTS (
     FROM farelang.FareRules AS r
     JOIN farelang.FareMatrixVersions AS v ON v.Id = r.FareMatrixVersionEntityId
     WHERE v.VersionNumber = 1 AND v.Status = 1 AND v.EffectiveDate = '20260928'
-      AND v.Revision IS NULL
+      AND v.Revision IS NULL AND v.CreatedBy IS NULL
+      AND v.CreatedAtUtc IS NULL AND v.UpdatedAtUtc IS NULL
 )
-    THROW 51992, 'Expected published v1 and the original rates for both vehicles.', 1;
+    THROW 51992, 'Expected published v1 with the original metadata and rates for both vehicles.', 1;
 
 -- Count visits, including revisits. A gap in the source sequence is valid.
 IF (SELECT COUNT(DISTINCT r.route_id) FROM farelang.Routes AS r
@@ -53,14 +54,20 @@ IF (SELECT COUNT(DISTINCT r.route_id) FROM farelang.Routes AS r
         FROM (SELECT COUNT_BIG(*) AS n FROM farelang.StopTimes GROUP BY trip_id) AS visits) <> 26971
     THROW 51993, 'Route coverage or the number of forward stop pairs changed.', 1;
 
--- The migration filters route_stops by the complete ordered pilot fingerprints.
--- Require one unreviewed estimate for each pinned visit, including both endpoints.
+-- The view verifies stop order. Each reading must also carry the same fingerprint
+-- as its direction in the InitialSqlServer migration, even while estimates are withheld.
 IF EXISTS (
     SELECT route_id, trip_id, stop_sequence, stop_id FROM farelang.route_stops
     EXCEPT
-    SELECT route_id, trip_id, stop_sequence, stop_id FROM farelang.TripDistanceReadings
-    WHERE confidence = N'Estimated' AND independent_source IS NULL
-      AND reviewed_by IS NULL AND reviewed_at IS NULL AND valid_until IS NULL
+    SELECT d.route_id, d.trip_id, d.stop_sequence, d.stop_id
+    FROM farelang.TripDistanceReadings AS d
+    JOIN (VALUES
+        (N'MJ_OSM_9279677', N'MJ_TR_9279677', '0a0d9b978f44c38240711a0ca4c9099e451cd98e8bd8135480ae7ff5cc1f6de3'),
+        (N'MJ_OSM_9279638', N'MJ_TR_9279638', '9f909c401d614a9de4a510da63607db38569d707c1670d80f4049c9d009a13f8')
+    ) AS p(route_id, trip_id, fingerprint)
+      ON p.route_id = d.route_id AND p.trip_id = d.trip_id AND p.fingerprint = d.trip_fingerprint
+    WHERE d.confidence = N'Estimated' AND d.independent_source IS NULL
+      AND d.reviewed_by IS NULL AND d.reviewed_at IS NULL AND d.valid_until IS NULL
 )
     THROW 51994, 'A pilot reading is missing, mismatched or reviewed.', 1;
 

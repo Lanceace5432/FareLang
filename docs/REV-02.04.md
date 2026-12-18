@@ -65,6 +65,13 @@ WHERE OBJECT_SCHEMA_NAME(object_id) = N'farelang';
 - After equality is confirmed, run [#121](https://github.com/Lanceace5432/FareLang/pull/167) and the #103 CRUD checks on a separately verified acceptance copy. Before edits expect 25 pilot stops, two directions, 157 forward journeys and zero eligible estimates. At 7 km check Modern regular/student 24.25/19.25 and Traditional 20.00/16.00. Verify sign-in, draft changes, stale writes, discard, publication and persistence after restart.
 - Attach redacted results to #99. Keep credentials, raw rows, hashes of private data and machine identifiers private. Application cutover and source retirement require separate decisions.
 
+### Reproduce the metadata and fingerprint checks
+
+Use a disposable synthetic database matching the 2,953-row baseline. Require `PASS` first. Apply each change separately, rerun the report in a fresh window and restore the synthetic baseline between cases.
+
+- Set any one of v1's `CreatedBy`, `CreatedAtUtc` or `UpdatedAtUtc` fields to a non-null value. Expect error 51992. All three fields must retain their original nulls.
+- Replace one reading's `trip_fingerprint` with 64 zeros. Repeat for the other direction. Expect error 51994 in each case, even when all eleven counts match. Each estimate must carry the fingerprint pinned for its route and trip in the migration.
+
 ## Transfer contract
 
 All destinations use schema `farelang`. [TransferMapping.cs](../tools/FareLang.Transfer/TransferMapping.cs) defines the 54 physical column mappings. The two views are derived by the target migration.
