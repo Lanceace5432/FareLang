@@ -22,7 +22,6 @@
         min-height: 44px;
         padding: 4px 0;
         border-radius: 999px;
-        transition: background-color .2s ease, color .2s ease, transform .18s ease;
     }
 
     .mobile-tabs svg {
@@ -36,15 +35,52 @@
         stroke-linejoin: round;
     }
 
-    @media (hover: hover) {
-        .mobile-tabs a:not([aria-current], :active):hover { background: var(--color-cream); }
+    .mobile-tabs a[aria-current="page"] {
+        color: var(--color-white);
+        background: var(--color-navy);
     }
-    .mobile-tabs a:is([aria-current="page"], :active) svg { fill: currentColor; }
-    .mobile-tabs a:is([aria-current="page"], :active) .icon-detail { stroke: var(--color-navy); }
-    .mobile-tabs a:active { transform: scale(.96); }
+    .mobile-tabs a[aria-current="page"] svg { fill: currentColor; }
+    .mobile-tabs a[aria-current="page"] .icon-detail { stroke: var(--color-navy); }
     .mobile-tabs a:focus-visible { outline-offset: 1px; }
 
-    @media (prefers-reduced-motion: reduce) {
-        .mobile-tabs a { transition: none; }
+    @media (hover: hover) {
+        .mobile-tabs a:not([aria-current]):hover { background: var(--color-cream); }
+    }
+}
+
+@media screen and (max-width: 760px) and (prefers-reduced-motion: no-preference) {
+    .mobile-tabs svg { transition: transform 180ms ease-out; }
+    .mobile-tabs a:active svg {
+        transform: scale(.88);
+        transition-duration: 80ms;
+    }
+
+    /* Keep navigation separate from the page content on full-page loads. */
+    @view-transition { navigation: auto; }
+    :root { view-transition-name: none; }
+    #main-content, .hero-section > .container { view-transition-name: tab-content; }
+    .mobile-tabs:not([inert]) a[aria-current="page"] { view-transition-name: tab-pill; }
+
+    /* Keep each icon in its own slot as the pill slides underneath. */
+    .mobile-tabs:not([inert]) a:nth-child(1) svg { view-transition-name: tab-home; }
+    .mobile-tabs:not([inert]) a:nth-child(2) svg { view-transition-name: tab-calculator; }
+    .mobile-tabs:not([inert]) a:nth-child(3) svg { view-transition-name: tab-matrix; }
+    .mobile-tabs:not([inert]) a:nth-child(4) svg { view-transition-name: tab-account; }
+
+    /* Leave the links live for a second tap, even while the icons are moving. */
+    ::view-transition { pointer-events: none; }
+    ::view-transition-group(tab-content) { animation: none; z-index: -2; }
+    ::view-transition-old(tab-content) { display: none; }
+    ::view-transition-new(tab-content) {
+        animation: mobile-page-in 240ms cubic-bezier(.22, .75, .25, 1);
+    }
+    @keyframes mobile-page-in {
+        from { opacity: 0; transform: translateY(10px); }
+    }
+
+    ::view-transition-group(tab-pill) {
+        z-index: -1;
+        animation-duration: 280ms;
+        animation-timing-function: cubic-bezier(.22, .75, .25, 1);
     }
 }

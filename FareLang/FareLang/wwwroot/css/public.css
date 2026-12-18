@@ -152,8 +152,7 @@
 .header-section-link:hover { text-decoration: underline; }
 
 .account-name,
-.sign-in-button,
-.mobile-tabs a:is([aria-current="page"], :active) {
+.sign-in-button {
     color: var(--color-white);
     background-color: var(--color-navy);
 }

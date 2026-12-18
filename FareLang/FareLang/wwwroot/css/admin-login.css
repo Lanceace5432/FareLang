@@ -155,7 +155,13 @@
 
 @media (max-width: 760px) {
     .login-content { padding-block: 14px; }
-    .login-card { max-width: 400px; padding: 24px clamp(16px, 5vw, 24px); border-radius: var(--landing-corner-radius); }
+    .login-card {
+        max-width: 400px;
+        padding: 24px clamp(16px, 5vw, 24px);
+        border-radius: var(--landing-corner-radius);
+        animation-duration: 280ms;
+        animation-delay: 0s;
+    }
     .login-card h1 { font-size: clamp(1.375rem, 6vw, 1.625rem); }
     .login-subtitle { margin: 8px 0 18px; }
     .login-field + .login-field { margin-top: 12px; }
