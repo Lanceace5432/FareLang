@@ -195,7 +195,7 @@ function pointsChanged() {
         }
         if (points.origin && points.destination) {
             map.fitBounds([points.origin, points.destination, ...(path?.line ?? [])], {
-                padding: [40, Math.min(108, map.getSize().y / 3)], maxZoom: 15, animate: false
+                padding: mapPadding(), maxZoom: 15, animate: false
             });
         }
     }
@@ -323,8 +323,6 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
     const request = new AbortController();
     activeRefresh = request;
     $('retryRoutes').disabled = true;
-    if (!snapshot && !fareOnly) showStatus('Loading routes and fares…');
-    else if (saved) showStatus('Updating routes and fares… ' + savedWarning());
     let next;
     try {
         next = await fetchRoutes(source, 20000, currentFareVersion, request);
@@ -339,7 +337,7 @@ async function refresh(currentFareVersion = null, reconnecting = false) {
                 saved = false;
                 $('openDistance').disabled = false;
                 if ($('distanceDialog').open) renderDistance();
-                showStatus('Routes unavailable. Enter a distance instead.', true);
+                showStatus('Routes unavailable.', true);
                 return;
             }
         }
@@ -442,16 +440,25 @@ function drawStops() {
         }).bindTooltip(label).on('click', () => pickPlatform(selecting, stop)).addTo(stopLayer);
         marker.getElement().setAttribute('aria-label', stop.label);
     }
-    if (stops.length && !points.origin && !points.destination) {
-        map.fitBounds(stops, { padding: [40, Math.min(100, map.getSize().y / 3)], maxZoom: 15 });
-    }
+    fitStops();
     $('locateBtn').disabled = !stops.length || !navigator.geolocation;
+}
+
+// Keep pins clear of the route and distance cards, including on a short map.
+function mapPadding() {
+    return [40, Math.min(108, map.getSize().y * 0.42)];
+}
+
+function fitStops() {
+    if (stops.length && !points.origin && !points.destination) {
+        map.fitBounds(stops, { padding: mapPadding(), maxZoom: 15, animate: false });
+    }
 }
 
 function initMap() {
     $('map').replaceChildren();
     map = L.map('map', {
-        center: [14.5995, 121.0], zoom: 12, zoomSnap: 0.25, minZoom: 11, maxZoom: 18,
+        center: [14.5995, 121.0], zoom: 12, zoomSnap: 0.25, minZoom: 8, maxZoom: 18,
         maxBounds: [[14.2, 120.8], [14.9, 121.3]], zoomControl: false
     });
     L.control.zoom({ position: 'topright' }).addTo(map);
@@ -467,6 +474,7 @@ function initMap() {
         clearTimeout(resizeTimer);
         resizeTimer = setTimeout(() => {
             if (points.origin && points.destination) pointsChanged();
+            else fitStops();
         }, 100);
     }).observe(map.getContainer());
     map.on('click', event => {

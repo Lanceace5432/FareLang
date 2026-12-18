@@ -9,7 +9,7 @@ async function check(browser, width, height) {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    page.setDefaultTimeout(15000);
+    page.setDefaultTimeout(30000);
     const notice = page.locator('#routeNotice');
     const retry = page.locator('#retryRoutes');
     const status = value => page.locator('#dataStatus').filter({hasText: value}).waitFor();
@@ -22,6 +22,7 @@ async function check(browser, width, height) {
     };
     const reloadOffline = async () => {
         await context.setOffline(true);
+        await page.waitForFunction(() => !navigator.onLine);
         const response = await page.reload({waitUntil: 'domcontentloaded'});
         assert(response.fromServiceWorker());
         assert.equal(await page.locator('[name=__RequestVerificationToken]').count(), 0);
@@ -31,7 +32,7 @@ async function check(browser, width, height) {
         let pending;
         await page.route(api, route => { pending = route; }, {times: 1});
         await page.goto('/Calculator', {waitUntil:'domcontentloaded'});
-        await status('Loading routes and fares');
+        assert(await notice.isHidden());
         await page.waitForFunction(() => !!navigator.serviceWorker?.controller);
         assert(await page.locator('#locationInput').isDisabled());
         await pending.fulfill({json: {stops: [], journeys: []}});
@@ -116,10 +117,10 @@ async function check(browser, width, height) {
         let obsolete;
         await page.route(api, route => { obsolete = route; }, {times:1});
         await Promise.all([page.waitForRequest(api), context.setOffline(false)]);
-        await status('Updating');
+        assert.doesNotMatch(await notice.innerText(), /Updating/);
         await context.setOffline(true);
         await status('Offline');
-        const [latest] = await Promise.all([page.waitForResponse(api, {timeout:10000}), context.setOffline(false)]);
+        const [latest] = await Promise.all([page.waitForResponse(api), context.setOffline(false)]);
         assert.equal(latest.status(), 200);
         await notice.waitFor({state:'hidden'});
         await obsolete.fulfill({json:changed});

@@ -32,12 +32,11 @@
                         </svg>
                     </button>
 
-                    <div class="route-notice" id="routeNotice">
-                        <small id="dataStatus" role="status" aria-atomic="true">Loading routes and fares…</small>
+                    <div class="route-notice" id="routeNotice" hidden>
+                        <small id="dataStatus" role="status" aria-atomic="true"></small>
                         <button type="button" id="retryRoutes" class="btn btn-link" hidden>Retry</button>
                     </div>
 
-                    <button type="button" id="exploreTrips" aria-haspopup="dialog" hidden>Explore 65 mapped trips</button>
                     <div id="mappedTrip" hidden>
                         <strong id="mappedTripName"></strong>
                         <button type="button" id="clearMappedTrip">Clear route</button>
@@ -45,13 +44,13 @@
                     <label class="field-label" for="locationInput">Location</label>
                     <input id="locationInput" class="field form-control" type="text"
                            aria-describedby="locationInputError" list="stopList" autocomplete="off" disabled
-                           placeholder="Pick a stop or click the map" />
+                           placeholder="Choose a stop" />
                     <small class="stop-error text-danger" role="alert" id="locationInputError"></small>
 
                     <label class="field-label" for="destinationInput">Destination</label>
                     <input id="destinationInput" class="field form-control" type="text"
                            aria-describedby="destinationInputError" list="stopList" autocomplete="off" disabled
-                           placeholder="Pick a stop or click the map" />
+                           placeholder="Choose a stop" />
                     <small class="stop-error text-danger" role="alert" id="destinationInputError"></small>
 
                     <datalist id="stopList"></datalist>
@@ -96,17 +95,23 @@
                     </div>
 
                     <p class="complaint">
-                        <button id="openDistance" type="button" aria-haspopup="dialog" disabled>Enter distance</button>
                         <partial name="_ReportLink" />
                     </p>
                 </aside>
             </div>
 
             <section class="map-wrap">
-                <button type="button" class="map-card map-banner" data-details="sheetToggle">
-                    <small id="routeLabel">Selected route</small>
-                    <strong id="routeText">—</strong>
-                </button>
+                <div class="map-banner">
+                    <button type="button" class="map-card" data-details="sheetToggle">
+                        <small id="routeLabel">Selected route</small>
+                        <strong id="routeText">—</strong>
+                    </button>
+                    <button type="button" id="exploreTrips" aria-haspopup="dialog" aria-label="Choose mapped route" title="Choose mapped route" hidden>
+                        <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="m5 8 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                </div>
 
                 <div id="map"><p>Map unavailable.</p></div>
 
@@ -127,7 +132,9 @@
 
                 <div class="map-bottom">
                     <button type="button" class="map-card" data-details="locationInput"><small>Origin</small><strong id="originText">—</strong></button>
-                    <div class="map-card"><small id="distLabel">Distance</small><strong id="distText">—</strong></div>
+                    <button type="button" class="map-card" id="openDistance" aria-haspopup="dialog" title="Estimate fare by distance" disabled>
+                        <small id="distLabel">Distance</small><strong id="distText">—</strong>
+                    </button>
                     <button type="button" class="map-card" data-details="destinationInput"><small>Destination</small><strong id="destText">—</strong></button>
                 </div>
             </section>
@@ -140,7 +147,7 @@
         const sheet = document.querySelector('.left-col');
         const sheetToggle = document.getElementById('sheetToggle');
         const mobileTabs = document.getElementById('mobileTabs');
-        const mobileLayout = window.matchMedia('(max-width: 900px)');
+        const mobileLayout = window.matchMedia('(max-width: 900px) and ((width < 540px) or (height > 540px))');
         const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         let sheetAnimation;
 
@@ -178,12 +185,17 @@
                     return;
                 }
                 target.focus({ preventScroll: true });
-                target.scrollIntoView({ block: 'center', inline: 'nearest' });
+                const reveal = () => {
+                    if (target === document.activeElement) target.scrollIntoView({ block: 'center', inline: 'nearest' });
+                };
+                if (sheetAnimation?.playState === 'running') {
+                    sheetAnimation.finished.then(reveal, () => {});
+                } else reveal();
             });
         });
 
-        sheet.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && mobileLayout.matches && sheet.classList.contains('open')) {
+        document.getElementById('main-content').addEventListener('keydown', event => {
+            if (event.key === 'Escape' && !event.target.closest('dialog') && sheet.classList.contains('open')) {
                 sheetToggle.click();
                 sheetToggle.focus();
             }

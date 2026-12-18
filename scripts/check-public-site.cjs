@@ -59,7 +59,7 @@ async function assess(browser, mobile) {
             await open('/Calculator');
             if (mobile) await page.click('#sheetToggle');
             if (noTrips) {
-                await page.locator('#dataStatus').filter({ hasText: 'Routes unavailable. Enter a distance' }).waitFor();
+                await page.locator('#dataStatus').filter({ hasText: 'Routes unavailable.' }).waitFor();
                 assert.ok(await page.isDisabled('#locationInput'));
                 assert.ok(await page.isVisible('#retryRoutes'));
             }

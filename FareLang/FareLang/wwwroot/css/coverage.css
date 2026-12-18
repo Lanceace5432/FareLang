@@ -1,4 +1,4 @@
-#exploreTrips, #clearMappedTrip {
+#clearMappedTrip {
     align-self: flex-start;
     flex-shrink: 0;
     color: var(--color-accent-blue);
@@ -7,8 +7,9 @@
     font: 700 .9rem var(--font-main);
     text-decoration: underline;
     text-underline-offset: 3px;
-    padding: 10px 0;
-    margin: -6px 0 8px;
+    padding: 0;
+    margin-left: auto;
+    min-height: 44px;
     cursor: pointer;
 }
 
@@ -23,12 +24,6 @@
     border-radius: 10px;
     margin-bottom: 12px;
     font-size: .9rem;
-}
-
-#clearMappedTrip { margin: 0 0 0 auto; min-height: 44px; }
-
-@media (max-width: 900px) {
-    .left-col:not(.open) #exploreTrips, .left-col:not(.open) #mappedTrip { display: none; }
 }
 
 #coverage {
