@@ -1,9 +1,10 @@
 // Cache only a dedicated anonymous view and its local dependencies. Never cache
 // a live MVC page, an account, map tiles, or a response to a form submission.
-const cacheName = 'farelang-calculator-v32';
+const cacheName = 'farelang-calculator-v33';
 const shell = '/Calculator/Offline';
 const assets = [
     '/lib/leaflet/leaflet.css', '/lib/leaflet/leaflet.js',
+    '/lib/leaflet/images/layers.png', '/lib/leaflet/images/layers-2x.png',
     '/fonts/inter.woff2', '/fonts/jockey-one.woff2',
     '/lib/bootstrap/dist/css/bootstrap.min.css', '/lib/bootstrap/dist/js/bootstrap.bundle.min.js',
     '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',

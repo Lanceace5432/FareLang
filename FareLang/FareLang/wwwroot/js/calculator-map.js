@@ -17,7 +17,7 @@ let activeRefresh = null;
 let selecting = 'origin';
 let stops = [];
 let mappedTrip = null;
-let map, routeLayer, stopLayer, pinLayer, messageTimer;
+let map, pilotLayer, routeLayer, stopLayer, pinLayer, messageTimer;
 
 function showMessage(text) {
     $('mapMessage').textContent = text;
@@ -433,6 +433,14 @@ function nearestStop(point) {
 function drawStops() {
     if (!map) return;
     stopLayer.clearLayers();
+    pilotLayer.clearLayers();
+    // Keep the local pilot lines visible without requesting a street map.
+    if (!mappedTrip) {
+        for (const { legs } of Object.values(snapshot?.data.paths ?? {})) {
+            L.polyline(legs, { pane: 'pilot', color: '#617ba3', weight: 3, opacity: 0.55, interactive: false })
+                .addTo(pilotLayer);
+        }
+    }
     for (const stop of stops) {
         const label = document.createElement('span');
         label.textContent = stop.label;
@@ -455,9 +463,12 @@ function initMap() {
         maxBounds: [[14.2, 120.8], [14.9, 121.3]], zoomControl: false
     });
     L.control.zoom({ position: 'topright' }).addTo(map);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors'
-    }).addTo(map);
+    });
+    L.control.layers({}, { 'Street map (online)': streets }).addTo(map);
+    map.createPane('pilot').style.zIndex = 350; // Between street tiles and the selected route.
+    pilotLayer = L.layerGroup().addTo(map);
     routeLayer = L.layerGroup().addTo(map);
     stopLayer = L.layerGroup().addTo(map);
     pinLayer = L.layerGroup().addTo(map);
