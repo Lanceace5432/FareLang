@@ -1,4 +1,4 @@
-// Run from the repository root after integrating #157. Requires Chrome and SQL Server LocalDB.
+// Run from the repository root. Requires Chrome and SQL Server LocalDB.
 const { execFileSync, spawn } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -17,7 +17,7 @@ const sample = Boolean(mode);
 const database = (sample ? 'FareLangSample_' : 'FareLang123_') + randomUUID().replaceAll('-', '');
 const baseURL = sample ? 'http://127.0.0.1:5125' : 'http://127.0.0.1:5123';
 const editor = '/Admin/FareMatrix/';
-const evidence = sample ? path.join(output, 'sample-evidence') : 'docs/rev123';
+const evidence = process.env.QA_EVIDENCE || (sample ? path.join(output, 'sample-evidence') : 'docs/rev123');
 const password = randomUUID();
 const env = {
     ...process.env, ASPNETCORE_ENVIRONMENT: 'Development', DOTNET_ENVIRONMENT: 'Development',
@@ -34,7 +34,7 @@ async function start() {
     server = spawn('dotnet', [dll, '--urls', baseURL], { cwd: app, env, windowsHide: true, stdio: 'ignore' });
     for (let i = 0; i < 90; i++) {
         assert.equal(server.exitCode, null, 'Server exited during startup');
-        if (await fetch(baseURL).then(r => r.ok, () => false)) return;
+        if (await fetch(baseURL, {signal:AbortSignal.timeout(5000)}).then(r => r.ok, () => false)) return;
         await wait(500);
     }
     throw Error('Server unavailable');
@@ -49,6 +49,7 @@ async function stop() {
 async function checkSampleRider(version) {
     const viewport = version === 1 ? {width:1440, height:900} : {width:390, height:844};
     const rider = await browser.newContext({baseURL, viewport});
+    rider.setDefaultTimeout(30000);
     const page = await rider.newPage();
     const response = page.waitForResponse(r => r.url() === baseURL + '/api/routes');
     await page.goto('/Calculator', {waitUntil:'domcontentloaded'});
@@ -85,6 +86,7 @@ async function checkSampleRider(version) {
     await trip('Market', 'Terminal', 'OUT', 7, version === 1 ? [20, 16] : [24, 19.25], [24.25, 19.25]);
     await choose('vehicleTraditional');
     await choose('passengerRegular');
+    console.log('Sample rider v' + version, 'prices matched, checking offline reload');
     await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
     await page.screenshot({path: path.join(evidence, 'sample-rider-v' + version + '.png'), animations:'disabled'});
     await rider.setOffline(true);
@@ -142,6 +144,8 @@ async function run() {
     browser = await chromium.launch({channel: 'chrome'});
     if (sample) await checkSampleRider(1);
     const context = await browser.newContext({baseURL, viewport: {width:1440,height:900}});
+    context.setDefaultTimeout(30000);
+    context.setDefaultNavigationTimeout(60000);
     const page = await context.newPage();
     const shot = name => page.screenshot({path: evidence + '/' + name + '.png', fullPage: true});
     async function login() {

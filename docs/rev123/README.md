@@ -1,10 +1,21 @@
 # SQL Server workflow check for #123
 
-Tested against the single editor in [PR #157](https://github.com/Lanceace5432/FareLang/pull/157) on Windows with Chrome, SQL Server LocalDB and the two directions in PilotMap.json. Prices are test values. The approved transit import is still pending under #120.
+The single editor from [#157](https://github.com/Lanceace5432/FareLang/pull/157) is now on revision. [#171](https://github.com/Lanceace5432/FareLang/pull/171) also verified the editor on desktop and phone. Prices below are test values. The approved transit import is still pending under #120.
+
+## Integrated SQL retest
+
+Both modes passed all ten [checkpoints](results.txt) on [revision at a12ff18](https://github.com/Lanceace5432/FareLang/commit/a12ff1809c581aa1026e38a4101102c1b4b39841). After restart, version 2 remained effective at ₱18 with one publication record. Restoring version 1 created a ₱14 draft. The two read-only SQL queries returned these counts.
+
+| Database | Routes | Trips | Stops | Ordered visits | Visits exposed for 15094000 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pilot | 2 | 2 | 25 | 26 | 0 |
+| Pilot plus synthetic trips | 6 | 6 | 28 | 38 | 0 |
+
+The two pilot directions exposed all 14 outbound and 12 return visits in both runs. The sample adds four synthetic directions. The approved transfer and a non-pilot direction exposed by the actual SQL view still need separate verification. See the [transfer status](https://github.com/Lanceace5432/FareLang/issues/103#issuecomment-7840789567).
 
 ## Work with sample trips now
 
-From a repository root containing the #157 application, run the following in PowerShell with .NET 10, Node.js 22+, sqlcmd and MSSQLLocalDB installed. If #158 is in a separate worktree, replace the script path with its absolute path and keep the working directory at the #157 root.
+From the repository root, run the following in PowerShell with .NET 10, Node.js 22+, sqlcmd and MSSQLLocalDB installed. If #158 is in a separate worktree, pass its script path while keeping your current revision checkout as the working directory.
 
 ~~~powershell
 node scripts/check-sql-123.cjs --serve-sample
@@ -34,12 +45,18 @@ The [LocalDB loader](../../scripts/samples/seed-transit.cjs) is shared with the 
 
 ## Repeat the pilot-only check
 
-Use a checkout containing #157 and this script, .NET 10, Node.js 22 or later, Chrome, sqlcmd and a running MSSQLLocalDB instance. Leave port 5123 free. Run these commands in PowerShell from the repository root.
+Use .NET 10, Node.js 22 or later, Chrome, sqlcmd and a running MSSQLLocalDB instance. Leave port 5123 free. Run these commands in PowerShell from the repository root. Set `QA_EVIDENCE` to an empty output directory to preserve the previous screenshots. Use a different output directory for each test mode.
 
 ~~~powershell
 npm install --prefix "$env:TEMP/fl123-tools" playwright-core
 $env:NODE_PATH = "$env:TEMP/fl123-tools/node_modules"
-node scripts/check-sql-123.cjs
+$previousEvidence = $env:QA_EVIDENCE
+try {
+    $env:QA_EVIDENCE = Join-Path $env:TEMP "fl123-pilot-$(New-Guid)"
+    node scripts/check-sql-123.cjs
+} finally {
+    $env:QA_EVIDENCE = $previousEvidence
+}
 ~~~
 
 The script creates a unique local database with a FareLang123_ prefix and an ephemeral test administrator. It starts the Development profile, signs in, and submits authenticated requests from Chrome for the backend draft operations. The public editor has one Save changes form. The script uses that form for publication, validation and stale edits. It stops the test server and leaves the database available for inspection. Select the printed database in SSMS and run [verify.sql](verify.sql). The first result shows snapshots collected after each operation. The second reads the final versions, rates and publication count directly from the application tables. Remove the disposable database after review.

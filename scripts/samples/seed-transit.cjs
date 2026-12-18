@@ -10,7 +10,8 @@ function localSql(database, output) {
     return function sql(query, target = database) {
         const file = path.join(output, 'check.sql');
         fs.writeFileSync(file, 'SET NOCOUNT ON;\n' + query);
-        return execFileSync('sqlcmd', ['-S', instance, '-E', '-d', target, '-b', '-x', '-I', '-W', '-h', '-1',
+        // Allow a slow LocalDB login without retrying a batch that may contain writes.
+        return execFileSync('sqlcmd', ['-S', instance, '-E', '-l', '60', '-d', target, '-b', '-x', '-I', '-W', '-h', '-1',
             '-s', '|', '-f', '65001', '-i', file], { encoding: 'utf8', windowsHide: true }).trim();
     };
 }
