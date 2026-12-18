@@ -1,14 +1,14 @@
 # SQL Server workflow check for #123
 
-The single editor from [#157](https://github.com/Lanceace5432/FareLang/pull/157) is now on revision. [#171](https://github.com/Lanceace5432/FareLang/pull/171) also verified the editor on desktop and phone. Prices below are test values. The approved transit import is still pending under #120.
+The single editor from [#157](https://github.com/Lanceace5432/FareLang/pull/157) is now on revision. [#171](https://github.com/Lanceace5432/FareLang/pull/171) also verified the editor on desktop and phone. Prices below are test values. The [approved-data retest](approved/README.md) passed all ten checkpoints on 19 December. The sample screenshots below predate that run.
 
 ## Calculator resize retest
 
 After pulling [revision at 611b515](https://github.com/Lanceace5432/FareLang/commit/611b51542a1abdfb63e85568cd2d6fe6cbf6dd3b), the pilot passed all ten [SQL checkpoints](results.txt). The smaller sample and full-size sample also passed against the calculator follow-up in [the frontend branch](https://github.com/Lanceace5432/FareLang/commit/0b6d002e00f79f3e8b68c14b350f1d7e5fa101a3). The latest full-size screenshots below show the new layout with the route picker and distance estimate on the map. The interactive site stayed on port 5126 while the automated publication ran on 5124 in a separate database.
 
-To repeat the combined check before the frontend PR merges, start in the frontend checkout and run `node <path-to-158-checkout>/scripts/check-sql-123.cjs --full-sample`. The script builds the app from the current directory. Run `node scripts/check-calculator-layout.cjs http://127.0.0.1:5126` against a separate interactive preview for the resizing and focus checks.
+To repeat this sample check, start in the integrated checkout and run `node <path-to-158-checkout>/scripts/check-sql-123.cjs --full-sample`. The script builds the app from the current directory. Run `node scripts/check-calculator-layout.cjs http://127.0.0.1:5126` against a separate interactive preview for the resizing and focus checks.
 
-The read-only [sample verification query](verify-bundled-sample.sql) ran again through sqlcmd. It reproduced 38 estimated visits, zero approvals, the single v2 publication and the restored v1 draft. The SSMS images below document the earlier sample run. Live transfer verification remains open under #99 and #120.
+The read-only [sample verification query](verify-bundled-sample.sql) ran again through sqlcmd. It reproduced 38 estimated visits, zero approvals, the single v2 publication and the restored v1 draft. The SSMS images below document the earlier sample run. See the [verified baseline](approved/baseline.txt) for the completed transfer.
 
 ## Integrated SQL retest
 
@@ -20,7 +20,7 @@ All three modes passed all ten [checkpoints](results.txt) on [revision at a12ff1
 | Pilot plus synthetic trips | 6 | 6 | 28 | 38 | 0 |
 | Bundled coverage sample | 65 | 65 | 1,152 | 1,642 | 38 |
 
-All three runs preserved the 14 outbound and 12 return pilot visits. The approved transfer and a non-pilot direction exposed by the actual SQL view still need separate verification. See the [transfer status](https://github.com/Lanceace5432/FareLang/issues/103#issuecomment-7840789567).
+All three runs preserved the 14 outbound and 12 return pilot visits. The [approved restore](approved/README.md#route-coverage) showed 38 stored visits for the non-pilot direction and none in the reviewed view.
 
 ## Full-size sample for #90 and #123
 
@@ -62,9 +62,9 @@ The sample database keeps the pilot view under `farelang.pilot_reviewed_route_st
 
 After installing Playwright as shown below, run `node scripts/check-sql-123.cjs --sample`. Both `--sample` and `--full-sample` run on port 5124 with a fresh database. Run them one at a time. The interactive previews on 5125 and 5126 can stay open. The smaller sample checks both jeepney types and passenger rates on desktop and phone, offline recovery, and all ten admin checkpoints. Screenshots and the SQL report go to the temporary directory printed at the end, separate from the pilot evidence.
 
-For integration, stop the sample launcher and start the normal backend with `ConnectionStrings__FareLangSqlServer` pointing at the approved acceptance database. Use the normal site port and a fresh browser profile to exclude cached sample data. No sample tables, views, test logins or scripts need to move with the connection. Follow the approved-import checks below before reporting real coverage for #90 or #123.
+For integrated testing, use the [disposable restore procedure](approved/README.md#reproduce-on-a-new-disposable-copy). Keep the sample launcher separate from the verified data.
 
-The sample run against #157 at `12bf0c8` passed all ten checkpoints. Sample Market → Sample Terminal cost [₱20 on v1 at 1440 × 900](sample-rider-v1.png) and [₱24 on v2 at 390 × 844](sample-rider-v2.png) after publication and restart. Both viewports reloaded offline with the saved price and cleared the warning on reconnect. These are simulated trips. The approved-data checks remain open.
+The sample run against #157 at `12bf0c8` passed all ten checkpoints. Sample Market → Sample Terminal cost [₱20 on v1 at 1440 × 900](sample-rider-v1.png) and [₱24 on v2 at 390 × 844](sample-rider-v2.png) after publication and restart. Both viewports reloaded offline with the saved price and cleared the warning on reconnect. These are simulated trips. The [approved-data report](approved/README.md) records the separate run.
 
 The [LocalDB loader](../../scripts/samples/seed-transit.cjs) is shared with the optional `--sample` run in #171. Each test creates its own database. The desktop and phone tests keep an anonymous rider offline while an administrator publishes, then compare the refreshed local cache with the live SQL response. The pilot-only and sample runs both passed all ten SQL checkpoints after sharing the loader.
 
@@ -99,14 +99,3 @@ The script creates a unique local database with a FareLang123_ prefix and an eph
 The SSMS captures show [all ten checkpoints](ssms-checkpoints.jpg) and [the final version and audit rows](ssms-versions.jpg). A zero in DraftBase means no draft exists when Drafts is zero.
 
 See the [SQL results](results.txt). Desktop checks used 1440 × 900 and mobile checks used 390 × 844. The script uses a synthetic account and excludes publisher identity, passwords, tokens and connection details from the evidence.
-
-## Approved-import evidence still needed
-
-The ten SQL checkpoint rows were reproduced on #157 at fab7a7f. The original pilot captures above remain labeled as pilot evidence.
-
-1. Wait for the single transfer under #99 and #120. Coordinate with #103 and #121 so the v1 comparison finishes before any test publication. Use a separate approved acceptance copy for browser writes. Do not run the pilot seeder against the transferred database.
-2. Select the acceptance copy in SSMS and run [verify-coverage.sql](verify-coverage.sql). It reads only counts, public route and trip IDs, stop names and visit totals. The approved scope expects 65 routes, 65 trips, 1,152 stops and 1,642 ordered visits. Confirm the independent nine-table and two-view comparison with #103.
-3. On a fresh browser profile, compare the return direction PITX departure → Plaza Lawton (9279638) with the ordered SQL results and the database response at `/api/routes`. Check the selected route, distance, eligibility and prices against the active matrix. Repeat after restart. Capture only the calculator and the result grids.
-4. Check a direction outside the pilot separately. The example in the query is Baclaran → Sucat Exit (15094000). Record the imported visits and the visits exposed to the application. Verify the direction is actually present in the database-backed response before using it as browser evidence. The [current SQL view](https://github.com/Lanceace5432/FareLang/blob/fab7a7f/FareLang/FareLang/Migrations/SqlServer/20261217190243_InitialSqlServer.cs#L268-L273) pins only the two pilot fingerprints. A bundled explorer selection can work even when that direction has zero SQL visits. If the requested non-pilot direction remains unavailable, report the gap for the route owner to review. Preserve the existing review and eligibility rules.
-
-On the isolated pilot, the read-only query returned 2 routes, 2 trips, 25 stops and 26 visits. Outbound had 14 imported and 14 reviewed visits. Return had 12 and 12. The non-pilot example had 0 and 0. Keep #123 open for the approved copy and redacted evidence.

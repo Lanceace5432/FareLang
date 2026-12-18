@@ -1,0 +1,8 @@
+Routes|Trips|Stops|OrderedVisits|ReviewedDirections
+------|-----|-----|-------------|------------------
+65|65|1152|1642|2
+Direction|Trip|FromStop|ToStop|ImportedVisits|ReviewedVisits
+---------|----|--------|------|--------------|--------------
+MJ_OSM_9279677|MJ_TR_9279677|Plaza Lawton|PITX|14|14
+MJ_OSM_9279638|MJ_TR_9279638|PITX|Plaza Lawton|12|12
+MJ_OSM_15094000|MJ_TR_15094000|Baclaran|Sucat Exit|38|0

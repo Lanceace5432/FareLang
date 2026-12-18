@@ -1,0 +1,16 @@
+Dataset|Expected|Actual
+-------|--------|------
+FareMatrixVersions|1|1
+FarePublications|0|0
+FareRules|2|2
+reviewed_route_stops|26|26
+route_stops|26|26
+Routes|65|65
+Stops|1152|1152
+StopTimes|1642|1642
+TripDistanceReadings|26|26
+Trips|65|65
+TripServiceReviews|0|0
+SnapshotChecks|PhysicalRows|WithheldPilotVisits
+--------------|------------|-------------------
+PASS|2953|26
