@@ -123,6 +123,8 @@ namespace FareLang
             builder.Services.AddScoped<IFareGuideService, FareGuideService>();
             builder.Services.AddScoped<IAdminFareGuideService, FareGuideService>();
 
+            builder.Services.AddSingleton<CalculatorAssets>();
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.

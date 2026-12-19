@@ -1,5 +1,5 @@
 // QA for the unpriced Lawton–PITX pilot and automatic estimates. Public data only.
-const { chromium, devices } = require('playwright');
+const { chromium, devices } = require('playwright-core');
 const assert = require('node:assert/strict');
 const root = new URL(process.argv[2] || 'https://farelang.vercel.app');
 assert.ok(root.origin === 'https://farelang.vercel.app' || root.hostname === 'localhost');
@@ -40,6 +40,10 @@ async function assess(browser, mobile) {
     }
     try {
         console.log(root.origin, mobile ? 'Pixel 7 emulation' : 'Desktop', page.viewportSize());
+        await open('/');
+        assert.equal(new URL(page.url()).pathname, '/');
+        await page.locator('#hero-title').waitFor();
+        assert.equal(await page.getAttribute('#mobileTabs [aria-current="page"]', 'aria-label'), 'Home');
         for (const [type, regular, student] of expected) {
             const res = await open('/FareMatrix/' + type);
             assert.match(res.headers()['cache-control'], /no-store/);
@@ -56,6 +60,8 @@ async function assess(browser, mobile) {
         }
         const [api] = await Promise.all([page.waitForResponse(root.origin + '/api/routes'), (async () => {
             await open('/Calculator');
+            const module = await page.getAttribute('script[type="module"]', 'src');
+            assert.match(module, /^\/js\/calculator-map\.[a-z0-9]+\.js$/);
             await page.waitForFunction(() => !document.querySelector('#locationInput').disabled ||
                 (!document.querySelector('#retryRoutes').hidden && !document.querySelector('#retryRoutes').disabled));
             if (await page.locator('#locationInput').isDisabled()) {
@@ -105,7 +111,15 @@ async function assess(browser, mobile) {
         const outbound = () => mapped ? estimate('11.997 km', '₱36.25', true) : estimate('9.6 km', '₱30.50');
         const college = 'Manila Tytana College';
         const seaside = 'Seaside Boulevard';
+        await page.locator('#map.leaflet-container .leaflet-tile-loaded').first().waitFor({state:'attached'});
         if (mobile) await page.click('#sheetToggle');
+        for (const [field, stop] of [['location', seaside], ['destination', college]]) {
+            await page.click('#' + field + 'Input');
+            const menu = page.locator('#' + field + 'Options');
+            await menu.getByRole('option', { name: stop, exact: true }).first().click();
+            assert.equal(await page.inputValue('#' + field + 'Input'), stop);
+        }
+        assert.match(await text('fareAmount'), /^₱\d+\.\d{2}$/);
         async function rejectPair(from, to) {
             await page.fill('#locationInput', from);
             await page.fill('#destinationInput', to);

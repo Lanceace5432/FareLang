@@ -1,3 +1,4 @@
+@inject FareLang.Services.CalculatorAssets CalculatorAssets
 @* The browser checks for navigation opt-in before external stylesheets may be ready. *@
 <style>
     @@media screen and (max-width: 760px) and (prefers-reduced-motion: no-preference) {
@@ -9,7 +10,7 @@
 <script defer src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
 @if (ViewContext.RouteData.Values["controller"]?.ToString() is "Calculator" or "Home")
 {
-    <script defer src="~/js/offline.js" asp-append-version="true"></script>
+    <script defer src="@Url.Content(CalculatorAssets.Registration)" data-worker="@Url.Content(CalculatorAssets.Worker)"></script>
 }
 <link rel="stylesheet" href="~/css/public.css" asp-append-version="true" />
 <link rel="stylesheet" href="~/css/mobile-tabs.css" asp-append-version="true" />

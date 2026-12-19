@@ -35,6 +35,7 @@ public abstract class AdminTestHost
             ApplicationName = typeof(Program).Assembly.GetName().Name,
             EnvironmentName = "Testing"
         });
+        builder.WebHost.UseStaticWebAssets();
         builder.WebHost.UseTestServer();
         // Quotes and draft edits use the same isolated database across HTTP requests.
         _connection = new SqliteConnection("Data Source=:memory:");

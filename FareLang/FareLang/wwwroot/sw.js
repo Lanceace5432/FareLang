@@ -1,6 +1,7 @@
 // Cache only the anonymous shell and its public local assets. External street
 // tiles, authenticated pages, API responses and form posts stay out of this cache.
-const cacheName = 'farelang-calculator-v42';
+const cacheName = 'farelang-calculator-v43';
+const calculatorScript = /^\/js\/(calculator-map|offline)\.[a-z0-9]+\.js$/;
 const streets = '/maps/metro-manila-20261218.pmtiles';
 const shell = '/Calculator/Offline';
 const assets = [
@@ -9,7 +10,7 @@ const assets = [
     '/lib/protomaps-leaflet/protomaps-leaflet.js',
     '/fonts/inter.woff2', '/fonts/jockey-one.woff2',
     '/lib/bootstrap/dist/css/bootstrap.min.css', '/lib/bootstrap/dist/js/bootstrap.bundle.min.js',
-    '/js/offline.js', '/js/calculator-data.js', '/js/calculator-map.js',
+    '/js/calculator-data.js',
     '/js/coverage.js', '/js/coverage-path.js', '/js/coverage-index.js', '/js/stop-dropdown.js',
     ...Array.from({ length: 6 }, (_, i) => '/coverage/osm-20261206-' + (i + 1) + '.json'),
     '/css/public.css', '/css/mobile-tabs.css', '/css/calculator.css',
@@ -20,20 +21,29 @@ self.addEventListener('install', event => {
     event.waitUntil((async () => {
         // Validate the anonymous shell before writing it to Cache Storage. A login
         // response or an older view must never replace the last usable installation.
-        const entries = await Promise.all([shell, ...assets].map(async path => {
-            const response = await fetch(path, { credentials: 'omit', redirect: 'error', cache: 'no-store' });
-            if (!response.ok) throw new Error('Calculator asset unavailable');
-            if (path === shell) {
-                const html = await response.clone().text();
-                if (!html.includes('id="destinationOptions"') || html.includes('id="coverageTrip"') ||
-                    html.includes('id="openDistance"') || !html.includes('id="routeNotice"') ||
-                    html.includes('__RequestVerificationToken'))
-                    throw new Error('Invalid offline calculator');
-            } else if (response.headers.get('content-type')?.includes('text/html')) {
-                throw new Error('Unexpected page instead of calculator asset');
-            }
+        const settings = { credentials: 'omit', redirect: 'error', cache: 'no-store' };
+        const page = await fetch(shell, settings);
+        if (!page.ok) throw new Error('Calculator unavailable');
+        const html = await page.clone().text();
+        if (!html.includes('id="destinationOptions"') || html.includes('id="coverageTrip"') ||
+            html.includes('id="openDistance"') || !html.includes('id="routeNotice"') ||
+            html.includes('__RequestVerificationToken'))
+            throw new Error('Invalid offline calculator');
+
+        // Cache only the two build-specific script URLs referenced by this shell.
+        const scripts = new Map();
+        for (const [, path] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)) {
+            const match = calculatorScript.exec(path);
+            if (match) scripts.set(match[1], path);
+        }
+        if (scripts.size !== 2) throw new Error('Missing calculator scripts');
+        const entries = await Promise.all([...assets, ...scripts.values()].map(async path => {
+            const response = await fetch(path, settings);
+            if (!response.ok || response.headers.get('content-type')?.includes('text/html'))
+                throw new Error('Calculator asset unavailable');
             return [path, response];
         }));
+        entries.push([shell, page]);
         const cache = await caches.open(cacheName);
         await Promise.all(entries.map(([path, response]) => cache.put(path, response)));
         // The localhost demo can keep the regional archive across offline reloads.
@@ -91,7 +101,7 @@ self.addEventListener('fetch', event => {
     // Let the browser load the landing page even during a slow server start.
     const navigation = request.mode === 'navigate' &&
         /^\/calculator(?:\/(?:index|offline))?\/?$/i.test(url.pathname);
-    if (!navigation && !assets.includes(url.pathname)) return;
+    if (!navigation && !assets.includes(url.pathname) && !calculatorScript.test(url.pathname)) return;
 
     event.respondWith((async () => {
         if (url.pathname.startsWith('/coverage/')) {

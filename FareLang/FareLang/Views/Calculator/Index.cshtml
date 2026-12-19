@@ -1,3 +1,4 @@
+@inject FareLang.Services.CalculatorAssets CalculatorAssets
 @{
     Layout = null;
 }
@@ -203,6 +204,6 @@
     <div id="locationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Boarding stops"></div>
     <div id="destinationOptions" class="stop-options dropdown-menu" role="listbox" aria-label="Destination stops"></div>
     <script defer src="~/lib/protomaps-leaflet/protomaps-leaflet.js" asp-append-version="true"></script>
-    <script type="module" src="~/js/calculator-map.js" asp-append-version="true"></script>
+    <script type="module" src="@Url.Content(CalculatorAssets.Module)"></script>
 </body>
 </html>

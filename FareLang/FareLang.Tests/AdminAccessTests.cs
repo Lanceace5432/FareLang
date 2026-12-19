@@ -315,6 +315,16 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         Assert.DoesNotContain("id=\"distanceDialog\"", html);
         Assert.DoesNotContain("id=\"distanceKm\"", html);
         Assert.DoesNotContain("Manual estimate", html);
+        foreach (var (attribute, pathPrefix) in new[] {
+            ("src", "/js/calculator-map"), ("src", "/js/offline"), ("data-worker", "/sw")
+        })
+        {
+            var script = Regex.Match(html, $@"{attribute}=""({Regex.Escape(pathPrefix)}\.[a-z0-9]+\.js)""");
+            Assert.True(script.Success, $"Missing build-specific path for {pathPrefix}.js");
+            using var responseScript = await _client.GetAsync(script.Groups[1].Value);
+            Assert.Equal(HttpStatusCode.OK, responseScript.StatusCode);
+            Assert.Contains("javascript", responseScript.Content.Headers.ContentType?.MediaType);
+        }
     }
 
     [Theory]
@@ -667,6 +677,8 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     public async Task LandingPageExposesNamedMobileLinksToPublicToolsAndAdminLogin()
     {
         var html = await _client.GetStringAsync("/");
+        Assert.Contains("id=\"hero-title\"", html);
+        Assert.Contains("aria-label=\"Home\" href=\"#home\"", html);
         var nav = Regex.Match(html, @"<nav class=""mobile-tabs""[^>]*>(.*?)</nav>", RegexOptions.Singleline);
         Assert.True(nav.Success);
         var links = Regex.Matches(nav.Groups[1].Value, @"<a\s[^>]+>");
