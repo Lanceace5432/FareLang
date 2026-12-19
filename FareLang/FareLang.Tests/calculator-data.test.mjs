@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validSnapshot, savedRoutes, fetchRoutes, fetchFares, matchJourney, labelStops, journeyPath, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
+import { validSnapshot, savedRoutes, fetchRoutes, matchJourney, labelStops, journeyPath, canShowFare, fareForStops } from '../FareLang/wwwroot/js/calculator-data.js';
 
 const journey = {
     vehicle: 'Modern', originId: 'a', destinationId: 'b', routeId: 'M',
@@ -95,19 +95,11 @@ test('invalid selections and old snapshots never create estimates', () => {
     assert.equal(fareForStops(data, a, close, 'Traditional').quote, undefined);
 });
 
-test('manual quotes require a complete published table from the requested source', async t => {
-    const data = { source: 'database', version: 1, effectiveDate: '2026-09-28', estimateFares };
-    const request = t.mock.method(globalThis, 'fetch', async () => Response.json(data));
-    assert.deepEqual((await fetchFares('database')).data, data);
-    const [url, options] = request.mock.calls[0].arguments;
-    assert.equal(url, '/api/fares');
-    assert.equal(options.credentials, 'omit');
-    assert.equal(options.cache, 'no-store');
-    assert.equal(await fetchFares('demo'), null);
-    request.mock.mockImplementation(async () => Response.json({ ...data, estimateFares: {} }));
-    assert.equal(await fetchFares('database'), null);
-    request.mock.mockImplementation(async () => new Response(null, { status: 503 }));
-    assert.equal(await fetchFares('database'), null);
+test('a published fare table without routes cannot replace a stop-based snapshot', async t => {
+    const table = { source: 'database', version: 2, effectiveDate: '2026-09-28', estimateFares };
+    const request = t.mock.method(globalThis, 'fetch', async () => Response.json(table));
+    await assert.rejects(fetchRoutes('database'), /Invalid route data/);
+    assert.deepEqual(request.mock.calls.map(call => call.arguments[0]), ['/api/routes']);
 });
 
 test('malformed estimate tables are rejected before caching', () => {

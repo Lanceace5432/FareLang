@@ -298,16 +298,23 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         Assert.Matches($"href=\"/Admin/FareMatrix/{category}\">View Fare Matrix</a>", confirmation);
     }
 
-    [Fact]
-    public async Task AnonymousUsersCanOpenCalculator()
+    [Theory]
+    [InlineData("/Calculator")]
+    [InlineData("/Calculator/Offline")]
+    public async Task CalculatorDisplaysDistanceWithoutManualEntry(string path)
     {
-        using var response = await _client.GetAsync("/Calculator");
+        using var response = await _client.GetAsync(path);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("id=\"locationInput\"", html);
         Assert.Contains("id=\"destinationInput\"", html);
         Assert.Contains("id=\"fareAmount\"", html);
         Assert.Contains("id=\"passengerDiscounted\"", html);
+        Assert.Contains("id=\"distText\"", html);
+        Assert.DoesNotContain("id=\"openDistance\"", html);
+        Assert.DoesNotContain("id=\"distanceDialog\"", html);
+        Assert.DoesNotContain("id=\"distanceKm\"", html);
+        Assert.DoesNotContain("Manual estimate", html);
     }
 
     [Theory]

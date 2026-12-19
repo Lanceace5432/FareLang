@@ -26,7 +26,8 @@ self.addEventListener('install', event => {
             if (path === shell) {
                 const html = await response.clone().text();
                 if (!html.includes('id="destinationOptions"') || html.includes('id="coverageTrip"') ||
-                    !html.includes('id="routeNotice"') || html.includes('__RequestVerificationToken'))
+                    html.includes('id="openDistance"') || !html.includes('id="routeNotice"') ||
+                    html.includes('__RequestVerificationToken'))
                     throw new Error('Invalid offline calculator');
             } else if (response.headers.get('content-type')?.includes('text/html')) {
                 throw new Error('Unexpected page instead of calculator asset');
