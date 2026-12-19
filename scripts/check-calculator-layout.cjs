@@ -13,7 +13,7 @@ async function check(browser) {
     await page.waitForSelector('#locationInput:enabled', {state: 'attached'});
     await page.waitForSelector('#map.leaflet-container');
     await page.evaluate(() => document.fonts.ready);
-    assert.equal(await page.locator('#coverageTrip, .details-heading select, #exploreTrips, #coverage, #coverageUse, datalist, .panel #openDistance').count(), 0);
+    assert.equal(await page.locator('#coverageTrip, .details-heading select, #exploreTrips, #coverage, #coverageUse, datalist, #openDistance, #distanceDialog, #distanceKm').count(), 0);
     assert.equal(await page.locator('.panel [role=combobox]').count(), 2);
     assert.doesNotMatch(await page.innerText('body'), /Explore 65 mapped trips|Enter distance/i);
 
@@ -64,6 +64,9 @@ async function check(browser) {
         await page.setViewportSize({width, height});
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await fits(size, width > 900);
+        await page.click('#distText');
+        assert.equal(await page.locator('dialog[open]').count(), 0);
+        assert.equal(await page.locator('#distText').evaluate(el => !!el.closest('button, a')), false);
         if (width <= 900 && height > width) {
             for (const field of ['locationInput', 'destinationInput']) {
                 await page.click('[data-details=' + field + ']');

@@ -26,39 +26,14 @@ async function check(browser) {
             rows[km] = await row.locator('td').allInnerTexts();
             assert.equal(rows[km].length, 2);
             console.log(vehicle, version, data.effectiveDate, km, ...rows[km]);
-        }
-        await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
-        await page.click('#openDistance');
-        await page.selectOption('#distanceVehicle', { label: vehicle });
-        assert.equal(await page.locator('#distanceGuide').getAttribute('href'), guide);
-        for (const passenger of ['Regular', 'Student', 'Senior Citizen', 'PWD']) {
-            await page.selectOption('#distancePassenger', { label: passenger });
-            for (const km of [4, 7, 50]) {
-                await page.fill('#distanceKm', String(km));
-                // A repeat visit can show a saved quote while the live request is pending.
-                await page.locator('#distanceVersion').filter({hasText: /^Published matrix v/}).waitFor();
-                assert.equal(await text('#distanceVersion'), 'Published matrix v' + data.version + ' · Effective ' + data.effectiveDate);
-                assert.match(await text('#distanceResult'), /Estimated fare/i);
-                const [regular, discounted] = rows[km];
-                const final = passenger === 'Regular' ? regular : discounted;
-                const discount = Number(regular.slice(1)) - Number(final.slice(1));
-                assert.equal(await text('#distanceTotal'), final);
-                assert.equal(await text('#distanceBreakdown'), 'Regular ' + regular + ' · Discount ₱' + discount.toFixed(2));
-            }
+            const table = data.estimateFares[vehicle];
+            const price = column => '₱' + table[column][km * 10 - 1].toFixed(2);
+            assert.deepEqual(rows[km], [price('regular'), price('discounted')]);
         }
     }
-    if (process.env.RIDER_SCREENSHOTS)
-        await page.screenshot({ path: 'docs/rev114/104-distance-1440.png' });
-    for (const km of [1, 4.5]) {
-        await page.fill('#distanceKm', String(km));
-        assert.equal(await text('#distanceTotal'), '₱' + data.estimateFares.Modern.discounted[km * 10 - 1].toFixed(2));
-    }
-    for (const km of [0.99, 50.01, 4.55]) {
-        await page.fill('#distanceKm', String(km));
-        assert.match(await text('#distanceError'), /1 to 50 km/);
-        assert.ok(await page.isHidden('#distanceResult'));
-    }
-    await page.click('#closeDistance');
+    await page.goto('/Calculator', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('#locationInput:enabled');
+    assert.equal(await page.locator('#openDistance, #distanceDialog, #distanceKm').count(), 0);
     const report = page.locator('a[href*=\"ltfrb.gov.ph/complaints\"]');
     assert.equal(await report.getAttribute('href'), 'https://ltfrb.gov.ph/complaints/');
     assert.match(await report.getAttribute('rel'), /noreferrer/);
@@ -110,15 +85,12 @@ async function check(browser) {
     await page.locator('#fareLabel').scrollIntoViewIfNeeded();
     if (process.env.RIDER_SCREENSHOTS)
         await page.screenshot({ path: 'docs/rev114/trip-390.png' });
-    await page.click('#openDistance');
-    await page.fill('#distanceKm', '7');
-    assert.equal(await text('#distanceTotal'), rows[7][1]);
+    const onlineFare = await text('#fareAmount');
     await page.context().setOffline(true);
-    await page.waitForFunction(() => document.querySelector('#distanceVersion').textContent.startsWith('Saved'));
-    await page.fill('#distanceKm', '4');
-    assert.equal(await text('#distanceTotal'), rows[4][1]);
+    await page.locator('#dataStatus').filter({hasText: 'Fares may be outdated'}).waitFor();
+    assert.equal(await text('#fareAmount'), onlineFare);
     await page.context().setOffline(false);
-    await page.keyboard.press('Escape');
+    await page.waitForSelector('#routeNotice[hidden]', {state: 'attached'});
     await select(arrival, lawton);
     assert.match(await text('#locationInputError'), /Choose a stop/);
     assert.equal(await text('#fareAmount'), '—');

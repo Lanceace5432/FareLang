@@ -36,13 +36,8 @@ async function check(browser, width, height) {
     assert(await page.isChecked('#passengerDiscounted'));
     assert.match(await page.innerText('#fareAmount'), /25\.00/);
     await shot('trip');
-    await page.click('#openDistance');
-    await page.fill('#distanceKm', '51');
-    assert(await page.locator('#distanceKm:invalid').count());
-    await page.fill('#distanceKm', '5');
-    await page.waitForSelector('#distanceResult');
-    await shot('quote');
-    await page.click('#closeDistance');
+    assert.equal(await page.locator('#openDistance, #distanceDialog, #distanceKm').count(), 0);
+    assert.equal(await page.innerText('#distText'), '10 km');
     if (phone) {
         await key('Escape');
         assert(await page.locator('#sheetToggle:focus').count());

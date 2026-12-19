@@ -21,11 +21,6 @@ async function check(browser, mobile, path) {
         if (path === 'stops') {
             await page.fill('#locationInput', 'Plaza Lawton');
             await page.fill('#destinationInput', 'PITX (arrival)');
-        } else {
-            await page.click('#openDistance');
-            await page.fill('#distanceKm', '7');
-            await page.waitForSelector('#distanceResult:visible');
-            await page.keyboard.press('Escape');
         }
         const link = page.getByRole('link', { name: 'Report a problem to LTFRB', exact: true });
         assert.equal(await link.getAttribute('href'), destination);
@@ -82,7 +77,7 @@ async function check(browser, mobile, path) {
     try {
         console.log(base.origin, 'Chrome', browser.version());
         for (const mobile of [false, true]) {
-            for (const path of ['stops', 'distance']) {
+            for (const path of ['empty', 'stops']) {
                 try {
                     if (!await check(browser, mobile, path)) process.exitCode ||= 2;
                 } catch (error) {

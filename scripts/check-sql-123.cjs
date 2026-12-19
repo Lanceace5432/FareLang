@@ -274,10 +274,11 @@ async function run() {
     await page.setViewportSize({width:390,height:844});
     await page.goto('/Calculator', {waitUntil:'domcontentloaded'});
     await page.click('#sheetToggle');
-    await page.click('#openDistance');
-    await page.fill('#distanceKm','4');
-    assert.match(await page.innerText('#distanceTotal'), /18\.00/);
-    assert.match(await page.innerText('#distanceVersion'), /v2/);
+    await page.fill('#locationInput', 'Seaside Boulevard');
+    await page.fill('#destinationInput', 'Manila Tytana College');
+    assert.equal(await page.innerText('#distText'), '0.407 km');
+    assert.equal(await page.innerText('#fareAmount'), '₱18.00');
+    assert.equal(await page.locator('#distanceDialog, #openDistance').count(), 0);
     await shot('calculator');
     await page.goto(editor + 'Manage');
     if (page.url().includes('/Account/Login')) {

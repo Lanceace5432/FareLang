@@ -368,21 +368,6 @@ body {
     color: var(--color-grey-text);
 }
 
-#distanceDialog {
-    margin: auto;
-    width: min(390px, 92vw);
-    border: 0;
-    border-radius: 18px;
-    padding: 24px;
-    color: var(--color-navy);
-}
-
-#distanceDialog::backdrop { background: #00023680; }
-#distanceTitle { font-size: 1.3rem; font-weight: 700; }
-#distanceDialog label, #distanceGuide { display: block; margin: 14px 0 4px; font-weight: 600; }
-#distanceResult { margin-top: 16px; padding: 16px; border-radius: 12px; color: white; background: #0b2b80; }
-#distanceTotal { display: block; font-size: 1.8rem; }
-
 .complaint a {
     color: #b53600;
     font-weight: 700;
@@ -443,16 +428,10 @@ body {
         overflow-y: hidden;
         text-overflow: ellipsis;
         scrollbar-width: none;
-        cursor: grab;
-        user-select: none;
     }
 
         .map-card strong::-webkit-scrollbar {
             display: none;
-        }
-
-        .map-card strong.dragging {
-            cursor: grabbing;
         }
 
 button.map-card {

@@ -2,7 +2,7 @@
 
 <img align="right" src="FareLang/FareLang/wwwroot/images/fare-matrix/modern-mobile.png" width="22%" alt="Modern jeepney">
 
-**Magkano mula Cubao hanggang Quiapo?** Try a sample trip with FareLang, a jeepney fare calculator for Metro Manila. Compare regular and discounted fares by stop or distance.
+**Magkano mula Cubao hanggang Quiapo?** Try a sample trip with FareLang, a jeepney fare calculator for Metro Manila. Compare regular and discounted fares between two stops.
 
 **[Run the demo](#local-setup)** · [SQL Server](#set-up-the-backend) · [Admin](#administrator-sign-in) · [Tests](#run-the-tests) · [Docs](#documentation)
 
@@ -34,7 +34,7 @@ Open [localhost:5020/Calculator](http://localhost:5020/Calculator). Under **Deta
 | :--- | ---: | ---: | ---: |
 | 10 km | ₱31.50 | ₱6.50 | **₱25.00** |
 
-Try **Distance → Modern → Student → 10 km** to check the same result manually. Compare the [Traditional](http://localhost:5020/FareMatrix/Traditional) and [Modern](http://localhost:5020/FareMatrix/EJeep) guides for other distances.
+Compare the [Traditional](http://localhost:5020/FareMatrix/Traditional) and [Modern](http://localhost:5020/FareMatrix/EJeep) guides for other distances.
 
 <details>
 <summary>Run in Visual Studio or change the demo port</summary>
@@ -94,7 +94,7 @@ dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --ch
 dotnet run --project FareLang/FareLang --no-build --launch-profile https -- --migrate
 ```
 
-This seeds one fare version and two rules. Transit tables start empty. Use **Distance** for quotes or `frontend` for sample stops.
+This seeds one fare version and two rules. Transit tables start empty. The fare guides work immediately. For stop selection, import route data or use the `frontend` profile for sample stops.
 
 ### Start the backend
 
@@ -105,7 +105,7 @@ dotnet dev-certs https --trust
 dotnet run --project FareLang/FareLang --no-build --launch-profile https
 ```
 
-Open [localhost:7044/Calculator](https://localhost:7044/Calculator). With the sample rates, **Modern → Student → 7 km** gives **₱19.25**.
+Open the [Modern guide](https://localhost:7044/FareMatrix/EJeep). With the sample rates, the discounted fare at **7 km** is **₱19.25**.
 
 <a id="demo-admin-account"></a>
 
