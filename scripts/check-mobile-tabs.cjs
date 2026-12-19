@@ -12,6 +12,11 @@ async function check(browser, width, reducedMotion) {
     });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    // Reproduce a hosted page whose tab stylesheet arrives after the browser checks for opt-in.
+    await page.route('**/css/mobile-tabs.css*', async route => {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        await route.continue();
+    });
     // Inspect actual cross-document animations before they finish, even on a slow machine.
     await page.addInitScript(() => {
         addEventListener('pagereveal', ({ viewTransition }) => {
@@ -36,6 +41,7 @@ async function check(browser, width, reducedMotion) {
         await link.tap();
         await link.and(selected).waitFor();
         assert.equal(await selected.count(), 1);
+        await page.waitForFunction(() => 'motion' in window);
         const motion = await page.evaluate(() => window.motion);
         if (reducedMotion === 'reduce') {
             assert.equal(motion, undefined);
