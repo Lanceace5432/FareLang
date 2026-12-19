@@ -36,6 +36,7 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
     [HttpPost("SaveChanges")]
     public async Task<IActionResult> SaveChanges([FromForm] FareMatrixDraftModel model,
         [FromForm] bool confirmed, [FromForm] DateOnly? expectedDate,
+        [FromForm] int? expectedVersion,
         [FromServices] FareLang.Data.FareLangDbContext db)
     {
         var actor = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -44,19 +45,22 @@ public sealed class AdminFareMatrixController(IFareMatrixManagementService servi
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync();
-            // Serialize publications before comparing dates, while allowing public fare reads.
+            // Serialize publications before checking the editor snapshot.
             if (db.Database.IsNpgsql())
                 await db.Database.ExecuteSqlRawAsync(
                     """LOCK TABLE farelang."FareMatrixVersions" IN SHARE ROW EXCLUSIVE MODE""");
             await service.LoadContextAsync(model);
-            if (model.LatestPublishedDate != expectedDate)
+            if (model.LatestPublishedDate != expectedDate || model.Current?.VersionNumber != expectedVersion)
                 return StaleDraft();
+            // Use the Manila date at save time, even if the editor was opened yesterday.
+            model.EffectiveDate = service.Today;
+            ModelState.Remove(nameof(model.EffectiveDate));
             if (!ModelState.IsValid) return View(nameof(Manage), model);
 
             var revision = await service.SaveAsync(model, actor);
             await service.PublishAsync(revision, confirmed, actor);
             await transaction.CommitAsync();
-            TempData["Feedback"] = $"Changes saved. Effective {model.EffectiveDate:d MMM yyyy}.";
+            TempData["Feedback"] = $"Changes saved. Rates are now effective ({model.EffectiveDate:d MMM yyyy}).";
             return RedirectToAction(nameof(Manage));
         }
         catch (FareDraftConflictException) { return StaleDraft(); }

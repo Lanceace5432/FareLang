@@ -12,6 +12,7 @@
     }
     <form asp-action="SaveChanges" method="post" class="matrix-editor-form">
         <input type="hidden" asp-for="Revision" />
+        <input type="hidden" name="expectedVersion" value="@Model.Current?.VersionNumber" />
         <input type="hidden" name="expectedDate" value="@Model.LatestPublishedDate?.ToString("yyyy-MM-dd")" />
         @if (!ViewData.ModelState.IsValid)
         {
@@ -40,8 +41,8 @@
                     </select>
                 </div>
                 <div>
-                    <label asp-for="EffectiveDate"></label>
-                    <input class="form-control" asp-for="EffectiveDate" type="date" required />
+                    <label for="effectivity">Takes effect</label>
+                    <input id="effectivity" class="form-control" value="Immediately on save" readonly />
                 </div>
                 <div>
                     <label asp-for="Source"></label>
@@ -91,7 +92,7 @@
         <footer class="matrix-editor-card matrix-editor-footer">
             <label class="confirm-rates">
                 <input type="checkbox" class="form-check-input" name="confirmed" value="true" required />
-                I confirm both rates and the effective date.
+                I confirm both rates and want them to take effect immediately.
             </label>
             <div class="matrix-editor-actions">
                 <a class="matrix-editor-cancel" asp-controller="FareMatrix" asp-action="Index">Cancel</a>

@@ -231,7 +231,27 @@ public sealed class FareMatrixDraftTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task EffectiveDateMustFollowEvenAScheduledPublication()
+    public async Task ImmediateCorrectionPreservesScheduledPublication()
+    {
+        var scheduled = Proposal();
+        scheduled.EffectiveDate = _service.Today.AddDays(1);
+        var revision = await _service.SaveAsync(scheduled, Creator);
+        await _service.PublishAsync(revision, true, Creator);
+
+        var correction = await _service.GetManagementAsync();
+        Assert.Equal(_service.Today, correction.EffectiveDate);
+        correction.ModernBaseFare = 25m;
+        correction.ChangeNote = "Correct today's fare";
+        revision = await _service.SaveAsync(correction, Creator);
+        await _service.PublishAsync(revision, true, Creator);
+
+        var repository = new FareMatrixRepository(_db);
+        Assert.Equal(3, (await repository.GetVersionInEffectAsync(_service.Today))?.VersionNumber);
+        Assert.Equal(2, (await repository.GetVersionInEffectAsync(_service.Today.AddDays(1)))?.VersionNumber);
+    }
+
+    [Fact]
+    public async Task FutureDateMustFollowScheduledPublication()
     {
         var scheduled = new DateOnly(2099, 1, 1);
         _db.FareMatrixVersions.Add(new FareMatrixVersionEntity

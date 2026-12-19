@@ -6,6 +6,7 @@ namespace FareLang.Services;
 
 public interface IFareMatrixManagementService
 {
+    DateOnly Today { get; }
     Task<FareMatrixDraftModel> GetManagementAsync();
     Task<FareMatrixHistoryModel> GetHistoryPageAsync();
     Task<FareMatrixDraftModel> GetEditorAsync();
@@ -27,11 +28,8 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
     {
         var model = await GetEditorAsync();
         if (!model.Revision.HasValue)
-        {
             model.Source = model.Current?.Source;
-            model.EffectiveDate = model.LatestPublishedDate is { } last && last >= Today
-                ? last.AddDays(1) : Today;
-        }
+        model.EffectiveDate = Today;
         return model;
     }
 
@@ -164,7 +162,7 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
         }, creator);
     }
 
-    private static Dictionary<JeepneyType, FareRule> Validate(
+    private Dictionary<JeepneyType, FareRule> Validate(
         FareMatrixDraftModel model, FareMatrixVersionEntity? draft)
     {
         // A missing revision permits creation only when there is no existing draft.
@@ -172,8 +170,9 @@ public sealed class FareMatrixService(IFareMatrixDraftRepository repository, Tim
             (draft != null && draft.Revision.GetValueOrDefault() == Guid.Empty))
             throw new FareDraftConflictException();
         Validator.ValidateObject(model, new ValidationContext(model), validateAllProperties: true);
-        if (model.EffectiveDate <= model.LatestPublishedDate)
-            throw new ValidationException($"Choose an effective date after {model.LatestPublishedDate:MMMM d, yyyy}.");
+        // Same-day corrections win by version number. Scheduled publications keep their dates.
+        if (model.EffectiveDate != Today && model.EffectiveDate <= model.LatestPublishedDate)
+            throw new ValidationException($"Choose today or a date after {model.LatestPublishedDate:MMMM d, yyyy}.");
 
         var rules = new Dictionary<JeepneyType, FareRule>
         {

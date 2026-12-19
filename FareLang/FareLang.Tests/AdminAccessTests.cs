@@ -424,10 +424,12 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     }
 
     [Fact]
-    public async Task SaveChangesPublishesOnceAndRejectsAnOutdatedEditor()
+    public async Task SaveChangesPublishesImmediatelyAndRejectsAnOutdatedSameDayEditor()
     {
         var form = await PrepareDraftSubmission();
         form["expectedDate"] = "2020-01-01";
+        form["expectedVersion"] = "1";
+        form["EffectiveDate"] = "2099-01-01";
         form["confirmed"] = "true";
         Task<HttpResponseMessage> Save() =>
             _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
@@ -436,10 +438,21 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
         var published = await GetDraft();
         Assert.Null(published.Revision);
         Assert.Equal(2, published.Current?.VersionNumber);
-        form["EffectiveDate"] = "2022-01-01";
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
+        Assert.Equal(today, published.Current!.EffectiveDate);
+
+        form["expectedDate"] = today.ToString("yyyy-MM-dd");
+        form["expectedVersion"] = "2";
+        form["ModernBaseFare"] = "25";
+        form.Remove("EffectiveDate");
+        using var corrected = await Save();
+        Assert.Equal(HttpStatusCode.Redirect, corrected.StatusCode);
+        var board = WebUtility.HtmlDecode(await _client.GetStringAsync("/FareMatrix/EJeep"));
+        Assert.Contains("<th scope=\"row\">7</th><td>₱34.00</td>", board);
+
         using var stale = await Save();
         Assert.Equal(HttpStatusCode.Conflict, stale.StatusCode);
-        Assert.Equal(2, (await GetDraft()).Current?.VersionNumber);
+        Assert.Equal(3, (await GetDraft()).Current?.VersionNumber);
     }
 
     [Fact]
@@ -816,6 +829,7 @@ public sealed class AdminAccessTests : AdminTestHost, IAsyncLifetime
     {
         var form = await PrepareDraftSubmission();
         form["expectedDate"] = "2020-01-01";
+        form["expectedVersion"] = "1";
         _client.DefaultRequestHeaders.Accept.ParseAdd("text/html");
         Task<HttpResponseMessage> Save() => _client.PostAsync(Editor + "/SaveChanges", new FormUrlEncodedContent(form));
         var invalid = await Save();
